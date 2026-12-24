@@ -59,3 +59,7 @@ A scene is an entry in `claude-code/hooks/scenes.ts` plus the surface modules
 that draw it, named in `claude-code/hooks/register.tsx`. The falls themselves
 (`hooks/lib/snow.ts`, `hooks/lib/rain.ts`) are pure functions of the window's
 size and the time.
+
+## License
+
+MIT. See `LICENSE`.
