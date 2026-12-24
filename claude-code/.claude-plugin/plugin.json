@@ -2,5 +2,6 @@
   "name": "clint",
   "version": "0.1.0",
   "description": "Scenes for the terminal: a backdrop in the cells the interface leaves blank, a strip above the prompt, and words for the spinner. Ships with xmas, winter and chatsubo. /clint scene <name> switches; /xmas, /winter and /chatsubo are shortcuts.",
+  "repository": "https://github.com/breno/clint",
   "types": "./types/index.d.ts"
 }

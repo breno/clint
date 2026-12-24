@@ -1,0 +1,14 @@
+{
+  "name": "clint",
+  "description": "clint: scenes for your coding agent's terminal.",
+  "owner": {
+    "name": "breno"
+  },
+  "plugins": [
+    {
+      "name": "clint",
+      "source": "./claude-code",
+      "description": "Scenes for the terminal: a backdrop, a strip above the prompt, and words for the spinner."
+    }
+  ]
+}
