@@ -1,0 +1,385 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+import { SCENES } from './scenes'
+
+const UNDERLAY = {
+  plugin: 'clint',
+  component: 'Underlay',
+  surface: 'terminal',
+  props: { columns: 80, rows: 24, isWorking: false, view: {} },
+} as const
+const BAND = {
+  plugin: 'clint',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 12,
+    bodyColumns: 75,
+    scroll: { offset: 0, bodyRows: 12 },
+    view: {},
+  },
+} as const
+const SPINNER = {
+  plugin: 'clint',
+  component: 'Spinner',
+  surface: 'terminal',
+  props: { word: 'Sauteing', message: null, suffix: '\u2026', mode: 'thinking' },
+} as const
+const DONE = {
+  plugin: 'clint',
+  component: 'TurnDuration',
+  surface: 'terminal',
+  props: { word: 'Baked', durationMs: 3000 },
+} as const
+const START = { cwd: '/', surface: 'terminal', isInteractive: true } as const
+const WINDOW = { columns: 80, rows: 24 } as const
+
+const FLAKE = /['\u00b7.*\u2745\u2746\u273b]/
+const DROP = /[\u2575\u2577\u2502]/
+const STATIC = /[\u00b7\u2591]/
+
+/** Each hook here stands for the engine beneath the mod. It answers with the clock it keeps. */
+function engine(on: On, stored?: Record<string, unknown>) {
+  const clock = mock.clock(on)
+  mock.store(on, stored)
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const hasWord = e.component === 'Spinner' || e.component === 'TurnDuration'
+
+    return <Text>{hasWord ? e.props.word : 'engine'}</Text>
+  })
+
+  return clock
+}
+
+/** `/<command> <args>` as the person typing it. */
+function typed(
+  command: 'clint' | 'xmas' | 'winter' | 'chatsubo',
+  args = '',
+  isFullscreen = true,
+) {
+  return {
+    command,
+    args,
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen, columns: 80 },
+  } as const
+}
+
+/** Every word a drawing shows, in the order written. */
+function textOf(node: unknown): string {
+  if (typeof node === 'string') {
+    return node
+  }
+  if (Array.isArray(node)) {
+    return node.map(textOf).join('')
+  }
+  if (node && typeof node === 'object' && 'children' in node) {
+    return textOf(node.children)
+  }
+
+  return ''
+}
+
+test('/clint says what is showing and what there is', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  const { text } = await $.command.run(typed('clint'))
+  expect(text).toMatch(/^Scene: off\./)
+  for (const name of ['xmas', 'winter', 'chatsubo']) {
+    expect(text).toContain(`  ${name}: `)
+  }
+  expect(text).toContain('Usage: /clint scene [xmas|winter|chatsubo|off] [light|normal|heavy]')
+
+  // Before any scene is asked for, the engine draws alone.
+  const bare = await $.ui.mount(UNDERLAY)
+  expect(await bare.find({ type: 'Client' })).toBeUndefined()
+  expect((await bare.find({ type: 'Text' }))?.text).toBe('engine')
+  await bare.unmount()
+})
+
+test('/clint scene switches the scene and sets how thick it falls', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('clint', 'scene chatsubo heavy'))).text).toBe(
+    'Scene: chatsubo, heavy.',
+  )
+  const rain = await $.ui.mount(UNDERLAY)
+  expect((await rain.find({ type: 'Client' }))?.props.key).toBe('rain')
+  expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({ amount: 0.55 })
+  await rain.unmount()
+
+  // A fall alone keeps the scene, and a scene alone keeps the fall.
+  expect((await $.command.run(typed('clint', 'scene light'))).text).toBe(
+    'Scene: chatsubo, light.',
+  )
+  expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas, light.')
+  const snow = await $.ui.mount(UNDERLAY)
+  expect((await snow.find({ type: 'Client' }))?.props.props).toEqual({
+    amount: 0.15,
+    isChanging: false,
+  })
+  await snow.unmount()
+
+  expect((await $.command.run(typed('clint', 'scene off'))).text).toBe('Scene: off.')
+  const off = await $.ui.mount(UNDERLAY)
+  expect(await off.find({ type: 'Client' })).toBeUndefined()
+  await off.unmount()
+  expect((await $.command.run(typed('clint', 'scene heavy'))).text).toBe(
+    'Scene: off. Fall: heavy.',
+  )
+
+  // Outside the fullscreen layout the backdrop is not raised, and the answer says so.
+  expect((await $.command.run(typed('clint', 'scene winter', false))).text).toMatch(
+    /^Scene: winter, heavy\. Its backdrop shows in the fullscreen layout only/,
+  )
+
+  for (const wrong of ['scene blizzard', 'scene xmas winter', 'dance']) {
+    expect((await $.command.run(typed('clint', wrong))).text).toMatch(/^Usage:/)
+  }
+})
+
+test('a session opens on the scene and the fall the last one left', async ($, on) => {
+  engine(on, { scene: 'chatsubo', fall: 'heavy' })
+  await $.session.start(START)
+
+  const rain = await $.ui.mount(UNDERLAY)
+  expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({ amount: 0.55 })
+  await rain.unmount()
+  const sign = await $.ui.mount(BAND)
+  expect((await sign.find({ type: 'Client' }))?.props.key).toBe('neon')
+  await sign.unmount()
+})
+
+test('a shortcut turns its own scene on or off and leaves another alone', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo, normal.')
+  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: xmas, normal.')
+  expect((await $.command.run(typed('chatsubo', 'off'))).text).toBe('Scene: xmas, normal.')
+  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: off.')
+  expect((await $.command.run(typed('winter', 'on'))).text).toBe('Scene: winter, normal.')
+  expect((await $.command.run(typed('winter', 'on', false))).text).toMatch(
+    /fullscreen layout only/,
+  )
+  expect((await $.command.run(typed('xmas', 'tree'))).text).toBe('Usage: /xmas [on|off]')
+})
+
+test('xmas hangs its lights above the prompt, and they twinkle', async ($, on) => {
+  engine(on, { scene: 'xmas' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  await ui.resize({ columns: 75, rows: 2, in: 'lights' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'lights' }))
+
+  const first = await frame()
+  // One bulb for each whole sag of six columns.
+  expect(first.match(/\u25cf/g)).toHaveLength(12)
+  await ui.advance(2000)
+  expect(await frame()).not.toBe(first)
+
+  await ui.setWindowFocused(false)
+  const resting = await frame()
+  await ui.advance(5000)
+  expect(await frame()).toBe(resting)
+  await ui.unmount()
+})
+
+test('xmas snows, rests in the background, and never turns to rain', async ($, on) => {
+  engine(on, { scene: 'xmas' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'weather' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'weather' }))
+
+  const first = await frame()
+  expect(first).toMatch(FLAKE)
+  expect(first).toMatch(/[\u2745\u2746]/)
+  // One row of text a row of the window.
+  const rows = (await ui.drawn({ in: 'weather' })) as { children?: unknown[] }
+  expect(rows.children).toHaveLength(24)
+  await ui.advance(1000)
+  expect(await frame()).not.toBe(first)
+
+  await ui.setWindowFocused(false)
+  const resting = await frame()
+  await ui.advance(5000)
+  expect(await frame()).toBe(resting)
+  await ui.setWindowFocused(true)
+
+  for (let minute = 0; minute < 10; minute++) {
+    await ui.advance(60_000)
+    expect(await frame()).not.toMatch(DROP)
+  }
+  await ui.unmount()
+})
+
+test('winter is snow that turns to rain and back, with no lights', async ($, on) => {
+  engine(on, { scene: 'winter' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'weather' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'weather' }))
+
+  // It opens on snow.
+  expect(await frame()).toMatch(/[\u2745\u2746]/)
+  expect(await frame()).not.toMatch(DROP)
+  const minutes: string[] = []
+  for (let minute = 0; minute < 12; minute++) {
+    await ui.advance(60_000)
+    const now = await frame()
+    minutes.push(DROP.test(now) ? 'rain' : 'snow')
+  }
+  expect(minutes).toContain('rain')
+  expect(minutes.lastIndexOf('snow')).toBeGreaterThan(minutes.indexOf('rain'))
+  await ui.unmount()
+
+  const band = await $.ui.mount(BAND)
+  expect(await band.find({ type: 'Client' })).toBeUndefined()
+  await band.unmount()
+})
+
+test('chatsubo rains, with static rolling down as it tunes in', async ($, on) => {
+  engine(on, { scene: 'chatsubo' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'rain' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'rain' }))
+
+  const first = await frame()
+  expect(first).toMatch(DROP)
+  expect(first).toMatch(STATIC)
+  const rows = (await ui.drawn({ in: 'rain' })) as { children?: unknown[] }
+  expect(rows.children).toHaveLength(24)
+
+  // The band has left the foot of the window, and the rain goes on.
+  await ui.advance(5000)
+  const later = await frame()
+  expect(later).toMatch(DROP)
+  expect(later).not.toMatch(STATIC)
+  await ui.advance(1000)
+  expect(await frame()).not.toBe(later)
+
+  await ui.setWindowFocused(false)
+  const resting = await frame()
+  await ui.advance(5000)
+  expect(await frame()).toBe(resting)
+  await ui.unmount()
+})
+
+test('light rain has no static', async ($, on) => {
+  engine(on, { scene: 'chatsubo', fall: 'light' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'rain' })
+
+  const first = JSON.stringify(await ui.drawn({ in: 'rain' }))
+  expect(first).toMatch(DROP)
+  expect(first).not.toMatch(STATIC)
+  await ui.unmount()
+})
+
+test('a heavy fall in a very large window still fits one drawing', async ($, on) => {
+  engine(on, { scene: 'chatsubo', fall: 'heavy' })
+  await $.session.start(START)
+  const rain = await $.ui.mount(UNDERLAY)
+  await rain.resize({ columns: 500, rows: 200, in: 'rain' })
+  const wet = JSON.stringify(await rain.drawn({ in: 'rain' }))
+  expect(wet).toMatch(DROP)
+  expect(wet.length).toBeLessThan(100_000)
+  await rain.unmount()
+
+  await $.command.run(typed('xmas'))
+  const snow = await $.ui.mount(UNDERLAY)
+  await snow.resize({ columns: 500, rows: 200, in: 'weather' })
+  const white = JSON.stringify(await snow.drawn({ in: 'weather' }))
+  expect(white).toMatch(FLAKE)
+  expect(white.length).toBeLessThan(100_000)
+  await snow.unmount()
+})
+
+test('chatsubo lights its sign above the prompt, and the sign flickers', async ($, on) => {
+  engine(on, { scene: 'chatsubo' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  await ui.resize({ columns: 75, rows: 2, in: 'neon' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'neon' }))
+
+  const first = await frame()
+  const words = textOf(await ui.drawn({ in: 'neon' }))
+  expect(words).toContain('C H A T S U B O')
+  expect(words).toContain('B A R')
+  expect(words).toContain('OPEN')
+  // OPEN goes out together about every four seconds.
+  await ui.advance(3200)
+  expect(await frame()).not.toBe(first)
+
+  await ui.setWindowFocused(false)
+  const resting = await frame()
+  await ui.advance(5000)
+  expect(await frame()).toBe(resting)
+
+  // Too narrow for any word of it to read, it draws nothing.
+  await ui.resize({ columns: 8, rows: 2, in: 'neon' })
+  expect(textOf(await ui.drawn({ in: 'neon' }))).toBe('')
+  await ui.unmount()
+})
+
+test('each scene gives the spinner and the finished turn its own words', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  const wordOf = async (site: typeof SPINNER | typeof DONE) => {
+    const ui = await $.ui.mount(site)
+    const text = (await ui.find({ type: 'Text' }))?.text
+    await ui.unmount()
+
+    return text
+  }
+
+  expect(await wordOf(SPINNER)).toBe('Sauteing')
+  expect(await wordOf(DONE)).toBe('Baked')
+  for (const name of ['xmas', 'winter', 'chatsubo'] as const) {
+    await $.command.run(typed(name, 'on'))
+    expect(SCENES[name].doing).toContain(await wordOf(SPINNER))
+    expect(SCENES[name].done).toContain(await wordOf(DONE))
+  }
+})
+
+test('a turn that runs long moves the spinner on a word, and a finished line keeps its own', async ($, on) => {
+  const clock = engine(on, { scene: 'chatsubo' })
+  await $.session.start(START)
+  const spinner = await $.ui.mount(SPINNER)
+  const done = await $.ui.mount(DONE)
+  const said = async () => (await spinner.find({ type: 'Text' }))?.text
+  const closed = async () => (await done.find({ type: 'Text' }))?.text
+
+  const first = await said()
+  const ended = await closed()
+  await clock.advance(29_000)
+  expect(await said()).toBe(first)
+  await clock.advance(1000)
+  const second = await said()
+  expect(second).not.toBe(first)
+  expect(SCENES.chatsubo.doing).toContain(second)
+  await clock.advance(30_000)
+  expect(await said()).not.toBe(second)
+  expect(await closed()).toBe(ended)
+  await spinner.unmount()
+  await done.unmount()
+
+  // With no scene showing the engine's own word stands, however long the turn.
+  await $.command.run(typed('clint', 'scene off'))
+  const plain = await $.ui.mount(SPINNER)
+  await clock.advance(120_000)
+  expect((await plain.find({ type: 'Text' }))?.text).toBe('Sauteing')
+  await plain.unmount()
+})
