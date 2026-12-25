@@ -1,0 +1,24 @@
+# Proposes updates as pull requests, which the tests then run on. Nothing is
+# merged by itself.
+version: 2
+updates:
+  # The actions the tests run with are pinned to a commit; this moves the pins.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # What `clint wrap` draws with: the only packages a person installs.
+  - package-ecosystem: npm
+    directory: /cli
+    schedule:
+      interval: weekly
+
+  # Only for checking the OpenCode adapter, so one pull request a month does.
+  - package-ecosystem: npm
+    directory: /opencode/dev
+    schedule:
+      interval: monthly
+    groups:
+      checking:
+        patterns: ['*']

@@ -215,6 +215,29 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   `~/.config/clint`, and take the `codex` alias out of your shell's profile if
   you added it.
 
+## Security
+
+The wrapper sits between your keys and the program you type into, so clint is
+kept small and closed:
+
+- **No network.** Nothing clint ships opens a connection, and a test fails if
+  any source file could.
+- **Few packages, pinned.** Only `clint wrap` has any: a pseudo-terminal and a
+  terminal emulator, pinned to exact versions by a lockfile. Nothing else
+  needs a package.
+- **Little reach.** The `clint` command writes one file,
+  `~/.config/clint/state.json`, and a log only where `CLINT_DEBUG` names one.
+  It starts the program you wrap, a status line command you ask it to keep,
+  and `stty`. In Claude Code and OpenCode the scene is kept in the program's
+  own settings.
+- **Checked on every push.** The tests run with read-only access and no
+  secrets, on actions pinned to a commit. Packages are installed as locked,
+  with their install scripts off, and checked against npm's signatures and
+  known advisories. Dependabot proposes updates.
+
+To report a problem, open an issue; for one that should stay private, write to
+breno@breno.org.
+
 ## What was checked
 
 Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
