@@ -55,7 +55,7 @@ export async function wrap(command: string, args: string[]): Promise<number> {
     const reason = error instanceof Error ? error.message.split('\n')[0] : String(error)
     process.stderr.write(
       `clint: no scene this time. wrap needs its two libraries; install them once:\n\n` +
-        `  cd ${import.meta.dirname} && npm install\n\n(${reason})\n`,
+        `  cd ${import.meta.dirname} && npm ci --ignore-scripts\n\n(${reason})\n`,
     )
 
     // The program is what was asked for: it runs all the same, as it would alone.

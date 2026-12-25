@@ -8,12 +8,17 @@ import { fileURLToPath } from 'node:url'
  * clint is decoration, and the wrapper sits between a person's keys and the
  * program they type into. So nothing it ships may reach the network: this
  * reads every source file and fails on anything that could.
+ *
+ * The installer is the one file that fetches, and it is no part of what runs
+ * afterwards: it clones this repository and has npm fetch the pinned
+ * packages. `install.test.ts` holds it to this repository.
  */
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 /** Folders that are not clint's own code: what is installed, and what a host writes. */
 const SKIPPED = new Set(['node_modules', '.git', '.github', 'types'])
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|sh)$/
+const INSTALLER = join(REPO, 'install.sh')
 const TEST = /\.test\.(ts|tsx)$/
 
 /** Ways out to the network: Node's modules for it, and what a script can call without one. */
@@ -32,7 +37,7 @@ function sourcesIn(folder: string): string[] {
       return SKIPPED.has(entry.name) ? [] : sourcesIn(path)
     }
 
-    return SOURCE.test(entry.name) && !TEST.test(entry.name) ? [path] : []
+    return SOURCE.test(entry.name) && !TEST.test(entry.name) && path !== INSTALLER ? [path] : []
   })
 }
 

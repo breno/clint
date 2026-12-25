@@ -20,12 +20,13 @@ It needs Node 22.18 or later on your `PATH`, on macOS or Linux.
 ```
 git clone https://github.com/breno/clint
 cd clint/cli
-npm install
+npm ci --ignore-scripts
 mkdir -p ~/.local/bin
 ln -s "$PWD/bin/clint" ~/.local/bin/clint
 ```
 
-- `npm install` fetches what the wrapper draws with: two libraries, kept in
+- `npm ci --ignore-scripts` fetches what the wrapper draws with, as the
+  lockfile pins it: two libraries, kept in
   `cli/node_modules`. One is a pseudo-terminal, which comes built, and the
   other a terminal emulator with no screen. Nothing is compiled and nothing is
   installed outside that folder.

@@ -36,6 +36,45 @@ is the scene you picked.
 
 ## Install
 
+The quick way, on macOS or Linux with git and Node 22.18 or later:
+
+```
+curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | sh
+```
+
+[`install.sh`](install.sh) is short, and worth reading first. It:
+
+1. clones this repository into `~/.local/share/clint`, or updates it where it
+   is there already;
+2. fetches the packages `clint wrap` draws with, as their lockfile pins them;
+3. links the `clint` command into `~/.local/bin`;
+4. adds the plugin to Claude Code, where that is installed;
+5. prints the step left for each other program it finds: the steps below.
+
+It needs no password and no sudo, and edits no settings file itself. Run it
+again to update. To install by hand, or for one program only, follow that
+program's section below.
+
+### With your coding agent
+
+Say: "Install clint from https://github.com/breno/clint". If you are that
+agent:
+
+- Run the line above. Or clone into `~/.local/share/clint` and run
+  `sh ~/.local/share/clint/install.sh`, which does the same. Either is safe to
+  run twice.
+- Then do the step it printed for the program you are running in. Each is one
+  entry in one settings file, shown in that program's section below; the clone
+  to name is `~/.local/share/clint`. Where the person already has a status
+  line, ask first: theirs can be kept beside the scene's.
+- Check it: `clint version` prints a version, and after `clint scene xmas`,
+  `clint scene` says that xmas is showing. In Claude Code,
+  `claude plugin list` names `clint@clint`.
+- Tell the person to start the program again and pick a scene: `/clint xmas`
+  in Claude Code and OpenCode, `clint scene xmas` anywhere else.
+- It needs no account, no API key and no sudo. Sign in to nothing for it, and
+  send no prompt to try it.
+
 ### Claude Code
 
 From a shell:
@@ -56,7 +95,9 @@ for you, in every project. The backdrop needs Claude Code 2.1.331 or later.
 ### OpenCode
 
 Clone this repository anywhere, then name its `opencode` folder in OpenCode's
-config, by its full path.
+config, by its full path. The installer's clone is `~/.local/share/clint`, so
+the folder is then `/Users/you/.local/share/clint/opencode`, or
+`/home/you/...` on Linux.
 
 OpenCode 2, in `~/.config/opencode/cli.json`:
 
@@ -85,13 +126,15 @@ draws the backdrop around any terminal program. It needs Node 22.18 or later, on
 ```
 git clone https://github.com/breno/clint
 cd clint/cli
-npm install
+npm ci --ignore-scripts
 mkdir -p ~/.local/bin
 ln -s "$PWD/bin/clint" ~/.local/bin/clint
 ```
 
-- `npm install` fetches the two libraries `clint wrap` draws with, into
-  `cli/node_modules`. `clint scene` needs neither.
+- These are the installer's steps, by hand.
+- `npm ci --ignore-scripts` fetches the two libraries `clint wrap` draws with,
+  as the lockfile pins them, into `cli/node_modules`. `clint scene` needs
+  neither.
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
 
@@ -129,6 +172,10 @@ which a plugin cannot do for you:
 }
 ```
 
+After the installer, the command can name its clone instead:
+`node ~/.local/share/clint/agy/statusline.ts`. The plugin then adds only the
+slash commands.
+
 For the backdrop as well, install the `clint` command and start agy as
 `clint wrap agy`. More in [`agy/README.md`](agy/README.md), including how to
 keep a status line command you already have.
@@ -150,6 +197,10 @@ type = "command"
 command = "node ~/.grok/installed-plugins/clint-*/grok/statusline.ts"
 refresh_interval = 1
 ```
+
+After the installer, the command can name its clone instead:
+`node ~/.local/share/clint/grok/statusline.ts`. The plugin then adds only the
+slash commands.
 
 For the backdrop as well, install the `clint` command and start Grok as
 `clint wrap grok`. More in [`grok/README.md`](grok/README.md), including how to
@@ -213,17 +264,18 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   `agy plugin uninstall clint`.
 - Cursor/Grok Build: take the `[ui.status_line]` section out of
   `~/.grok/config.toml`, then `grok plugin uninstall clint`.
-- The `clint` command: delete the link in `~/.local/bin`, the clone and
-  `~/.config/clint`, and take the `codex` alias out of your shell's profile if
-  you added it.
+- The `clint` command: delete the link in `~/.local/bin`, the clone
+  (`~/.local/share/clint` where the installer made it) and `~/.config/clint`,
+  and take the `codex` alias out of your shell's profile if you added it.
 
 ## Security
 
 The wrapper sits between your keys and the program you type into, so clint is
 kept small and closed:
 
-- **No network.** Nothing clint ships opens a connection, and a test fails if
-  any source file could.
+- **No network.** Nothing clint runs opens a connection, and a test fails if
+  any source file could. Only the installer fetches: this repository, and the
+  packages below.
 - **Few packages, pinned.** Only `clint wrap` has any: a pseudo-terminal and a
   terminal emulator, pinned to exact versions by a lockfile. Nothing else
   needs a package.
@@ -245,6 +297,8 @@ breno@breno.org.
 Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
 24. By hand, on macOS:
 
+- The installer, in a home folder of its own, with git, npm and Claude Code
+  as they are installed here.
 - Claude Code 2.1.358: `claude plugin validate` and `claude plugin test` pass.
 - OpenCode 1.19.4 and 2.6.7.
 - Codex 0.166.0, not signed in, under the wrapper.

@@ -290,6 +290,6 @@ test('on a terminal, a clone with nothing installed says what to install, and ru
 
   assert.equal(await bare.exit, 7)
   const shown = everything(bare.terminal).replace(/\n/g, '')
-  assert.match(shown, /cd .*cli && npm install/)
+  assert.match(shown, /cd .*cli && npm ci --ignore-scripts/)
   assert.match(shown, /it ran/)
 })
