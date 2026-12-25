@@ -8,6 +8,13 @@ falls in the cells the interface leaves blank, a strip above the prompt, and its
 own words on the spinner. One scene shows at a time, and nothing shows until you
 pick one.
 
+Everything is drawn on your machine: through each program's own plugin surface
+where it has one, and around the program with `clint wrap` where it has none.
+No model is asked anything, so a scene costs no tokens. The one exception is in
+Antigravity CLI and Cursor/Grok Build, where a slash command goes through the
+model: `/clint` there takes a turn and spends tokens, and `!clint scene ...`
+does neither.
+
 Three scenes come with it, and they are meant to be added to. Ask your agent
 for one of your own: [`AGENTS.md`](AGENTS.md) tells it how.
 
@@ -168,6 +175,11 @@ After the installer, the command can name its clone instead:
 `node ~/.local/share/clint/agy/statusline.ts`. The plugin then adds only the
 slash commands.
 
+Those slash commands (`/clint`, `/xmas`, `/winter`, `/chatsubo`) spend tokens.
+In agy a plugin's command is a skill that the model runs, so each one takes a
+turn. To switch for nothing, type `!clint scene chatsubo`: the `!` runs it in
+your shell, with no model.
+
 For the backdrop as well, install the `clint` command and start agy as
 `clint wrap agy`. More in [`agy/README.md`](agy/README.md), including how to
 keep a status line command you already have.
@@ -193,6 +205,9 @@ refresh_interval = 1
 After the installer, the command can name its clone instead:
 `node ~/.local/share/clint/grok/statusline.ts`. The plugin then adds only the
 slash commands.
+
+Those slash commands spend tokens here too: in Grok they are skills that the
+model runs. `!clint scene chatsubo` switches with no model.
 
 For the backdrop as well, install the `clint` command and start Grok as
 `clint wrap grok`. More in [`grok/README.md`](grok/README.md), including how to
