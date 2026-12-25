@@ -114,7 +114,7 @@ which a plugin cannot do for you:
 ```
 
 For the backdrop as well, start it as `clint wrap agy`. Checked on agy 1.6.4,
-not signed in; `clint wrap` has not been tried on agy itself. More in
+not signed in, with the wrapper and without. More in
 [`agy/README.md`](agy/README.md), including how to keep a status line command
 you already have.
 

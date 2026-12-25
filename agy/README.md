@@ -96,7 +96,9 @@ A command that is more than a program and its words, such as a pipe, goes in
 - A command of the plugin's own. Skills go through the model, as above.
 
 Checked on agy 1.6.4: the plugin validates and installs, and the status line
-draws in color, at the terminal's width, on agy's sign-in screen. Not checked
+draws in color, at the terminal's width, on agy's sign-in screen. Under
+`clint wrap agy` that screen is the same as agy's alone with no scene, and with
+one the flakes keep to its blank cells. Not checked
 in a signed-in session: the slash commands and `!`, the word while agy works,
 `stack_with_default` and `/statusline`. Not checked on Windows, where agy runs
 the command through `cmd` and it would need its paths written out.
