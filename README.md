@@ -22,6 +22,18 @@ agent are [below](#install).
 
 ## How it works
 
+Pick a scene, and it shows at once:
+
+```
+/xmas   /winter   /chatsubo     in Claude Code and OpenCode; the same again turns it off
+clint scene xmas                for every other program, which you start through clint:
+clint codex                       Codex
+clint wrap agy                    Antigravity CLI, `grok`, or any other program
+clint scene off                 stops it
+```
+
+More under [Use](#use).
+
 Everything is drawn on your machine: through each program's own plugin surface
 where it has one, and around the program with `clint wrap` where it has none.
 No model is asked anything, so a scene costs no tokens. The one exception is in
