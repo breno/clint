@@ -73,11 +73,12 @@ A command that is more than a program and its words, such as a pipe, goes in
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 
-- In agy these are skills: the model reads the command and runs it for you. It
-  takes a turn, and agy may ask you to approve the command it runs.
-- To switch at once, with no model in between, start the line with `!`, which
-  runs a terminal command: `!clint scene chatsubo` where `clint` is on your
-  `PATH`, or else
+- These go through the model. In agy they are skills: the model reads the
+  command and runs it for you, so each one takes a turn and spends tokens, and
+  agy may ask you to approve the command it runs.
+- To switch at once, with no model and no tokens, start the line with `!`,
+  which runs a terminal command: `!clint scene chatsubo` where `clint` is on
+  your `PATH`, or else
   `!node ~/.gemini/config/plugins/clint/cli/clint.ts scene chatsubo`.
 - The scene is kept in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME`
   where that is set), where `clint wrap` reads it too. `clint scene xmas` in
@@ -101,7 +102,8 @@ A command that is more than a program and its words, such as a pipe, goes in
 - A clock. agy runs the status line again when its state changes, at most
   every 300 ms, and each run draws the frame for that moment. While agy idles,
   the strip stands still.
-- A command of the plugin's own. Skills go through the model, as above.
+- A command of the plugin's own. Skills go through the model and spend tokens,
+  as above.
 
 ## What was checked
 

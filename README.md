@@ -18,7 +18,7 @@ How much of a scene shows depends on what each program lets a plugin draw:
 | --- | --- | --- | --- | --- |
 | Claude Code | Yes, in the fullscreen layout | Above the prompt | On the spinner | `/clint` |
 | OpenCode | Yes | Above the prompt, or along the foot of the window | No | `/clint` |
-| Antigravity CLI | With `clint wrap agy` | In the status line | In the status line | `/clint`, or `!clint scene ...` |
+| Antigravity CLI | With `clint wrap agy` | In the status line | In the status line | `!clint scene ...`, or `/clint` through the model |
 | Codex | With `clint codex` | No | No | `!clint scene ...` |
 | Any other terminal program | With `clint wrap <command>` | No | No | `clint scene ...` in another terminal |
 
@@ -166,8 +166,9 @@ In Codex and Antigravity CLI:
 - A program running under `clint wrap` shows the change within about a second.
 - Under `clint wrap`, a scene can rest in the background only where the program
   has the terminal report the window's focus, as Codex does.
-- In Antigravity CLI, `/clint`, `/xmas`, `/winter` and `/chatsubo` work too.
-  They go through the model, so each takes a turn.
+- In Antigravity CLI, `/clint`, `/xmas`, `/winter` and `/chatsubo` work too,
+  but they go through the model: each takes a turn and spends tokens.
+  `!clint scene ...` does neither.
 - These two share one kept scene, in `~/.config/clint/state.json` (under
   `$XDG_CONFIG_HOME` where that is set). Claude Code and OpenCode each keep
   their own.
