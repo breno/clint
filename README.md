@@ -316,6 +316,13 @@ support Windows, and nothing else was checked there.
 [`codex/README.md`](codex/README.md), [`agy/README.md`](agy/README.md) and
 [`grok/README.md`](grok/README.md) say more.
 
+## Add a scene
+
+Scenes are meant to be added. One is a name, a list of words for the spinner,
+and a pure function that says which cells to draw at a moment.
+[`AGENTS.md`](AGENTS.md) gives the steps. It is written for a coding agent, so
+in a clone "add a scene called harbor" is a fair thing to ask yours.
+
 ## Develop
 
 Everything runs under plain Node, with no build step. Every scene is drawn by
