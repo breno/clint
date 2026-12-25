@@ -1,0 +1,22 @@
+{
+  "name": "clint",
+  "version": "0.1.0",
+  "description": "Scenes for the terminal, in the status line: a flickering bar sign, a strand of lights, a drift of snow. /clint switches; /xmas, /winter and /chatsubo are shortcuts.",
+  "logo": "claude-code/icon.png",
+  "skills": "./grok/skills",
+  "author": {
+    "name": "Breno Colom",
+    "email": "breno@breno.org"
+  },
+  "homepage": "https://github.com/breno/clint",
+  "repository": "https://github.com/breno/clint",
+  "license": "MIT",
+  "keywords": [
+    "terminal",
+    "scene",
+    "snow",
+    "rain",
+    "cyberpunk",
+    "statusline"
+  ]
+}

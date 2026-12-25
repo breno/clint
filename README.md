@@ -25,6 +25,7 @@ How much of a scene shows depends on what each program lets a plugin draw:
 | Claude Code | Yes, in the fullscreen layout | Above the prompt | On the spinner | `/clint` |
 | OpenCode | Yes | Above the prompt, or along the foot of the window | No | `/clint` |
 | Antigravity CLI | With `clint wrap agy` | In the status line | In the status line | `!clint scene ...`, or `/clint` through the model |
+| Cursor/Grok Build | With `clint wrap grok` | In the status line | In the status line | `!clint scene ...`, or `/clint` through the model |
 | Codex | With `clint codex` | No | No | `!clint scene ...` |
 | Any other terminal program | With `clint wrap <command>` | No | No | `clint scene ...` in another terminal |
 
@@ -76,8 +77,8 @@ Start OpenCode again.
 
 ### The `clint` command
 
-Codex and Antigravity CLI switch scenes with it, and it draws the backdrop
-around any terminal program. It needs Node 22.18 or later, on macOS or Linux.
+Codex, Antigravity CLI and Cursor/Grok Build switch scenes with it, and it
+draws the backdrop around any terminal program. It needs Node 22.18 or later, on macOS or Linux.
 
 ```
 git clone https://github.com/breno/clint
@@ -130,6 +131,28 @@ For the backdrop as well, install the `clint` command and start agy as
 `clint wrap agy`. More in [`agy/README.md`](agy/README.md), including how to
 keep a status line command you already have.
 
+### Cursor/Grok Build
+
+For the `grok` command. It needs Node 22.18 or later.
+
+```
+grok plugin install https://github.com/breno/clint --trust
+```
+
+Then name the status line command in `~/.grok/config.toml`, which a plugin
+cannot do for you, and start Grok again:
+
+```toml
+[ui.status_line]
+type = "command"
+command = "node ~/.grok/installed-plugins/clint-*/grok/statusline.ts"
+refresh_interval = 1
+```
+
+For the backdrop as well, install the `clint` command and start Grok as
+`clint wrap grok`. More in [`grok/README.md`](grok/README.md), including how to
+keep a status line command you already have.
+
 ## Use
 
 ```
@@ -164,18 +187,18 @@ In OpenCode:
   window in OpenCode 1.
 - There are no words: OpenCode has no spinner word to change.
 
-In Codex and Antigravity CLI:
+In Codex, Antigravity CLI and Cursor/Grok Build:
 
 - `clint scene <xmas|winter|chatsubo|off> [light|normal|heavy]` switches, from
-  any terminal. Inside either program, start the line with `!` to run it where
+  any terminal. Inside any of them, start the line with `!` to run it where
   you are: `!clint scene winter heavy`.
 - A program running under `clint wrap` shows the change within about a second.
 - Under `clint wrap`, a scene can rest in the background only where the program
   has the terminal report the window's focus, as Codex does.
-- In Antigravity CLI, `/clint`, `/xmas`, `/winter` and `/chatsubo` work too,
-  but they go through the model: each takes a turn and spends tokens.
-  `!clint scene ...` does neither.
-- These two share one kept scene, in `~/.config/clint/state.json` (under
+- In Antigravity CLI and Cursor/Grok Build, `/clint`, `/xmas`, `/winter` and
+  `/chatsubo` work too, but they go through the model: each takes a turn and
+  spends tokens. `!clint scene ...` does neither.
+- These three share one kept scene, in `~/.config/clint/state.json` (under
   `$XDG_CONFIG_HOME` where that is set). Claude Code and OpenCode each keep
   their own.
 
@@ -186,6 +209,8 @@ In Codex and Antigravity CLI:
 - OpenCode: take the line out of `cli.json` or `tui.json`.
 - Antigravity CLI: `/statusline delete` in agy, then
   `agy plugin uninstall clint`.
+- Cursor/Grok Build: take the `[ui.status_line]` section out of
+  `~/.grok/config.toml`, then `grok plugin uninstall clint`.
 - The `clint` command: delete the link in `~/.local/bin`, the clone and
   `~/.config/clint`, and take the `codex` alias out of your shell's profile if
   you added it.
@@ -199,12 +224,16 @@ Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
 - OpenCode 1.19.4 and 2.6.7.
 - Codex 0.166.0, not signed in, under the wrapper.
 - Antigravity CLI 1.6.4, not signed in, with the wrapper and without.
+- Cursor/Grok Build (`grok` 2.0.25), with no account and no network, with the
+  wrapper and without.
 
-Not checked: the wrapper and the Antigravity status line by eye on a real
-terminal, since both were checked on emulated ones; a signed-in Codex or
-Antigravity session; any of these programs on Linux, where only the tests
-run. The wrapper does not support Windows, and nothing else was checked there. [`codex/README.md`](codex/README.md) and
-[`agy/README.md`](agy/README.md) say more.
+Not checked: the wrapper and the status lines by eye on a real terminal, since
+they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
+session, so no slash command there has been run through a model; any of these
+programs on Linux, where only the tests run. The wrapper does not support
+Windows, and nothing else was checked there.
+[`codex/README.md`](codex/README.md), [`agy/README.md`](agy/README.md) and
+[`grok/README.md`](grok/README.md) say more.
 
 ## Develop
 
@@ -252,6 +281,14 @@ The Antigravity adapter is in `agy/`, and its manifest in
 
 ```
 node --test agy/*.test.ts                from the repository's root
+```
+
+The Cursor/Grok Build adapter is in `grok/`, and its manifest in
+`.grok-plugin/`. It draws with the Antigravity adapter's `strip.ts`, and adds
+what Grok does its own way.
+
+```
+node --test grok/*.test.ts               from the repository's root
 ```
 
 ## License

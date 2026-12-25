@@ -49,6 +49,8 @@ jobs:
         run: node --test
       - name: Test the Antigravity adapter
         run: node --test agy/*.test.ts
+      - name: Test the Cursor/Grok Build adapter
+        run: node --test grok/*.test.ts
 
       - name: Install what checking the OpenCode adapter needs
         working-directory: opencode/dev

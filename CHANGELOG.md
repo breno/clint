@@ -5,5 +5,5 @@
 First release.
 
 - Three scenes: `xmas`, `winter` and `chatsubo`.
-- For Claude Code, OpenCode 1 and 2, Antigravity CLI, and Codex or any other
-  terminal program through `clint wrap`.
+- For Claude Code, OpenCode 1 and 2, Antigravity CLI, Cursor/Grok Build, and
+  Codex or any other terminal program through `clint wrap`.

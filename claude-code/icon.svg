@@ -1,11 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>clint</title>
   <rect x="52" y="52" width="408" height="408" rx="84" fill="#0b0f17" stroke="#2a3446" stroke-width="4"/>
-  <rect x="294" y="102" width="52" height="52" rx="12" fill="#1f5566"/>
-  <rect x="166" y="166" width="52" height="52" rx="12" fill="#5a1f50"/>
-  <rect x="294" y="166" width="52" height="52" rx="12" fill="#2a7f96"/>
-  <rect x="166" y="230" width="52" height="52" rx="12" fill="#8f2c7c"/>
-  <rect x="294" y="230" width="52" height="52" rx="12" fill="#63f2ff"/>
-  <rect x="166" y="294" width="52" height="52" rx="12" fill="#ff4fd8"/>
-  <rect x="294" y="358" width="52" height="52" rx="12" fill="#e8ecf3"/>
+  <rect x="370" y="106" width="36" height="36" rx="9" fill="#8791a3"/>
+  <rect x="150" y="150" width="36" height="36" rx="9" fill="#2a7f96"/>
+  <rect x="194" y="150" width="36" height="36" rx="9" fill="#2a7f96"/>
+  <rect x="282" y="150" width="36" height="36" rx="9" fill="#8f2c7c"/>
+  <rect x="106" y="194" width="36" height="36" rx="9" fill="#3a9cb3"/>
+  <rect x="282" y="194" width="36" height="36" rx="9" fill="#ab3593"/>
+  <rect x="106" y="238" width="36" height="36" rx="9" fill="#49b9cf"/>
+  <rect x="282" y="238" width="36" height="36" rx="9" fill="#c73eaa"/>
+  <rect x="370" y="238" width="36" height="36" rx="9" fill="#e8ecf3"/>
+  <rect x="106" y="282" width="36" height="36" rx="9" fill="#56d5e7"/>
+  <rect x="282" y="282" width="36" height="36" rx="9" fill="#e346c1"/>
+  <rect x="150" y="326" width="36" height="36" rx="9" fill="#63f2ff"/>
+  <rect x="194" y="326" width="36" height="36" rx="9" fill="#63f2ff"/>
+  <rect x="282" y="326" width="36" height="36" rx="9" fill="#ff4fd8"/>
+  <rect x="326" y="326" width="36" height="36" rx="9" fill="#ff4fd8"/>
+  <rect x="370" y="326" width="36" height="36" rx="9" fill="#ff4fd8"/>
 </svg>
