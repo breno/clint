@@ -10,7 +10,8 @@ pick one.
 
 ![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
-Each scene at one moment, drawn from the scene code. In a terminal they move.
+A few seconds of each scene, drawn from the scene code around a line that suits
+it.
 
 | Scene | Backdrop | Above the prompt | Words |
 | --- | --- | --- | --- |
