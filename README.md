@@ -296,8 +296,8 @@ If a newer one breaks a scene, open an issue that names the version.
 | Codex | Any: `clint codex` wraps it | 0.166.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
-came out. Nothing older than the version checked was run. `clint wrap` uses nothing of the program it runs,
-only what that program writes to the terminal.
+came out. Nothing older than the version checked was run. `clint wrap` uses
+nothing of the program it runs, only what that program writes to the terminal.
 
 - Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
   24.
