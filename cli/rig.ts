@@ -3,6 +3,7 @@ import headless from '@xterm/headless'
 import type { Terminal } from '@xterm/headless'
 
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import type { Depth } from './ink.ts'
 import { guard } from './shadow.ts'
 import { Stage } from './stage.ts'
 
@@ -21,6 +22,8 @@ export type RigOptions = {
   /** Leave the stage unaware of where the cursor started. */
   isBlind?: boolean
   scene?: Showing
+  /** How the terminal takes color; 24-bit where nothing is said. */
+  depth?: Depth
 }
 
 /** One thing written to the terminal, and whether the stage wrote it for itself. */
@@ -127,7 +130,7 @@ export class Rig {
       rows,
       at: options.isBlind ? undefined : { row: cursorY, column: cursorX },
       isDark: true,
-      isTrueColor: true,
+      depth: options.depth ?? 'true',
       write: (bytes, isOurs) => {
         const text = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('latin1')
         this.written.push({ text, isOurs })

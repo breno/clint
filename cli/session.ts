@@ -4,6 +4,7 @@ import { appendFileSync, unwatchFile, watchFile } from 'node:fs'
 import pty from '@lydell/node-pty'
 
 import { FRAME_MS } from '../claude-code/hooks/lib/showing.ts'
+import { depthBy } from './ink.ts'
 import { isDarkBy, probe } from './probe.ts'
 import { Stage } from './stage.ts'
 import { readState, statePath } from './state.ts'
@@ -37,7 +38,7 @@ export async function session(path: string, args: string[]): Promise<number> {
     rows: stdout.rows,
     at: probed.at,
     isDark: isDarkBy(process.env, probed.isDark),
-    isTrueColor: /^(truecolor|24bit)$/.test(process.env.COLORTERM ?? ''),
+    depth: depthBy(process.env),
     write: bytes => written.push(bytes),
   })
   /** Does one thing on the stage, then sends the terminal all it wrote, in one piece. */

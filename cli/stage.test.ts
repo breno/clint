@@ -51,6 +51,24 @@ test('the scene falls in blank cells, and never on a word or beside one', () => 
   assert.equal(rig.theirs(), bytesOf(`${ALT}\x1b[2;3Hone line\x1b[4;3Hand another\x1b[9;3H> `))
 })
 
+test('the scene is drawn in the colors the terminal takes, and faint in its own where it takes none', () => {
+  const ours = (depth: 'true' | '256' | 'none'): string => {
+    const rig = new Rig({ depth })
+    rig.feed(`${ALT}\x1b[2;3Hone line\x1b[4;3Hand another\x1b[9;3H> `)
+    rig.settle()
+    assert.ok(rig.drops().length > 10, `only ${rig.drops().length} drops in ${depth}`)
+
+    return rig.written.filter(({ isOurs }) => isOurs).map(({ text }) => text).join('')
+  }
+
+  assert.match(ours('true'), /\x1b\[0;38;2;\d+;\d+;\d+;49m/)
+  assert.match(ours('256'), /\x1b\[0;38;5;\d+;49m/)
+  assert.doesNotMatch(ours('256'), /38;2;/)
+  // `NO_COLOR`: no color of the scene's own, and the cell's background as the program had it.
+  assert.match(ours('none'), /\x1b\[0;2;49m/)
+  assert.doesNotMatch(ours('none'), /38;/)
+})
+
 test('painting leaves the cursor, the colors and the next character where the program had them', () => {
   const rig = fullScreen()
   rig.feed('\x1b[1;4;38;5;208;44m\x1b[6;7H')

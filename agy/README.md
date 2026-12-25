@@ -86,7 +86,10 @@ A command that is more than a program and its words, such as a pipe, goes in
   line, and how thick the backdrop falls under `clint wrap`. It starts at
   `normal`.
 - The strip is drawn for a dark terminal unless the terminal says it is a light
-  one in `COLORFGBG`. It is always in 24-bit color, whatever `NO_COLOR` says.
+  one in `COLORFGBG`; `CLINT_THEME=light` or `CLINT_THEME=dark` settles it
+  yourself. It is in 24-bit color where `COLORTERM` is `truecolor` or `24bit`,
+  in the nearest of 256 colors anywhere else, and in the terminal's own color
+  with `NO_COLOR` set.
 
 ## What agy does not allow
 

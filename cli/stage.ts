@@ -1,6 +1,8 @@
 import { FRAME_MS, NOTHING, backdropOf } from '../claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
 import { paintFall } from '../opencode/paint.ts'
+import { penOf } from './ink.ts'
+import type { Depth } from './ink.ts'
 import { Shadow } from './shadow.ts'
 import { Stream } from './stream.ts'
 
@@ -16,8 +18,8 @@ export type StageOptions = {
   /** Where the cursor stood when the program started, if the terminal said. */
   at?: { row: number; column: number }
   isDark: boolean
-  /** The terminal takes 24-bit colors; else each ink goes to the nearest of 256. */
-  isTrueColor: boolean
+  /** How the terminal takes color. Where it takes none, the scene is drawn faint in the terminal's own. */
+  depth: Depth
   /** Writes to the terminal. `isOurs` is false for the program's own bytes, which go as they came. */
   write: (bytes: Uint8Array | string, isOurs: boolean) => void
 }
@@ -304,14 +306,9 @@ export class Stage {
     this.options.write(`${text}${this.around.after}\x1b[?2026l`, true)
   }
 
+  /** What an ink is drawn in. With no color to draw in, faint: a backdrop is to stay behind what is read. */
   private inkOf(hex: string): string {
-    const red = parseInt(hex.slice(1, 3), 16)
-    const green = parseInt(hex.slice(3, 5), 16)
-    const blue = parseInt(hex.slice(5, 7), 16)
-
-    return this.options.isTrueColor
-      ? `38;2;${red};${green};${blue}`
-      : `38;5;${nearest(red, green, blue)}`
+    return penOf(hex, this.options.depth) || '2'
   }
 
   /** The scene to show from now on. Turning it off takes the paint away at once. */
@@ -370,23 +367,4 @@ function joined(pieces: Uint8Array[]): Uint8Array {
   }
 
   return whole
-}
-
-const STEPS = [0, 95, 135, 175, 215, 255]
-
-/** The closest of the 256 colors: one of the cube's, or a gray where that is nearer. */
-function nearest(red: number, green: number, blue: number): number {
-  const step = (value: number): number =>
-    STEPS.reduce((best, _, at) =>
-      Math.abs((STEPS[at] ?? 0) - value) < Math.abs((STEPS[best] ?? 0) - value) ? at : best,
-    0)
-  const [r, g, b] = [step(red), step(green), step(blue)]
-  const gray = Math.max(0, Math.min(23, Math.round(((red + green + blue) / 3 - 8) / 10)))
-  const far = (to: readonly [number, number, number]): number =>
-    (to[0] - red) ** 2 + (to[1] - green) ** 2 + (to[2] - blue) ** 2
-  const shade = 8 + gray * 10
-
-  return far([shade, shade, shade]) < far([STEPS[r] ?? 0, STEPS[g] ?? 0, STEPS[b] ?? 0])
-    ? 232 + gray
-    : 16 + 36 * r + 6 * g + b
 }

@@ -58,13 +58,6 @@ function columnsOf({ terminal_width: width }: Session): number {
   return COLUMNS
 }
 
-/** A terminal on a light ground says so in the last number of `COLORFGBG`; any other is taken for dark. */
-function isDark(): boolean {
-  const ground = Number((process.env.COLORFGBG ?? '').split(';').pop())
-
-  return ground !== 7 && ground !== 15
-}
-
 /**
  * What the command to keep prints, given the same session. Its words are run
  * as they stand: the shell agy runs this line in has read them once already.
@@ -92,12 +85,16 @@ try {
   // Loaded here, so that an install with a piece missing draws nothing rather than fail aloud.
   const { readState } = await import('../cli/state.ts')
   const { statusOf } = await import('./strip.ts')
+  const { depthBy } = await import('../cli/ink.ts')
+  const { isDarkBy } = await import('../cli/probe.ts')
   const session = sessionOf(input)
   strip = statusOf({
     showing: readState(),
     columns: columnsOf(session),
     ms: Date.now(),
-    isDark: isDark(),
+    // As the wrapper tells them: `CLINT_THEME`, else `COLORFGBG`, else dark; `NO_COLOR` and `COLORTERM`.
+    isDark: isDarkBy(process.env, undefined),
+    depth: depthBy(process.env),
     isWorking: WORKING.includes(String(session.agent_state)),
     conversation: String(session.conversation_id ?? ''),
   })

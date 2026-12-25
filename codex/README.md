@@ -80,7 +80,8 @@ draws for a dark or a light one. Where the terminal does not say, it takes
 `CLINT_THEME=dark` settles it yourself.
 
 It draws in 24-bit color where `COLORTERM` is `truecolor` or `24bit`, and in
-the nearest of 256 colors anywhere else.
+the nearest of 256 colors anywhere else. With `NO_COLOR` set, the scene is
+drawn faint, in the terminal's own color.
 
 ## What the wrapper does, and does not do
 
@@ -99,8 +100,7 @@ the nearest of 256 colors anywhere else.
   for the thickest scene in a window of 120 by 40, and none with no scene.
 - It rests while the window is in the background, which Codex has the terminal
   tell it. A program that does not ask the terminal for that gets no rest.
-- It knows nothing of reduced motion, and it draws in color whatever
-  `NO_COLOR` says. `clint scene off` stops it.
+- It knows nothing of reduced motion. `clint scene off` stops it.
 - It exits with Codex's exit code. Run with its output piped, or from inside
   another `clint wrap`, it just runs the command.
 

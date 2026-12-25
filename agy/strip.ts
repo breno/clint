@@ -4,6 +4,8 @@ import type { Cell } from '../claude-code/hooks/lib/cells.ts'
 import { SNOW_INKS, stripOf, stripRowsOf } from '../claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
 import { weather } from '../claude-code/hooks/lib/weather.ts'
+import { penOf } from '../cli/ink.ts'
+import type { Depth } from '../cli/ink.ts'
 
 /**
  * A scene as agy's status line shows it: a few lines of text, each cell in its
@@ -23,6 +25,8 @@ export type Moment = {
   isWorking: boolean
   /** What the word is picked by, so that a line keeps its word when it redraws: the conversation. */
   conversation: string
+  /** How the terminal takes color; 24-bit where nothing is said. */
+  depth?: Depth
 }
 
 /** Every line ends on this: no color runs on past it, and a row with nothing on it is still sent as a row. */
@@ -44,23 +48,18 @@ const FEWEST_BESIDE_WORD = 40
 
 type Strip = { cells: Cell[]; inks: readonly string[]; rows: number }
 
-/** The color a hex ink sets, as the terminal is told it. */
-function colorOf(ink: string): string {
-  const value = Number.parseInt(ink.slice(1), 16)
-
-  return `38;2;${value >> 16};${(value >> 8) & 255};${value & 255}`
-}
-
 /**
  * Cells as `rows` lines of text, none wider than `columns`. Where two cells
  * share a place the higher ink wins, and a cell whose ink has no color is
- * left out.
+ * left out. Each ink is told as the terminal takes color: with none, the
+ * text is in the terminal's own.
  */
 export function painted(
   cells: readonly Cell[],
   inks: readonly string[],
   columns: number,
   rows: number,
+  depth: Depth = 'true',
 ): string[] {
   const grid: (Cell | undefined)[][] = Array.from({ length: rows }, () => [])
   for (const cell of cells) {
@@ -83,7 +82,8 @@ export function painted(
         line += ' '
         continue
       }
-      const wanted = `\x1b[0;${cell.isBold ? '1;' : ''}${colorOf(inks[cell.ink] ?? '')}m`
+      const pen = penOf(inks[cell.ink] ?? '', depth)
+      const wanted = `\x1b[0${cell.isBold ? ';1' : ''}${pen && `;${pen}`}m`
       if (wanted !== style) {
         line += wanted
         style = wanted
@@ -128,7 +128,7 @@ export function statusOf(moment: Moment): string {
   if (word === '' || room < FEWEST_BESIDE_WORD) {
     const { cells, inks, rows } = strip(columns)
 
-    return cells.length === 0 ? '' : painted(cells, inks, columns, rows).join('\n')
+    return cells.length === 0 ? '' : painted(cells, inks, columns, rows, moment.depth).join('\n')
   }
 
   const { cells, inks, rows } = strip(room)
@@ -144,5 +144,5 @@ export function statusOf(moment: Moment): string {
     ink: inks.length,
   }))
 
-  return painted([...cells, ...letters], [...inks, WORD_INK], columns, rows).join('\n')
+  return painted([...cells, ...letters], [...inks, WORD_INK], columns, rows, moment.depth).join('\n')
 }

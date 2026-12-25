@@ -24,12 +24,20 @@ process.env.XDG_CONFIG_HOME = config
 after(() => rmSync(config, { recursive: true, force: true }))
 
 /** Runs the status line on a session, with a status line command to keep where one is given. */
-function run(session: unknown, keep: string[] = []) {
+function run(session: unknown, keep: string[] = [], env: NodeJS.ProcessEnv = {}) {
   const { status, stdout, stderr } = spawnSync(process.execPath, [COMMAND, ...keep], {
     input: typeof session === 'string' ? session : JSON.stringify(session),
     encoding: 'utf8',
-    // Nothing of the terminal the tests run in says how wide or how light it is.
-    env: { ...process.env, COLUMNS: '', COLORFGBG: '' },
+    // Nothing of the terminal the tests run in says how wide or how light it is, or how it takes color.
+    env: {
+      ...process.env,
+      COLUMNS: '',
+      COLORFGBG: '',
+      CLINT_THEME: '',
+      NO_COLOR: '',
+      COLORTERM: 'truecolor',
+      ...env,
+    },
   })
 
   return { status, stderr, lines: stdout.split('\n') }
@@ -59,6 +67,30 @@ test('a scene prints its strip in color, as wide as agy says the terminal is', (
   assert.equal(wide.lines[2], '')
   assert.equal(plain(narrow.lines[0] ?? ''), SIGN.slice(0, 30).trimEnd())
   assert.ok(plain(narrow.lines[1] ?? '').length <= 30)
+})
+
+test('the strip is in the colors the terminal takes, and in the terminal\'s own under NO_COLOR', () => {
+  writeState({ scene: 'chatsubo', fall: 'normal' })
+  const first = (env: NodeJS.ProcessEnv) => run({ terminal_width: 60 }, [], env).lines[0] ?? ''
+
+  assert.match(first({}), /\x1b\[0;1;38;2;\d+;\d+;\d+m/)
+  assert.match(first({ COLORTERM: '' }), /\x1b\[0;1;38;5;\d+m/)
+  assert.doesNotMatch(first({ COLORTERM: '' }), /38;2;/)
+  const bare = first({ NO_COLOR: '1' })
+  assert.doesNotMatch(bare, /38;/)
+  assert.equal(plain(bare), SIGN)
+})
+
+test('CLINT_THEME settles dark or light, over what the terminal says', () => {
+  writeState({ scene: 'winter', fall: 'heavy' })
+  const inks = (env: NodeJS.ProcessEnv) =>
+    new Set(run({ terminal_width: 80 }, [], env).lines.join('').match(/38;2;[\d;]+m/g))
+
+  const dark = inks({ CLINT_THEME: 'dark', COLORFGBG: '0;15' })
+  const light = inks({ CLINT_THEME: 'light', COLORFGBG: '15;0' })
+  assert.ok(dark.size > 0 && light.size > 0)
+  assert.deepEqual([...dark].filter(ink => light.has(ink)), [])
+  assert.deepEqual(inks({ COLORFGBG: '0;15' }), light)
 })
 
 test('no scene prints nothing', () => {
