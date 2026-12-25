@@ -8,6 +8,9 @@ falls in the cells the interface leaves blank, a strip above the prompt, and its
 own words on the spinner. One scene shows at a time, and nothing shows until you
 pick one.
 
+It is decoration only. It sends nothing over the network, and all it keeps is
+the scene you picked: see [Security](#security).
+
 **Quick install:**
 
 ```
@@ -62,9 +65,6 @@ backdrop, `clint wrap` draws it from outside:
 | Cursor/Grok Build | ✅ with `clint wrap grok` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
 | Codex | ✅ with `clint codex` | ❌ | ❌ | `!clint scene ...` |
 | Any other terminal program | ✅ with `clint wrap <command>` | ❌ | ❌ | `clint scene ...` in another terminal |
-
-clint is decoration only. It sends nothing over the network, and all it keeps
-is the scene you picked.
 
 ## Install
 
