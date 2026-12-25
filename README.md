@@ -21,9 +21,6 @@ Contributions are welcome.
 
 ![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
-A few seconds of each scene, drawn from the scene code around a line that suits
-it.
-
 | Scene | Backdrop | Above the prompt | Words |
 | --- | --- | --- | --- |
 | `xmas` | Steady snow | A strand of twinkling lights | "Jingling", "Sleighed" |
