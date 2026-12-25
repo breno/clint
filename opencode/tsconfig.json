@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "@opentui/solid",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "typeRoots": ["./dev/node_modules/@types"],
+    "types": ["node"],
+    "paths": {
+      "@opentui/core": ["./dev/node_modules/@opentui/core"],
+      "@opentui/solid": ["./dev/node_modules/@opentui/solid"],
+      "@opentui/solid/*": ["./dev/node_modules/@opentui/solid/*"],
+      "@opencode-ai/plugin/tui": ["./dev/node_modules/@opencode-ai/plugin/dist/tui.d.ts"],
+      "@opencode/plugin/tui": ["./dev/node_modules/@opencode/plugin/dist/tui/index.d.ts"]
+    }
+  },
+  "include": ["*.ts", "*.tsx"]
+}

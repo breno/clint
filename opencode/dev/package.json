@@ -1,0 +1,21 @@
+{
+  "name": "opencode-clint-dev",
+  "private": true,
+  "description": "What checking the OpenCode adapter needs. Kept in a folder of its own so OpenCode never loads these copies in place of its own.",
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p ..",
+    "test": "tsx --test ../*.test.ts"
+  },
+  "devDependencies": {
+    "@opencode-ai/plugin": "1.19.6",
+    "@opencode/plugin": "2.6.7",
+    "@opentui/core": "0.9.19",
+    "@opentui/keymap": "0.9.19",
+    "@opentui/solid": "0.9.19",
+    "@types/node": "^24.0.0",
+    "solid-js": "^1.9.12",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
