@@ -1,7 +1,7 @@
 # clint
 
 [![tests (Linux, macOS)](https://github.com/breno/clint/actions/workflows/tests.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/tests.yml)
-[![agents (Linux)](https://github.com/breno/clint/actions/workflows/agents.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/agents.yml)
+[![agents (Linux, macOS)](https://github.com/breno/clint/actions/workflows/agents.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/agents.yml)
 
 Scenes for your coding agent's terminal. A scene is an animated backdrop that
 falls in the cells the interface leaves blank, a strip above the prompt, and its
