@@ -1,5 +1,5 @@
 {
-  "name": "clint-opencode",
+  "name": "opencode-clint",
   "version": "0.1.0",
   "private": true,
   "description": "clint for OpenCode: scenes for the terminal.",

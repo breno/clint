@@ -1,5 +1,5 @@
 {
-  "name": "clint-opencode-dev",
+  "name": "opencode-clint-dev",
   "private": true,
   "description": "What checking the OpenCode adapter needs. Kept in a folder of its own so OpenCode never loads these copies in place of its own.",
   "type": "module",
