@@ -1,4 +1,4 @@
-name: agents
+name: Codex, Antigravity CLI and Claude Code on Linux
 
 # Runs the three programs themselves on Linux, with nobody signed in, and
 # checks clint against the first screen each one shows. The unit tests are in
