@@ -289,14 +289,14 @@ If a newer one breaks a scene, open an issue that names the version.
 
 | Program | Needs | Checked on |
 | --- | --- | --- |
-| Claude Code | 2.1.331 or later | 2.1.358 |
-| OpenCode | 1.14.42 or later, or 2 | 1.19.4 and 2.6.7 |
+| Claude Code | 2.1.331 or later (November 2026) | 2.1.358 |
+| OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.4 and 2.6.7 |
 | Antigravity CLI | No floor known | 1.6.4 |
 | Cursor/Grok Build | No floor known | `grok` 2.0.25 |
 | Codex | Any: `clint codex` wraps it | 0.166.0 |
 
-"Needs" is the version in which what clint draws on arrived. Nothing older than
-the version checked was run. `clint wrap` uses nothing of the program it runs,
+"Needs" is the version in which what clint draws on arrived, and the month it
+came out. Nothing older than the version checked was run. `clint wrap` uses nothing of the program it runs,
 only what that program writes to the terminal.
 
 - Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
