@@ -1,4 +1,4 @@
-name: tests on Linux and macOS
+name: tests (Linux, macOS)
 
 on:
   push:
