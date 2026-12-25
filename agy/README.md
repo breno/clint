@@ -1,0 +1,126 @@
+# clint for Antigravity CLI
+
+Scenes in `agy`, Google's terminal coding agent. agy lets a plugin draw in one
+place, the status line under the prompt, so that is where a scene shows.
+
+| Scene | In the status line | Words |
+| --- | --- | --- |
+| `xmas` | A strand of twinkling lights | "Jingling…" |
+| `winter` | One row of drifting snow, which turns to rain in spells | "Brewing cocoa…" |
+| `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
+
+While agy works, one of the scene's words stands beside the strip.
+
+The backdrop is not a plugin's to draw in agy. `clint wrap agy` draws it from
+outside: see the main README.
+
+## Install
+
+It needs Node 22.18 or later on your `PATH`.
+
+1. Install the plugin:
+
+   ```
+   agy plugin install https://github.com/breno/clint
+   ```
+
+   This copies the repository to `~/.gemini/config/plugins/clint`. From a
+   clone, `agy plugin install /path/to/clint` does the same: name the
+   repository's folder, not `agy/`. It copies all that is in the folder, any
+   `node_modules` included.
+
+2. Name the status line command. A plugin cannot set it, so add it to
+   `~/.gemini/antigravity-cli/settings.json` yourself:
+
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "NODE_COMPILE_CACHE=~/.cache/clint node ~/.gemini/config/plugins/clint/agy/statusline.ts",
+       "stack_with_default": true
+     }
+   }
+   ```
+
+   - `stack_with_default` keeps agy's own status line and puts the strip under
+     it. Without it the strip takes its place.
+   - `NODE_COMPILE_CACHE=...` lets Node keep its compiled copy of the scripts
+     in that folder, which takes a run from about 115 ms to about 70 ms. Leave
+     it out and everything still works.
+   - Inside agy, `/statusline` followed by the command sets it without opening
+     the file.
+
+Nothing shows until you pick a scene.
+
+### If you already have a status line command
+
+Put it after the script, as you would type it. It is given the same JSON, and
+what it prints goes under the strip. With no scene showing, it prints alone.
+
+```json
+"command": "node ~/.gemini/config/plugins/clint/agy/statusline.ts ~/.gemini/antigravity-cli/statusline.sh"
+```
+
+A command that is more than a program and its words, such as a pipe, goes in
+`sh -c '...'`.
+
+## Use
+
+```
+/clint                                   what is showing, and how to switch
+/clint scene <xmas|winter|chatsubo|off> [light|normal|heavy]
+/xmas, /winter, /chatsubo                shortcuts: that scene on or off
+```
+
+- In agy these are skills: the model reads the command and runs it for you. It
+  takes a turn, and agy may ask you to approve the command it runs.
+- To switch at once, with no model in between, start the line with `!`, which
+  runs a terminal command: `!clint scene chatsubo` where `clint` is on your
+  `PATH`, or else
+  `!node ~/.gemini/config/plugins/clint/cli/clint.ts scene chatsubo`.
+- The scene is kept in `~/.config/clint/state.json`, where `clint wrap` reads
+  it too. `clint scene xmas` in another terminal changes agy's status line the
+  next time agy runs it.
+- `light`, `normal` and `heavy` set how thick winter's snow falls.
+
+## What agy does not allow
+
+- A backdrop, or anything outside the status line. That is what `clint wrap agy`
+  is for.
+- A strip above the prompt. The status line is under it.
+- Words on the spinner. agy's own stay, and the scene's word shows in the
+  status line.
+- A clock. agy runs the status line again when its state changes, at most
+  every 300 ms, and each run draws the frame for that moment. While agy idles,
+  the strip stands still.
+- A command of the plugin's own. Skills go through the model, as above.
+
+Checked on agy 1.6.4: the plugin validates and installs, and the status line
+draws in color, at the terminal's width, on agy's sign-in screen. Not checked
+in a signed-in session: the slash commands and `!`, the word while agy works,
+`stack_with_default` and `/statusline`. Not checked on Windows, where agy runs
+the command through `cmd` and it would need its paths written out.
+
+To remove it: `/statusline delete` in agy, then `agy plugin uninstall clint`.
+
+## Develop
+
+`statusline.ts` is the command agy runs. `strip.ts` draws a scene at a moment
+as lines of colored text, from the cells `claude-code/hooks/lib/` makes.
+`switch.ts` is what the skills in `skills/` run: it hands the words to
+`clint scene`.
+
+The manifest is `.antigravity-plugin/plugin.json` at the repository's root.
+agy installs the folder that holds the manifest, and these scripts need
+`claude-code/hooks/lib/` and `cli/` beside them, so the plugin is the whole
+repository.
+
+```
+node --test agy/*.test.ts                from the repository's root
+agy plugin validate --strict .
+echo '{"terminal_width": 80, "agent_state": "working"}' | node agy/statusline.ts
+```
+
+The last line draws the status line once, as agy would, for the scene that
+`clint scene` last set. To see it in agy without installing, name the clone's
+`agy/statusline.ts` in `statusLine.command`.

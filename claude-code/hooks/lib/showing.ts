@@ -20,7 +20,7 @@ export const NOTHING: Showing = { scene: 'off', fall: 'normal' }
 export const FRAME_MS = 100
 
 /** Far to near, for a dark and for a light theme: the far flakes are the faint ones. */
-const SNOW_INKS = {
+export const SNOW_INKS = {
   dark: ['#4a5261', '#8791a3', '#e8ecf3'],
   light: ['#c3c9d4', '#8b94a5', '#3f4654'],
 } as const

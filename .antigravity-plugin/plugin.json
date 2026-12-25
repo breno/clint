@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "clint",
+  "displayName": "clint",
+  "version": "0.1.0",
+  "description": "Scenes for the terminal, in the status line: a flickering bar sign, a strand of lights, a drift of snow. /clint switches; /xmas, /winter and /chatsubo are shortcuts.",
+  "skills": ["./agy/skills"],
+  "license": "MIT",
+  "repository": "https://github.com/breno/clint"
+}
