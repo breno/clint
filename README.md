@@ -407,9 +407,9 @@ The Claude Code plugin is in `adapters/claude-code/`. A scene is an entry in
 `hooks/register.tsx`.
 
 ```
-claude --plugin-dir ./claude-code        run a session with it loaded from disk
-claude plugin validate ./claude-code
-claude plugin test ./claude-code
+claude --plugin-dir ./adapters/claude-code     run a session with it loaded from disk
+claude plugin validate ./adapters/claude-code
+claude plugin test ./adapters/claude-code
 ```
 
 The OpenCode adapter is in `adapters/opencode/`, and `tui.tsx` is its one entry

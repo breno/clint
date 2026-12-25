@@ -27,7 +27,7 @@ that a coding agent can follow it.
 cd cli && npm ci --ignore-scripts && node --test
 node --test adapters/agy/*.test.ts adapters/grok/*.test.ts                 from the root
 cd adapters/opencode/dev && npm ci --ignore-scripts && npm run check && npm test
-claude plugin validate ./claude-code && claude plugin test ./claude-code
+claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/claude-code
 ```
 
 ## Add a scene

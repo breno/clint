@@ -176,7 +176,7 @@ drawn by `adapters/agy/strip.ts`, and the skills in `skills/` run
 The manifest is `.grok-plugin/plugin.json` at the repository's root. Grok
 installs a folder of a repository without the folders beside it, and these
 scripts need `adapters/agy/`, `adapters/claude-code/hooks/lib/` and `cli/`
-beside them, so the plugin is the whole repository.
+from the same repository, so the plugin is the whole repository.
 
 ```
 node --test adapters/grok/*.test.ts               from the repository's root

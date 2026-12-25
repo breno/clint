@@ -145,8 +145,8 @@ scene`.
 
 The manifest is `.antigravity-plugin/plugin.json` at the repository's root. agy
 installs the folder that holds the manifest, and these scripts need
-`adapters/claude-code/hooks/lib/` and `cli/` beside them, so the plugin is the
-whole repository.
+`adapters/claude-code/hooks/lib/` and `cli/` from the same repository, so the
+plugin is the whole repository.
 
 ```
 node --test adapters/agy/*.test.ts                from the repository's root
