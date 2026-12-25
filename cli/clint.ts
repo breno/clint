@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { USAGE, asked, describe } from '../claude-code/hooks/lib/showing.ts'
 import { readState, statePath, writeState } from './state.ts'
 
@@ -19,6 +21,7 @@ const HELP = `clint: scenes for the terminal.
                                   with no words, say what is showing
   clint wrap <command> [args...]  run a program with the scene falling around it
   clint codex [args...]           the same as: clint wrap codex [args...]
+  clint version
   clint help
 
 The scene is kept in ${statePath()}
@@ -51,6 +54,17 @@ function scene(words: string[]): number {
   return 0
 }
 
+/** Which clint this is, as its package says. */
+function version(): string {
+  try {
+    const kept: unknown = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+    return String((kept as { version?: unknown }).version ?? 'unknown')
+  } catch {
+    return 'unknown'
+  }
+}
+
 function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -63,6 +77,12 @@ async function main(argv: string[]): Promise<number> {
     case '-h':
     case '--help':
       process.stdout.write(HELP)
+
+      return 0
+    case 'version':
+    case '-v':
+    case '--version':
+      process.stdout.write(`clint ${version()}\n`)
 
       return 0
     case 'scene':

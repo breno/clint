@@ -4,6 +4,3 @@ node_modules/
 
 # Written by Claude Code when it loads the plugin: this machine's own types.
 claude-code/.claude-plugin/types/
-
-# Only what checking the OpenCode adapter needs; its versions are pinned in package.json.
-opencode/dev/package-lock.json

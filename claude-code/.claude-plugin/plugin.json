@@ -2,7 +2,22 @@
   "name": "clint",
   "version": "0.1.0",
   "description": "Scenes for the terminal: a backdrop in the cells the interface leaves blank, a strip above the prompt, and words for the spinner. Ships with xmas, winter and chatsubo. /clint scene <name> switches; /xmas, /winter and /chatsubo are shortcuts.",
+  "author": {
+    "name": "Breno Colom",
+    "email": "breno@breno.org"
+  },
   "license": "MIT",
   "repository": "https://github.com/breno/clint",
+  "homepage": "https://github.com/breno/clint",
+  "keywords": [
+    "terminal",
+    "scene",
+    "snow",
+    "rain",
+    "cyberpunk"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.331"
+  },
   "types": "./types/index.d.ts"
 }

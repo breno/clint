@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
 import type { Fall, Scene, SceneName } from '../types'
+import { USAGE, asked, describe } from './lib/showing.ts'
 import { FALLS, NAMES, SCENES, isFall, isScene, pick } from './scenes'
 
 /** Kept in the store, so that the next session opens on the scene this one left. */
@@ -9,7 +10,6 @@ const SCENE_KEY = 'scene'
 const FALL_KEY = 'fall'
 /** The one name to keep free on every host: what it does is the word after it. */
 const COMMAND = 'clint'
-const USAGE = `Usage: /${COMMAND} scene [${[...NAMES, 'off'].join('|')}] [${FALLS.join('|')}]`
 const BACKDROP_HINT =
   ' Its backdrop shows in the fullscreen layout only: /tui fullscreen.'
 /** A turn that runs long moves on to its scene's next word this often. */
@@ -21,10 +21,6 @@ const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
 
 type Dollar = Parameters<Hook<'command.run'>>[0]
 type Typed = Parameters<Hook<'command.run'>>[1]
-
-function say(now: Scene, thick: Fall): string {
-  return now === 'off' ? 'Scene: off.' : `Scene: ${now}, ${thick}.`
-}
 
 /** Shows `wanted` and keeps it for the next session. */
 async function show($: Dollar, wanted: Scene): Promise<void> {
@@ -47,7 +43,7 @@ async function toggle($: Dollar, e: Typed, name: SceneName) {
   const hint = isOn && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
 
   return {
-    text: `${say(await read($, scene), await read($, fall))}${hint}`,
+    text: `${describe({ scene: await read($, scene), fall: await read($, fall) })}${hint}`,
     isTextDisplayOnly: true,
   } as const
 }
@@ -102,44 +98,31 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'clint' }, async ($, e) => {
-    const [verb, ...words] = e.args.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    if (verb !== undefined && verb !== 'scene') {
+    const words = e.args.toLowerCase()
+    const now = { scene: await read($, scene), fall: await read($, fall) }
+    // The same words as on every other host: `scene` may be left out.
+    const wanted = asked(words, now)
+    if (wanted === 'usage') {
       return { text: USAGE, isTextDisplayOnly: true }
     }
-    let wanted: Scene | undefined
-    let thick: Fall | undefined
-    for (const word of words) {
-      if (wanted === undefined && isScene(word)) {
-        wanted = word
-      } else if (thick === undefined && isFall(word)) {
-        thick = word
-      } else {
-        return { text: USAGE, isTextDisplayOnly: true }
-      }
-    }
-    if (wanted === undefined && thick === undefined) {
+    if (wanted === 'ask') {
       const lines = NAMES.map(name => `  ${name}: ${SCENES[name].about}`)
-      const now = say(await read($, scene), await read($, fall))
 
-      return { text: [now, ...lines, USAGE].join('\n'), isTextDisplayOnly: true }
+      return { text: [describe(now), ...lines, USAGE].join('\n'), isTextDisplayOnly: true }
     }
-    if (thick !== undefined) {
-      const chosen = thick
-      await update($, fall, () => chosen)
-      await $.store.set(FALL_KEY, chosen)
+    const isFallSaid = words.split(/\s+/).some(isFall)
+    if (isFallSaid) {
+      await update($, fall, () => wanted.fall)
+      await $.store.set(FALL_KEY, wanted.fall)
     }
-    if (wanted !== undefined) {
-      await show($, wanted)
+    if (words.split(/\s+/).some(isScene)) {
+      await show($, wanted.scene)
     }
-    const now = await read($, scene)
     // With no scene showing, the fall just set would otherwise go unsaid.
-    const kept = now === 'off' && thick !== undefined ? ` Fall: ${thick}.` : ''
-    const hint = now !== 'off' && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
+    const kept = wanted.scene === 'off' && isFallSaid ? ` Fall: ${wanted.fall}.` : ''
+    const hint = wanted.scene !== 'off' && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
 
-    return {
-      text: `${say(now, await read($, fall))}${kept}${hint}`,
-      isTextDisplayOnly: true,
-    }
+    return { text: `${describe(wanted)}${kept}${hint}`, isTextDisplayOnly: true }
   })
 
   on('command.run', { command: 'xmas' }, ($, e) => toggle($, e, 'xmas'))

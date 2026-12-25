@@ -118,16 +118,18 @@ export function asked(input: string | undefined, now: Showing): Showing | 'ask' 
   if (words.length === 0) {
     return 'ask'
   }
-  let next = now
+  // One scene and one fall at most, in either order.
+  let scene: Showing['scene'] | undefined
+  let fall: Showing['fall'] | undefined
   for (const word of words) {
-    if (isScene(word)) {
-      next = { ...next, scene: word }
-    } else if (isFall(word)) {
-      next = { ...next, fall: word }
+    if (scene === undefined && isScene(word)) {
+      scene = word
+    } else if (fall === undefined && isFall(word)) {
+      fall = word
     } else {
       return 'usage'
     }
   }
 
-  return words.length > 2 ? 'usage' : next
+  return { scene: scene ?? now.scene, fall: fall ?? now.fall }
 }

@@ -280,14 +280,16 @@ test('told to stop, it stops the program, and turns off what the program left on
   assert.doesNotMatch(everything(terminal), DROPS)
 })
 
-test('on a terminal, a clone with nothing installed says what to install', async () => {
+test('on a terminal, a clone with nothing installed says what to install, and runs the program all the same', async () => {
   const clone = join(scratch, 'clone')
   const isSource = (path: string) => !path.includes('node_modules')
   cpSync(join(REPO, 'cli'), join(clone, 'cli'), { recursive: true, filter: isSource })
   cpSync(join(REPO, 'claude-code', 'hooks'), join(clone, 'claude-code', 'hooks'), { recursive: true, filter: isSource })
   cpSync(join(REPO, 'opencode', 'paint.ts'), join(clone, 'opencode', 'paint.ts'))
-  const bare = start(process.execPath, [join(clone, 'cli', 'clint.ts'), 'wrap', 'true'])
+  const bare = start(process.execPath, [join(clone, 'cli', 'clint.ts'), 'wrap', 'sh', '-c', 'echo it ran; exit 7'])
 
-  assert.equal(await bare.exit, 1)
-  assert.match(everything(bare.terminal).replace(/\n/g, ''), /cd .*cli && npm install/)
+  assert.equal(await bare.exit, 7)
+  const shown = everything(bare.terminal).replace(/\n/g, '')
+  assert.match(shown, /cd .*cli && npm install/)
+  assert.match(shown, /it ran/)
 })

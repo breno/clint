@@ -33,8 +33,9 @@ function direct(path: string, args: string[]): number {
 
 /**
  * Runs a program with the scene's backdrop painted around it, and returns its
- * exit code. Where there is no terminal on both ends to paint on, or the
- * program already runs under a wrapper, it just runs.
+ * exit code. Where there is no terminal on both ends to paint on, the program
+ * already runs under a wrapper, or what the wrapper draws with is not
+ * installed, it just runs.
  */
 export async function wrap(command: string, args: string[]): Promise<number> {
   const path = pathOf(command)
@@ -53,11 +54,12 @@ export async function wrap(command: string, args: string[]): Promise<number> {
   } catch (error) {
     const reason = error instanceof Error ? error.message.split('\n')[0] : String(error)
     process.stderr.write(
-      `clint: wrap needs its two libraries. Install them once:\n\n  cd ${import.meta.dirname} && npm install\n\n` +
-        `(${reason})\n`,
+      `clint: no scene this time. wrap needs its two libraries; install them once:\n\n` +
+        `  cd ${import.meta.dirname} && npm install\n\n(${reason})\n`,
     )
 
-    return 1
+    // The program is what was asked for: it runs all the same, as it would alone.
+    return direct(path, args)
   }
 
   return session(path, args)

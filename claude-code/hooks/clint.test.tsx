@@ -110,7 +110,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   await $.session.start(START)
 
   expect((await $.command.run(typed('clint', 'scene chatsubo heavy'))).text).toBe(
-    'Scene: chatsubo, heavy.',
+    'Scene: chatsubo. Fall: heavy.',
   )
   const rain = await $.ui.mount(UNDERLAY)
   expect((await rain.find({ type: 'Client' }))?.props.key).toBe('rain')
@@ -119,9 +119,9 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
 
   // A fall alone keeps the scene, and a scene alone keeps the fall.
   expect((await $.command.run(typed('clint', 'scene light'))).text).toBe(
-    'Scene: chatsubo, light.',
+    'Scene: chatsubo. Fall: light.',
   )
-  expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas, light.')
+  expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas. Fall: light.')
   const snow = await $.ui.mount(UNDERLAY)
   expect((await snow.find({ type: 'Client' }))?.props.props).toEqual({
     amount: 0.15,
@@ -139,10 +139,15 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
 
   // Outside the fullscreen layout the backdrop is not raised, and the answer says so.
   expect((await $.command.run(typed('clint', 'scene winter', false))).text).toMatch(
-    /^Scene: winter, heavy\. Its backdrop shows in the fullscreen layout only/,
+    /^Scene: winter\. Fall: heavy\. Its backdrop shows in the fullscreen layout only/,
   )
 
-  for (const wrong of ['scene blizzard', 'scene xmas winter', 'dance']) {
+  // As on every other host, the word `scene` may be left out.
+  expect((await $.command.run(typed('clint', 'chatsubo light'))).text).toBe(
+    'Scene: chatsubo. Fall: light.',
+  )
+
+  for (const wrong of ['scene blizzard', 'scene xmas winter', 'scene heavy light', 'dance']) {
     expect((await $.command.run(typed('clint', wrong))).text).toMatch(/^Usage:/)
   }
 })
@@ -163,11 +168,11 @@ test('a shortcut turns its own scene on or off and leaves another alone', async 
   engine(on)
   await $.session.start(START)
 
-  expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo, normal.')
-  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: xmas, normal.')
-  expect((await $.command.run(typed('chatsubo', 'off'))).text).toBe('Scene: xmas, normal.')
+  expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo. Fall: normal.')
+  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: xmas. Fall: normal.')
+  expect((await $.command.run(typed('chatsubo', 'off'))).text).toBe('Scene: xmas. Fall: normal.')
   expect((await $.command.run(typed('xmas'))).text).toBe('Scene: off.')
-  expect((await $.command.run(typed('winter', 'on'))).text).toBe('Scene: winter, normal.')
+  expect((await $.command.run(typed('winter', 'on'))).text).toBe('Scene: winter. Fall: normal.')
   expect((await $.command.run(typed('winter', 'on', false))).text).toMatch(
     /fullscreen layout only/,
   )

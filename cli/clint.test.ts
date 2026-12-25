@@ -71,6 +71,7 @@ test('help, and a command there is none of', () => {
   assert.match(help.stdout, /clint scene/)
   assert.match(help.stdout, /clint wrap/)
   assert.equal(run(CLINT, config).stdout, help.stdout)
+  assert.match(run(CLINT, config, '--version').stdout, /^clint \d+\.\d+\.\d+\n$/)
 
   const wrong = run(CLINT, config, 'dance')
   assert.equal(wrong.status, 2)

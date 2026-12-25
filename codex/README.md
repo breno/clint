@@ -29,8 +29,8 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
   `cli/node_modules`. One is a pseudo-terminal, which comes built, and the
   other a terminal emulator with no screen. Nothing is compiled and nothing is
   installed outside that folder.
-- Without them, `clint codex` says what to install and stops. `clint scene`
-  works with nothing installed.
+- Without them, `clint codex` says what to install and runs Codex with no
+  scene. `clint scene` works with nothing installed.
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
 
