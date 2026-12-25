@@ -30,7 +30,7 @@ Pick a scene:
 ```
 /xmas   /winter   /chatsubo     in Claude Code and OpenCode; the same again turns it off
 clint scene xmas                for every other program, which you start through clint:
-clint codex                       Codex
+clint wrap codex                  Codex
 clint wrap agy                    Antigravity CLI, `grok`, or any other program
 clint scene off                 stops it
 ```
@@ -63,7 +63,7 @@ backdrop, `clint wrap` draws it from outside:
 | OpenCode | ✅ | ✅ above the prompt, or at the window's foot | ❌ | `/clint` |
 | Antigravity CLI | ✅ with `clint wrap agy` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
 | Cursor/Grok Build | ✅ with `clint wrap grok` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
-| Codex | ✅ with `clint codex` | ❌ | ❌ | `!clint scene ...` |
+| Codex | ✅ with `clint wrap codex` | ❌ | ❌ | `!clint scene ...` |
 | Any other terminal program | ✅ with `clint wrap <command>` | ❌ | ❌ | `clint scene ...` in another terminal |
 
 ## Install
@@ -171,11 +171,11 @@ outside. With the `clint` command installed:
 
 ```
 clint scene chatsubo
-clint codex
+clint wrap codex
 ```
 
-`alias codex='clint codex'` in your shell's profile does it every time. More in
-[`adapters/codex/README.md`](adapters/codex/README.md).
+`alias codex='clint wrap codex'` in your shell's profile does it every time.
+More in [`adapters/codex/README.md`](adapters/codex/README.md).
 
 ### Antigravity CLI
 
@@ -309,11 +309,11 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
 
 ## Security
 
-**Only the wrapper sees what you type.** `clint wrap` and `clint codex` run
-your agent inside clint, so everything you type and everything the agent prints
-passes through it. That is so for Codex, for the backdrop in Antigravity CLI
-and Cursor/Grok Build, and for any other program you wrap. Use the wrapper at
-your own risk: the license gives no warranty.
+**Only the wrapper sees what you type.** `clint wrap` runs your agent inside
+clint, so everything you type and everything the agent prints passes through
+it. That is so for Codex, for the backdrop in Antigravity CLI and Cursor/Grok
+Build, and for any other program you wrap. Use the wrapper at your own risk:
+the license gives no warranty.
 
 Everything else stays out of that path:
 
@@ -359,7 +359,7 @@ then: in September 2026, OpenCode 2 stopped every plugin written for version 1.
 | OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.4 and 2.6.7 |
 | Antigravity CLI | No floor known | 1.6.4 |
 | Cursor/Grok Build | No floor known | `grok` 2.0.25 |
-| Codex | Any: `clint codex` wraps it | 0.166.0 |
+| Codex | Any: `clint wrap codex` wraps it | 0.166.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
 came out. Nothing older than the version checked was run. `clint wrap` uses

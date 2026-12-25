@@ -20,7 +20,6 @@ const HELP = `clint: scenes for the terminal.
                                   pick the scene and how thick it falls;
                                   with no words, say what is showing
   clint wrap <command> [args...]  run a program with the scene falling around it
-  clint codex [args...]           the same as: clint wrap codex [args...]
   clint version
   clint help
 
@@ -87,9 +86,8 @@ async function main(argv: string[]): Promise<number> {
       return 0
     case 'scene':
       return scene(rest)
-    case 'wrap':
-    case 'codex': {
-      const [program, ...args] = command === 'codex' ? ['codex', ...rest] : rest
+    case 'wrap': {
+      const [program, ...args] = rest
       if (program === undefined) {
         process.stderr.write('Usage: clint wrap <command> [args...]\n')
 

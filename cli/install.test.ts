@@ -176,7 +176,7 @@ test('each other program it finds is told what is left, with the paths to use', 
   assert.ok(stdout.includes(`${clone}/adapters/opencode`))
   assert.ok(stdout.includes(`node ${clone}/adapters/agy/statusline.ts`))
   assert.ok(stdout.includes(`node ${clone}/adapters/grok/statusline.ts`))
-  assert.match(stdout, /Codex: start it as `clint codex`/)
+  assert.match(stdout, /Codex: start it as `clint wrap codex`/)
   assert.doesNotMatch(stdout, /Claude Code/)
   // It tells; it runs none of them.
   assert.deepEqual(

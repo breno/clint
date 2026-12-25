@@ -96,7 +96,7 @@ main() {
     say "  as README.md says under Cursor/Grok Build: node $home/adapters/grok/statusline.ts"
   fi
   if has codex; then
-    say 'Codex: start it as `clint codex`.'
+    say 'Codex: start it as `clint wrap codex`.'
   fi
   say 'Any other program: clint wrap <command>'
   say ''

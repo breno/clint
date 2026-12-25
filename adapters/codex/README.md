@@ -1,7 +1,7 @@
 # clint for Codex CLI
 
 Scenes in `codex`, OpenAI's terminal coding agent. Codex gives a plugin nowhere
-to draw, so the scene is drawn from outside: `clint codex` runs Codex in a
+to draw, so the scene is drawn from outside: `clint wrap codex` runs Codex in a
 wrapper that paints the scene's backdrop into the cells Codex leaves blank.
 
 | Scene | Backdrop |
@@ -30,7 +30,7 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
   `cli/node_modules`. One is a pseudo-terminal, which comes built, and the
   other a terminal emulator with no screen. Nothing is compiled and nothing is
   installed outside that folder.
-- Without them, `clint codex` says what to install and runs Codex with no
+- Without them, `clint wrap codex` says what to install and runs Codex with no
   scene. `clint scene` works with nothing installed.
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
@@ -42,11 +42,12 @@ alias below out of your shell's profile if you added it.
 
 ```
 clint scene chatsubo                     pick a scene
-clint codex                              run Codex with it falling around it
+clint wrap codex                         run Codex with it falling around it
 ```
 
-- Whatever follows `clint codex` goes to Codex: `clint codex resume --last`.
-- To have it every time, add `alias codex='clint codex'` to your shell's
+- Whatever follows `clint wrap codex` goes to Codex:
+  `clint wrap codex resume --last`.
+- To have it every time, add `alias codex='clint wrap codex'` to your shell's
   profile. With no scene picked, Codex under the wrapper looks as it does
   alone.
 - Both of Codex's layouts work: the full screen it starts in, and the inline
