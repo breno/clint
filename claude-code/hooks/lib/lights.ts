@@ -1,4 +1,4 @@
-import type { Cell } from './cells'
+import type { Cell } from './cells.ts'
 
 export const LIGHTS_FRAME_MS = 400
 /** The wire, and under it the bulbs. */

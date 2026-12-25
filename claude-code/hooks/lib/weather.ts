@@ -1,7 +1,7 @@
-import { TICK_MS, noise } from './cells'
-import type { Cell } from './cells'
-import { CELLS_A_DROP, rainfall } from './rain'
-import { CELLS_A_FLAKE, snowfall } from './snow'
+import { TICK_MS, noise } from './cells.ts'
+import type { Cell } from './cells.ts'
+import { CELLS_A_DROP, rainfall } from './rain.ts'
+import { CELLS_A_FLAKE, snowfall } from './snow.ts'
 
 const SEED = 0x3e47
 

@@ -1,6 +1,6 @@
-import { TICK_MS } from './cells'
-import type { Cell } from './cells'
-import { CELLS_A_DROP, rainfall, staticOf } from './rain'
+import { TICK_MS } from './cells.ts'
+import type { Cell } from './cells.ts'
+import { CELLS_A_DROP, rainfall, staticOf } from './rain.ts'
 
 /** The share of the streaks that fall through the light of a sign. */
 const LIT_SHARE = 0.16

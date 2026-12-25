@@ -9,6 +9,7 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "typeRoots": ["./dev/node_modules/@types"],
     "types": ["node"],
     "paths": {

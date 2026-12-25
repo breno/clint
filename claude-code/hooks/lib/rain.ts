@@ -1,5 +1,5 @@
-import { noise } from './cells'
-import type { Cell } from './cells'
+import { noise } from './cells.ts'
+import type { Cell } from './cells.ts'
 
 const SEED = 0xc4a75b
 /** One drop to this many cells of the window, at a share of 1. */
