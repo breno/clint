@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { Shadow } from './shadow.ts'
+
+const HOME = { row: 0, column: 0 }
+
+/** A screen of 20 by 6 that started empty, with this written on it. */
+function shadowOf(text: string): Shadow {
+  const shadow = new Shadow(20, 6, HOME)
+  shadow.write(Buffer.from(text))
+
+  return shadow
+}
+
+/** The screen as the painter is given it: `.` where a fall may land, `#` where it may not. */
+function open(shadow: Shadow, avoidsCursor = false): string[] {
+  const { width, height, buffers } = shadow.sheet(avoidsCursor)
+
+  return Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => (buffers.char[y * width + x] === 32 ? '.' : '#')).join(''),
+  )
+}
+
+test('a cell is open where nothing is written, and says what it stands on', () => {
+  const shadow = shadowOf('ab \x1b[44m  \x1b[0m\x1b[2;1H\x1b[48;5;24m\x1b[K\x1b[3;1H\x1b[48;2;1;2;3m \x1b[0m')
+
+  assert.equal(shadow.blankAt(0, 0), undefined)
+  assert.deepEqual(shadow.blankAt(2, 0), { bg: '49', pen: '49', isErased: false })
+  assert.deepEqual(shadow.blankAt(3, 0), { bg: '44', pen: '44', isErased: false })
+  assert.deepEqual(shadow.blankAt(9, 0), { bg: '49', pen: '49', isErased: true })
+  assert.deepEqual(shadow.blankAt(5, 1), { bg: '48;5;24', pen: '48;5;24', isErased: true })
+  assert.deepEqual(shadow.blankAt(0, 2), { bg: '48;2;1;2;3', pen: '48;2;1;2;3', isErased: false })
+  assert.equal(open(shadow)[0], '##..................')
+})
+
+test('a space written in a color and a weight is open, and says how to write it again', () => {
+  const shadow = shadowOf('\x1b[1;3;31m \x1b[0;2;94;44m \x1b[0;38;5;208m \x1b[0;38;2;1;2;3;48;5;24m \x1b[0m')
+
+  assert.equal(shadow.blankAt(0, 0)?.pen, '1;3;31;49')
+  assert.equal(shadow.blankAt(1, 0)?.pen, '2;94;44')
+  assert.equal(shadow.blankAt(2, 0)?.pen, '38;5;208;49')
+  assert.equal(shadow.blankAt(3, 0)?.pen, '38;2;1;2;3;48;5;24')
+  assert.equal(shadow.blankAt(3, 0)?.bg, '48;5;24')
+})
+
+test('a blank that shows something of its own is not open: a line through it, inverse, half a wide character', () => {
+  const shadow = shadowOf('\x1b[4m \x1b[0m\x1b[7m \x1b[0m\x1b[9m \x1b[0m\x1b[53m \x1b[0m \u4e2d')
+
+  assert.equal(open(shadow)[0], '####.##.............')
+})
+
+test('the cell under a showing cursor is kept clear', () => {
+  const shadow = shadowOf('\x1b[3;5H')
+
+  assert.equal(open(shadow, true)[2], '....#...............')
+  assert.equal(open(shadow, false)[2], '....................')
+})
+
+test('what was on the terminal above where the program started is not known, and what is below is', () => {
+  const shadow = new Shadow(20, 6, { row: 2, column: 0 })
+  assert.deepEqual(shadow.strangeRows(), [0, 1])
+  assert.equal(shadow.blankAt(5, 1), undefined)
+  assert.deepEqual(shadow.blankAt(5, 2), { bg: '49', pen: '49', isErased: true })
+
+  // Started in the middle of a row, after a prompt with no line end: that row is not known either.
+  assert.deepEqual(new Shadow(20, 6, { row: 2, column: 7 }).strangeRows(), [0, 1, 2])
+})
+
+test('rows not known come to be known as the program clears them, or scrolls them away', () => {
+  const shadow = new Shadow(20, 6, { row: 3, column: 0 })
+  assert.deepEqual(shadow.strangeRows(), [0, 1, 2])
+
+  shadow.write(Buffer.from('\x1b[2;1H\x1b[2K'))
+  assert.deepEqual(shadow.strangeRows(), [0, 2])
+
+  // Four lines from the last row: the screen scrolls three times.
+  assert.equal(shadow.write(Buffer.from('\x1b[6;1Hone\r\ntwo\r\nthree\r\nfour')), true)
+  assert.deepEqual(shadow.strangeRows(), [])
+
+  const cleared = new Shadow(20, 6, { row: 3, column: 0 })
+  cleared.write(Buffer.from('\x1b[H\x1b[J'))
+  assert.deepEqual(cleared.strangeRows(), [])
+})
+
+test('rows keep what is known of them as a region scrolls, either way', () => {
+  const shadow = new Shadow(20, 6, { row: 2, column: 0 })
+
+  // Codex, inline: a region over the top rows, and a line scrolled in from above.
+  shadow.write(Buffer.from('\x1b[1;4r\x1b[1;1H\x1bM'))
+  assert.deepEqual(shadow.strangeRows(), [1, 2])
+
+  shadow.write(Buffer.from('\x1b[4;1H\n'))
+  assert.deepEqual(shadow.strangeRows(), [0, 1])
+  shadow.write(Buffer.from('\x1b[2S'))
+  assert.deepEqual(shadow.strangeRows(), [])
+})
+
+test('with no word of where the cursor is, nothing is known until it is placed and the screen cleared', () => {
+  const blind = new Shadow(20, 6)
+  blind.write(Buffer.from('hello\r\n'))
+  assert.equal(blind.isCursorKnown, false)
+  assert.deepEqual(blind.strangeRows(), [0, 1, 2, 3, 4, 5])
+
+  blind.write(Buffer.from('\x1b[2J'))
+  assert.deepEqual(blind.strangeRows(), [0, 1, 2, 3, 4, 5])
+  blind.write(Buffer.from('\x1b[H'))
+  assert.equal(blind.isCursorKnown, true)
+  assert.deepEqual(blind.strangeRows(), [])
+
+  const other = new Shadow(20, 6)
+  other.write(Buffer.from('\x1b[H\x1b[2J'))
+  assert.deepEqual(other.strangeRows(), [])
+})
+
+test('a resize loses everything, on both screens, until the program clears', () => {
+  const shadow = shadowOf('\x1b[?1049h\x1b[H\x1b[2Jtext')
+  assert.deepEqual(shadow.strangeRows(), [])
+
+  shadow.resize(30, 8)
+  assert.equal(shadow.columns, 30)
+  assert.equal(shadow.isCursorKnown, false)
+  assert.equal(shadow.strangeRows().length, 8)
+
+  shadow.write(Buffer.from('\x1b[H\x1b[2J'))
+  assert.deepEqual(shadow.strangeRows(), [])
+  shadow.write(Buffer.from('\x1b[?1049l'))
+  assert.equal(shadow.strangeRows().length, 8)
+})
+
+test('the other screen starts empty and known, and the main one is as it was on the way back', () => {
+  const shadow = new Shadow(20, 6, { row: 2, column: 0 })
+  shadow.write(Buffer.from('main'))
+
+  assert.equal(shadow.write(Buffer.from('\x1b[?1049h')), true)
+  assert.equal(shadow.isAlt, true)
+  assert.deepEqual(shadow.strangeRows(), [])
+  shadow.write(Buffer.from('\x1b[H\x1b[2Jfull screen\r\n\r\n\r\n\r\n\r\n\r\n\r\n'))
+
+  shadow.write(Buffer.from('\x1b[?1049l'))
+  assert.equal(shadow.isAlt, false)
+  assert.deepEqual(shadow.strangeRows(), [0, 1])
+  assert.equal(shadow.text()[2], 'main')
+  assert.deepEqual(shadow.cursor, { x: 4, y: 2 })
+})
+
+test('a cursor restored after rows have left the screen, or never saved, is nowhere known', () => {
+  const kept = shadowOf('\x1b7\x1b[5;5H\x1b8')
+  assert.equal(kept.isCursorKnown, true)
+
+  const scrolled = shadowOf('\x1b7\x1b[6;1H\n\n')
+  assert.equal(scrolled.write(Buffer.from('\x1b8')), true)
+  assert.equal(scrolled.isCursorKnown, false)
+
+  const never = shadowOf('text')
+  assert.equal(never.write(Buffer.from('\x1b[u')), true)
+  assert.equal(never.isCursorKnown, false)
+})
+
+test('it says when a wrap is owed, or a mode bends where things land', () => {
+  const shadow = shadowOf('x'.repeat(20))
+  assert.equal(shadow.isSettled, false)
+  shadow.write(Buffer.from('\r'))
+  assert.equal(shadow.isSettled, true)
+
+  shadow.write(Buffer.from('\x1b[4h'))
+  assert.equal(shadow.isSettled, false)
+  shadow.write(Buffer.from('\x1b[4l\x1b[?6h'))
+  assert.equal(shadow.isSettled, false)
+  shadow.write(Buffer.from('\x1b[?6l'))
+  assert.equal(shadow.isSettled, true)
+})
+
+test('the one erase the emulator falls over on is taken in without a fall', () => {
+  const shadow = shadowOf('text\x1b[6;20H')
+
+  assert.doesNotThrow(() => shadow.write(Buffer.from('\x1b[1J')))
+  assert.doesNotThrow(() => shadow.write(Buffer.from('\x1b[6;1H' + 'x'.repeat(20) + '\x1b[?1J')))
+  shadow.write(Buffer.from('\x1b[2;1Hmore'))
+  assert.equal(shadow.text()[1], 'more')
+})

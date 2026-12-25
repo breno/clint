@@ -1,0 +1,90 @@
+import { USAGE, asked, describe } from '../claude-code/hooks/lib/showing.ts'
+import { readState, statePath, writeState } from './state.ts'
+
+/**
+ * The clint command line. `scene` picks what is showing, for every program
+ * that reads the kept scene; `wrap` runs a program with the backdrop drawn
+ * around it.
+ *
+ * `scene` and `help` need nothing installed: what `wrap` draws with is loaded
+ * only when it runs.
+ */
+
+const SCENE = USAGE.replace('/clint', 'clint')
+
+const HELP = `clint: scenes for the terminal.
+
+  clint scene [xmas|winter|chatsubo|off] [light|normal|heavy]
+                                  pick the scene and how thick it falls;
+                                  with no words, say what is showing
+  clint wrap <command> [args...]  run a program with the scene falling around it
+  clint codex [args...]           the same as: clint wrap codex [args...]
+  clint help
+
+The scene is kept in ${statePath()}
+and a running wrapper picks a change up within a second.
+`
+
+/** Sets what is showing from the words given, or says what is. Returns the exit code. */
+function scene(words: string[]): number {
+  const now = readState()
+  const next = asked(words.join(' ').toLowerCase(), now)
+  if (next === 'usage') {
+    process.stderr.write(`${SCENE}\n`)
+
+    return 2
+  }
+  if (next === 'ask') {
+    process.stdout.write(`${describe(now)}\n${SCENE}\n`)
+
+    return 0
+  }
+  try {
+    writeState(next)
+  } catch (error) {
+    process.stderr.write(`clint: the scene could not be kept in ${statePath()}: ${reasonOf(error)}\n`)
+
+    return 1
+  }
+  process.stdout.write(`${describe(next)}\n`)
+
+  return 0
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv
+  switch (command) {
+    case undefined:
+    case 'help':
+    case '-h':
+    case '--help':
+      process.stdout.write(HELP)
+
+      return 0
+    case 'scene':
+      return scene(rest)
+    case 'wrap':
+    case 'codex': {
+      const [program, ...args] = command === 'codex' ? ['codex', ...rest] : rest
+      if (program === undefined) {
+        process.stderr.write('Usage: clint wrap <command> [args...]\n')
+
+        return 2
+      }
+      const { wrap } = await import('./wrap.ts')
+
+      // Nothing the wrapper leaves behind may keep this process up once the program is gone.
+      process.exit(await wrap(program, args))
+    }
+    default:
+      process.stderr.write(`clint: no such command: ${command}\n\n${HELP}`)
+
+      return 2
+  }
+}
+
+process.exitCode = await main(process.argv.slice(2))

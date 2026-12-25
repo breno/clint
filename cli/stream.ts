@@ -1,0 +1,617 @@
+import { Sgr } from './sgr.ts'
+
+/**
+ * Follows what a program writes to its terminal, byte by byte, far enough to
+ * know three things the wrapper cannot draw without: whether the terminal is
+ * between sequences, whether what was just written can move what is on the
+ * screen, and what the program has set that a drawing must put back.
+ *
+ * It never changes a byte. Where it cannot tell, it says the screen may move.
+ */
+export class Stream {
+  private state = GROUND
+  /** Bytes a character begun in UTF-8 still owes. */
+  private owed = 0
+  private prefix = 0
+  private parameters = ''
+  private intermediates = ''
+  /** The start of a string's payload, kept only as far as telling what it is takes. */
+  private payload = ''
+  private isLong = false
+
+  /** Inside a synchronized-output block the program opened. */
+  isSynced = false
+  /** On the alternate screen. */
+  isAlt = false
+  /** A hyperlink is open: whatever is printed joins it. */
+  isLinked = false
+  /** The program drew a picture; what it covers cannot be read from the cells. */
+  hasImages = false
+  /** Left and right margins are on. */
+  hasMargins = false
+  /** The program saved or restored the cursor itself, on each screen. */
+  readonly saved = { normal: false, alt: false }
+  /** The program went to the alternate screen by the mode that saves the cursor on the way. */
+  private isLent = false
+  /** What the program set of colors and attributes. */
+  sgr = new Sgr()
+  private readonly kept: { normal?: Sgr; alt?: Sgr } = {}
+  private readonly keptLinks: { normal?: boolean; alt?: boolean } = {}
+  /** The character set each of G0 to G3 holds, and the one in use. */
+  private sets = ['B', 'B', 'B', 'B']
+  private shift = 0
+  private readonly keptSets: { normal?: [string[], number]; alt?: [string[], number] } = {}
+  /** The private modes the program has on, for putting a terminal right after it died. */
+  readonly modes = new Set<number>()
+  /** How the program entered the alternate screen. */
+  private altMode = 1049
+  private keys = 0
+  private isKeypad = false
+  private otherKeys = false
+  private moves = false
+
+  /** The terminal is between sequences, outside any block the program holds open. */
+  get isOpen(): boolean {
+    return this.state === GROUND && this.owed === 0 && !this.isSynced
+  }
+
+  /**
+   * The terminal's one slot for a saved cursor is in the program's use, so
+   * nothing else may save there.
+   */
+  get holdsSlot(): boolean {
+    return this.saved.normal || this.saved.alt || this.isLent
+  }
+
+  /** Text printed now would come out as plain ASCII, not in another character set. */
+  get isCharsetPlain(): boolean {
+    return this.sets[this.shift] === 'B'
+  }
+
+  /** The program's cursor is showing. */
+  get isCursorShown(): boolean {
+    return !this.modes.has(HIDDEN)
+  }
+
+  /**
+   * Whether the cursor shows is known. It is not once the program has had the
+   * terminal reset itself or bring kept modes back, until it next says.
+   */
+  isCursorSure = true
+
+  /** The window's focus is reported to the program. */
+  get tellsFocus(): boolean {
+    return this.modes.has(1004)
+  }
+
+  private get screen(): 'normal' | 'alt' {
+    return this.isAlt ? 'alt' : 'normal'
+  }
+
+  /**
+   * Follows one piece of output. True where something in it can move what is
+   * already on the screen other than by scrolling at a line feed or a wrap,
+   * which only an emulator can tell.
+   */
+  scan(bytes: Uint8Array): boolean {
+    this.moves = false
+    for (let at = 0; at < bytes.length; at++) {
+      this.step(bytes[at] ?? 0)
+    }
+
+    return this.moves
+  }
+
+  private step(byte: number): void {
+    if (this.state >= OSC) {
+      this.inString(byte)
+
+      return
+    }
+    if (byte < 0x20) {
+      this.control(byte)
+
+      return
+    }
+    switch (this.state) {
+      case GROUND:
+        this.print(byte)
+        break
+      case ESCAPE:
+        this.inEscape(byte)
+        break
+      case CSI:
+        this.inCsi(byte)
+        break
+      case DCS_HEAD:
+        this.inDcsHead(byte)
+        break
+    }
+  }
+
+  private print(byte: number): void {
+    if (byte < 0x80) {
+      this.owed = 0
+    } else if (byte >= 0xc0) {
+      this.owed = byte >= 0xf0 ? 3 : byte >= 0xe0 ? 2 : 1
+    } else if (this.owed > 0) {
+      this.owed--
+    }
+  }
+
+  /** A control character: it acts wherever it falls, but for inside a string. */
+  private control(byte: number): void {
+    this.owed = 0
+    switch (byte) {
+      case 0x1b:
+        this.state = ESCAPE
+        this.intermediates = ''
+        break
+      case 0x18:
+      case 0x1a:
+        this.state = GROUND
+        break
+      case 0x0e:
+        this.shift = 1
+        break
+      case 0x0f:
+        this.shift = 0
+        break
+    }
+  }
+
+  private inEscape(byte: number): void {
+    if (byte < 0x30) {
+      this.intermediates += String.fromCharCode(byte)
+
+      return
+    }
+    this.state = GROUND
+    const final = String.fromCharCode(byte)
+    if (this.intermediates !== '') {
+      this.designate(this.intermediates, final)
+
+      return
+    }
+    switch (final) {
+      case '[':
+        this.state = CSI
+        this.prefix = 0
+        this.parameters = ''
+        this.intermediates = ''
+        this.isLong = false
+        break
+      case ']':
+        this.open(OSC)
+        break
+      case 'P':
+        this.state = DCS_HEAD
+        this.parameters = ''
+        break
+      case '_':
+        this.open(APC)
+        break
+      case '^':
+      case 'X':
+        this.open(TEXT)
+        break
+      case '7':
+        this.save()
+        break
+      case '8':
+        this.restore()
+        break
+      case 'c':
+        this.reset()
+        break
+      case '=':
+        this.isKeypad = true
+        break
+      case '>':
+        this.isKeypad = false
+        break
+      case 'n':
+        this.shift = 2
+        break
+      case 'o':
+        this.shift = 3
+        break
+      // Index and next line scroll only at the foot of the region, which the emulator sees.
+      case 'D':
+      case 'E':
+      case 'H':
+      case 'N':
+      case 'O':
+      case 'Z':
+      case '\\':
+      case '|':
+      case '}':
+      case '~':
+        break
+      default:
+        this.moves = true
+    }
+  }
+
+  /** `ESC ( B` and its kin choose a character set; the rest with a byte between are rare. */
+  private designate(intermediates: string, final: string): void {
+    const slot = intermediates.length === 1 ? '()*+'.indexOf(intermediates) : -1
+    const wide = intermediates.length === 1 ? '-./'.indexOf(intermediates) : -1
+    if (slot >= 0) {
+      this.sets[slot] = final
+    } else if (wide >= 0) {
+      this.sets[wide + 1] = `96${final}`
+    } else if (intermediates !== ' ' && intermediates !== '%') {
+      this.moves = true
+    }
+  }
+
+  private inCsi(byte: number): void {
+    if (byte >= 0x40) {
+      this.state = GROUND
+      if (byte < 0x7f) {
+        this.csi(String.fromCharCode(byte))
+      }
+
+      return
+    }
+    if (this.parameters.length + this.intermediates.length >= LONGEST) {
+      this.isLong = true
+
+      return
+    }
+    const isFirst = this.parameters === '' && this.intermediates === '' && this.prefix === 0
+    if (byte >= 0x3c && isFirst) {
+      this.prefix = byte
+    } else if (byte >= 0x30) {
+      this.parameters += String.fromCharCode(byte)
+    } else {
+      this.intermediates += String.fromCharCode(byte)
+    }
+  }
+
+  private csi(final: string): void {
+    if (this.isLong) {
+      this.moves = true
+
+      return
+    }
+    const first = Number(this.parameters.split(/[;:]/)[0] || 0)
+    if (this.intermediates !== '') {
+      this.csiWithIntermediates(`${this.intermediates}${final}`)
+    } else if (this.prefix === 0x3f) {
+      this.csiPrivate(final)
+    } else if (this.prefix !== 0) {
+      this.csiKeys(final, first)
+    } else if (final === 'm') {
+      this.sgr.apply(this.parameters)
+    } else if (final === 'J') {
+      // Some terminals push the screen into the scrollback as they clear it.
+      this.moves = true
+      if (first >= 2) {
+        this.hasImages = false
+      }
+    } else if (final === 'h' || final === 'l') {
+      // Insert mode: what is printed pushes the rest of its row along.
+      this.moves ||= this.parameters.split(';').includes('4')
+    } else if (final === 's') {
+      this.save()
+    } else if (final === 'u') {
+      this.restore()
+    } else if (final === 't') {
+      this.moves ||= !REPORTS.has(first)
+    } else if (!STILL.includes(final)) {
+      this.moves = true
+    }
+  }
+
+  private csiPrivate(final: string): void {
+    if (final === 'h' || final === 'l') {
+      for (const word of this.parameters.split(';')) {
+        this.mode(Number(word), final === 'h')
+      }
+    } else if (!'KnuSmsc'.includes(final)) {
+      // Among them the selective erase of the screen, and modes the terminal kept and brings back.
+      this.moves = true
+      this.isCursorSure &&= final !== 'r'
+    }
+  }
+
+  private mode(mode: number, isOn: boolean): void {
+    switch (mode) {
+      case 2026:
+        this.isSynced = isOn
+        break
+      case 47:
+      case 1047:
+      case 1049:
+        this.moves = true
+        if (mode === 1049 && isOn) {
+          // It saves the cursor as it leaves the main screen.
+          this.isLent = true
+          this.keep('normal')
+        } else if (mode === 1049) {
+          // And restores it on the way back. Not every terminal brings the colors back with it.
+          const was = this.sgr.replay()
+          this.recall('normal')
+          if (this.sgr.replay() !== was) {
+            this.sgr.isSure = false
+          }
+          // Restoring with nothing lent says the program counts on what the slot holds.
+          this.saved.normal ||= !this.isLent
+          this.isLent = false
+        }
+        this.isAlt = isOn
+        this.altMode = mode
+        this.hasImages = false
+        break
+      case 1048:
+        if (isOn) {
+          this.save()
+        } else {
+          this.restore()
+        }
+        break
+      case 3:
+        this.moves = true
+        break
+      case 25:
+        this.set(HIDDEN, !isOn)
+        this.isCursorSure = true
+        break
+      case 69:
+        this.hasMargins = isOn
+        break
+      default:
+        this.set(mode, isOn)
+    }
+  }
+
+  private set(mode: number, isOn: boolean): void {
+    if (isOn) {
+      this.modes.add(mode)
+    } else {
+      this.modes.delete(mode)
+    }
+  }
+
+  /** The sequences that begin `>`, `<` or `=`: how keys are reported, and who the terminal is. */
+  private csiKeys(final: string, first: number): void {
+    const prefix = String.fromCharCode(this.prefix)
+    if (final === 'u') {
+      if (prefix === '>') {
+        this.keys++
+      } else if (prefix === '<') {
+        this.keys = Math.max(0, this.keys - Math.max(1, first))
+      }
+    } else if (prefix === '>' && final === 'm') {
+      this.otherKeys = /^4;[1-9]/.test(this.parameters)
+    } else if (!'cqntTpsf'.includes(final)) {
+      this.moves = true
+    }
+  }
+
+  private csiWithIntermediates(tail: string): void {
+    switch (tail) {
+      case '!p':
+        // A soft reset: the screen stays, what was set goes.
+        this.sgr.reset()
+        this.sets = ['B', 'B', 'B', 'B']
+        this.shift = 0
+        this.hasMargins = false
+        // Most terminals show the cursor again here, and after a full reset; not all.
+        this.modes.delete(HIDDEN)
+        this.isCursorSure = false
+        break
+      case '#p':
+      case '#q':
+      case '#{':
+      case '#}':
+        // A stack of colors and attributes, kept in the terminal.
+        this.sgr.isSure = false
+        break
+      case ' q':
+      case ' t':
+      case ' u':
+      case '$p':
+      case '"q':
+      case '#P':
+      case '#Q':
+      case '#R':
+        break
+      default:
+        this.moves = true
+    }
+  }
+
+  private inDcsHead(byte: number): void {
+    if (byte < 0x40) {
+      if (this.parameters.length < LONGEST) {
+        this.parameters += String.fromCharCode(byte)
+      }
+
+      return
+    }
+    const head = `${this.parameters}${String.fromCharCode(byte)}`
+    if (head === '=1s') {
+      // The older spelling of a synchronized block.
+      this.isSynced = true
+    } else if (head === '=2s') {
+      this.isSynced = false
+    } else if (/^[0-9;]*q$/.test(head)) {
+      this.hasImages = true
+      this.moves = true
+    } else if (!/^[$+][qp]$/.test(head)) {
+      this.moves = true
+    }
+    this.open(TEXT)
+  }
+
+  private open(state: number): void {
+    this.state = state
+    this.payload = ''
+  }
+
+  private inString(byte: number): void {
+    const ends = byte === 0x1b || byte === 0x18 || byte === 0x1a
+    if (ends || (this.state === OSC && byte === 0x07)) {
+      this.close()
+      this.state = GROUND
+      if (byte === 0x1b) {
+        this.control(byte)
+      }
+
+      return
+    }
+    if (this.payload.length < LONGEST) {
+      this.payload += String.fromCharCode(byte)
+    }
+  }
+
+  /** A string ended: what it was, as far as its first bytes say. */
+  private close(): void {
+    if (this.state === APC) {
+      if (this.payload.startsWith('G')) {
+        this.hasImages = true
+        this.moves = true
+      }
+    } else if (this.state === OSC) {
+      const link = /^8;[^;]*;(.?)/.exec(this.payload)
+      if (link) {
+        this.isLinked = link[1] !== ''
+      } else if (/^1337;(File|MultipartFile|FilePart)/.test(this.payload)) {
+        this.hasImages = true
+        this.moves = true
+      }
+    }
+  }
+
+  private save(): void {
+    this.saved[this.screen] = true
+    this.keep(this.screen)
+  }
+
+  /** What a terminal saves with the cursor on a screen: the colors, the character sets, a link. */
+  private keep(screen: 'normal' | 'alt'): void {
+    this.kept[screen] = this.sgr.copy()
+    this.keptSets[screen] = [[...this.sets], this.shift]
+    this.keptLinks[screen] = this.isLinked
+  }
+
+  private restore(): void {
+    this.saved[this.screen] = true
+    this.recall(this.screen)
+  }
+
+  /** The colors and character sets come back as they were when the cursor was saved on a screen. */
+  private recall(screen: 'normal' | 'alt'): void {
+    const was = this.sgr
+    this.sgr = this.kept[screen]?.copy() ?? new Sgr()
+    // Terminals differ on whether an underline's style and color are saved with the rest,
+    // and on whether a link is: one open then or now may be open after, and is taken to be.
+    const isLinked = this.isLinked || (this.keptLinks[screen] ?? false)
+    this.sgr.isSure &&= was.isSure && !was.hasUnderline && !this.sgr.hasUnderline && !isLinked
+    this.isLinked = isLinked
+    const [sets, shift] = this.keptSets[screen] ?? [['B', 'B', 'B', 'B'], 0]
+    this.sets = [...sets]
+    this.shift = shift
+  }
+
+  /** A full reset: the terminal as it began. */
+  private reset(): void {
+    this.moves = true
+    this.isSynced = false
+    this.isAlt = false
+    this.isLinked = false
+    this.hasImages = false
+    this.hasMargins = false
+    this.saved.normal = false
+    this.saved.alt = false
+    this.isLent = false
+    this.kept.normal = undefined
+    this.kept.alt = undefined
+    this.keptSets.normal = undefined
+    this.keptSets.alt = undefined
+    this.keptLinks.normal = undefined
+    this.keptLinks.alt = undefined
+    this.sgr = new Sgr()
+    this.sets = ['B', 'B', 'B', 'B']
+    this.shift = 0
+    this.modes.clear()
+    this.isCursorSure = false
+    this.keys = 0
+    this.isKeypad = false
+    this.otherKeys = false
+  }
+
+  /**
+   * What undoes the modes the program left on, for a terminal whose program
+   * died before it could: its screen, its mouse and key reports, its cursor.
+   */
+  leftovers(): string {
+    let undo = ''
+    if (this.state !== GROUND) {
+      // Ends a sequence left half written.
+      undo += '\x18'
+    }
+    if (this.isSynced) {
+      undo += '\x1b[?2026l'
+    }
+    for (const mode of this.modes) {
+      if (RESTORED.has(mode)) {
+        undo += `\x1b[?${mode}l`
+      }
+    }
+    if (this.keys > 0) {
+      undo += `\x1b[<${this.keys}u`
+    }
+    if (this.otherKeys) {
+      undo += '\x1b[>4m'
+    }
+    if (this.isKeypad) {
+      undo += '\x1b>'
+    }
+    if (this.isLinked) {
+      undo += '\x1b]8;;\x1b\\'
+    }
+    undo += '\x1b[0m'
+    if (!this.isCharsetPlain) {
+      undo += '\x1b(B\x0f'
+    }
+    if (this.isAlt) {
+      undo += `\x1b[?${this.altMode}l`
+    }
+    if (!this.isCursorShown) {
+      undo += '\x1b[?25h'
+    }
+
+    return undo
+  }
+}
+
+const GROUND = 0
+const ESCAPE = 1
+const CSI = 2
+const DCS_HEAD = 3
+/** The states at and past this one are strings, read until their terminator. */
+const OSC = 4
+const APC = 5
+const TEXT = 6
+
+/** As much of a sequence's parameters, or of a string's start, as is kept. */
+const LONGEST = 64
+
+/** How a hidden cursor is kept among the modes: showing is the default, so hiding is what is on. */
+const HIDDEN = -25
+
+/**
+ * The plain sequences that leave every cell where it is: the cursor's moves,
+ * erasing within a line, tab stops, the scroll region, reports.
+ */
+const STILL = 'ABCDEFGHIKXZ`adefgcinqrx'
+
+/** The window sequences that only report, or name the window. */
+const REPORTS = new Set([11, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23])
+
+/** The modes worth turning off behind a program that died: keys, mouse, focus, paste. */
+const RESTORED = new Set([1, 9, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004])

@@ -1,0 +1,293 @@
+import assert from 'node:assert/strict'
+import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import pty from '@lydell/node-pty'
+import type { Terminal } from '@xterm/headless'
+
+import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import { picture, screen, terminalOf, type } from './rig.ts'
+import { writeState } from './state.ts'
+
+/**
+ * The wrapper run for real, on a pseudo-terminal with an emulated terminal at
+ * the far end that answers what a terminal answers.
+ */
+
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const CLINT = join(REPO, 'cli', 'clint.ts')
+const PROBE = '\x1b]11;?\x1b\\\x1b[6n'
+/** The programs run here write plain ASCII, so whatever else is on the screen is the scene's. */
+const DROPS = /[^\x00-\x7f]/
+
+const scratch = mkdtempSync(join(tmpdir(), 'clint-wrap-'))
+// The scene these runs read is kept here, not where the real one is.
+process.env.XDG_CONFIG_HOME = scratch
+const running = new Set<{ kill(signal?: string): void }>()
+after(() => {
+  for (const child of running) {
+    child.kill('SIGKILL')
+  }
+  rmSync(scratch, { recursive: true, force: true })
+})
+
+type Run = {
+  terminal: Terminal
+  /** Everything the terminal was sent, a character a byte. */
+  raw: () => string
+  write: (typed: string | Buffer) => void
+  resize: (columns: number, rows: number) => void
+  pid: number
+  exit: Promise<number>
+}
+
+/** Starts a command on a terminal of its own. */
+function start(command: string, args: string[], columns = 60, rows = 16): Run {
+  const terminal = terminalOf(columns, rows)
+  const child = pty.spawn(command, args, {
+    name: 'xterm-256color',
+    cols: columns,
+    rows,
+    cwd: scratch,
+    env: { ...process.env, COLORTERM: 'truecolor', CLINT_WRAPPED: '', CLINT_THEME: '' },
+    encoding: null,
+  })
+  running.add(child)
+  let raw = ''
+  // The emulator answers where the cursor is; the color of its background it is asked here.
+  terminal.onData(answer => child.write(answer))
+  terminal.parser.registerOscHandler(11, text => {
+    if (text === '?') {
+      child.write('\x1b]11;rgb:1010/1010/2020\x1b\\')
+    }
+
+    return true
+  })
+  child.onData(bytes => {
+    raw += Buffer.from(bytes).toString('latin1')
+    type(terminal, bytes as unknown as Uint8Array)
+  })
+  const exit = new Promise<number>(resolve => {
+    child.onExit(({ exitCode }) => {
+      running.delete(child)
+      // What is still in the pipe comes after the exit is known.
+      setTimeout(() => resolve(exitCode), 50)
+    })
+  })
+
+  return {
+    terminal,
+    raw: () => raw,
+    write: typed => child.write(typed as string),
+    resize: (c, r) => {
+      terminal.resize(c, r)
+      child.resize(c, r)
+    },
+    pid: child.pid,
+    exit,
+  }
+}
+
+function wrapped(args: string[], columns?: number, rows?: number): Run {
+  return start(process.execPath, [CLINT, 'wrap', ...args], columns, rows)
+}
+
+/** Waits until something holds, or says what never did. */
+async function until(holds: () => boolean, what: string, ms = 5000): Promise<void> {
+  const end = Date.now() + ms
+  while (!holds()) {
+    assert.ok(Date.now() < end, `never happened: ${what}`)
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
+
+function show(showing: Showing): void {
+  writeState(showing)
+}
+
+/** Every row the terminal holds, scrollback first. */
+function everything(terminal: Terminal): string {
+  const buffer = terminal.buffer.active
+
+  return Array.from({ length: buffer.length }, (_, y) => buffer.getLine(y)?.translateToString(true) ?? '').join('\n')
+}
+
+/** The places of the drops on the screen, and whether each keeps clear of everything written. */
+function dropsOn(terminal: Terminal): { count: number; touching: number } {
+  const rows = screen(terminal)
+  let count = 0
+  let touching = 0
+  rows.forEach(row => {
+    const cells = [...row.padEnd(terminal.cols)]
+    cells.forEach((cell, x) => {
+      if (!DROPS.test(cell)) {
+        return
+      }
+      count++
+      const beside = [cells[x - 1], cells[x + 1]].filter(other => other !== undefined && other !== ' ')
+      touching += beside.filter(other => !DROPS.test(other ?? '')).length
+    })
+  })
+
+  return { count, touching }
+}
+
+test('with the scene off, the terminal gets what the program wrote and nothing else', async () => {
+  show({ scene: 'off', fall: 'light' })
+  const script = 'printf "one\\ntwo \\033[31mred\\033[0m\\n"; printf "\\033[5;5Hthere\\n"; exit 5'
+  const alone = start('/bin/sh', ['-c', script])
+  const under = wrapped(['/bin/sh', '-c', script])
+
+  assert.equal(await alone.exit, 5)
+  assert.equal(await under.exit, 5)
+  // Before the program starts the terminal is asked two things; it shows neither.
+  assert.equal(under.raw(), `${PROBE}${alone.raw()}`)
+  assert.deepEqual(screen(under.terminal), screen(alone.terminal))
+})
+
+test('with a scene on, it falls around the program, and none of it is left behind', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const lines = 'i=0; while [ $i -lt 40 ]; do echo "line $i"; i=$((i+1)); done'
+  const script = `printf "\\033[2J\\033[Hhello there\\n"; read line; ${lines}; exit 3`
+  const under = wrapped(['/bin/sh', '-c', script])
+
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
+  const first = screen(under.terminal).join('\n')
+  assert.equal(dropsOn(under.terminal).touching, 0)
+  assert.match(first, /^hello there( |$)/m)
+
+  await until(() => screen(under.terminal).join('\n') !== first, 'the scene moves')
+  assert.equal(dropsOn(under.terminal).touching, 0)
+
+  under.write('\r')
+  assert.equal(await under.exit, 3)
+  const all = everything(under.terminal)
+  assert.doesNotMatch(all, DROPS)
+  for (let line = 0; line < 40; line++) {
+    assert.match(all, new RegExp(`^line ${line}$`, 'm'))
+  }
+  assert.match(all, /^hello there$/m)
+})
+
+test('what is typed reaches the program byte for byte: keys, the mouse, a paste, half a character', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const typed = Buffer.concat([
+    Buffer.from('a\x03\x1a\x1b[A\x1b[<0;10;5M\x1b[<0;10;5m\x1b[200~pasted \u2744\r\n\x1b[201~\x1b[97;5u\x1b[I\x1b[O'),
+    Buffer.from([0x1b, 0x5b, 0x4d, 0x20, 0xff, 0xfe, 0xe2, 0x9d, 0x00]),
+  ])
+  const echo = `process.stdin.setRawMode(true); let all = Buffer.alloc(0)
+    process.stdout.write('\\x1b[2J\\x1b[Hready')
+    process.stdin.on('data', bytes => {
+      all = Buffer.concat([all, bytes])
+      if (all.length >= ${typed.length}) {
+        process.stdout.write('\\r\\ngot ' + all.toString('hex') + '\\r\\n')
+        process.exit(0)
+      }
+    })`
+  const under = wrapped([process.execPath, '-e', echo], 200, 16)
+
+  await until(() => /ready/.test(screen(under.terminal).join('\n')), 'the program starts')
+  under.write(typed)
+  assert.equal(await under.exit, 0)
+  assert.match(everything(under.terminal), new RegExp(`^got ${typed.toString('hex')}$`, 'm'))
+})
+
+test('a scene picked while the program runs shows within a second or so, and goes as fast', async () => {
+  show({ scene: 'off', fall: 'heavy' })
+  const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hwaiting\\n"; read line'])
+
+  await until(() => /waiting/.test(screen(under.terminal).join('\n')), 'the program starts')
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.equal(dropsOn(under.terminal).count, 0)
+
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene shows', 2500)
+
+  show({ scene: 'off', fall: 'heavy' })
+  await until(() => dropsOn(under.terminal).count === 0, 'the scene goes', 2500)
+
+  under.write('\r')
+  assert.equal(await under.exit, 0)
+})
+
+test('the terminal is given back as a shell expects it', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  // A shell on the terminal runs the wrapper, then says how the terminal is set.
+  const clint = `${JSON.stringify(process.execPath)} ${JSON.stringify(CLINT)}`
+  const program = `/bin/sh -c 'printf "\\033[2J\\033[Hup\\n"; sleep 1'`
+  const shell = start('/bin/sh', ['-c', `${clint} wrap ${program}; stty -a`])
+
+  assert.equal(await shell.exit, 0)
+  const settings = everything(shell.terminal)
+  for (const setting of ['icanon', 'echo', 'opost', 'isig', 'icrnl']) {
+    assert.match(settings, new RegExp(`(^|\\s)${setting}(\\s|;|$)`, 'm'), `${setting} is back on`)
+  }
+  assert.doesNotMatch(settings, DROPS)
+})
+
+test('the program’s terminal follows the window’s size', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const sized = `process.stdout.write('\\x1b[2J\\x1b[Hready ' + process.stdout.columns + 'x' + process.stdout.rows)
+    process.stdout.on('resize', () => {
+      process.stdout.write('\\x1b[2J\\x1b[Hnow ' + process.stdout.columns + 'x' + process.stdout.rows + '\\r\\n')
+      if (process.stdout.columns === 70) setTimeout(() => process.exit(0), 600)
+    })
+    setInterval(() => {}, 1000)`
+  const under = wrapped([process.execPath, '-e', sized])
+
+  await until(() => /ready 60x16/.test(screen(under.terminal).join('\n')), 'the program starts at the window’s size')
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
+  under.resize(70, 20)
+
+  // The program redraws at the new size, and the scene comes back around it.
+  await until(() => /now 70x20/.test(screen(under.terminal).join('\n')), 'the program hears of the new size')
+  assert.equal(await under.exit, 0)
+  assert.doesNotMatch(everything(under.terminal), DROPS)
+})
+
+test('Ctrl-C is the program’s: it ends it, and the wrapper exits as the program did', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hbusy\\n"; exec sleep 30'])
+
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
+  under.write('\x03')
+
+  assert.equal(await under.exit, 130)
+  assert.doesNotMatch(everything(under.terminal), DROPS)
+})
+
+test('told to stop, it stops the program, and turns off what the program left on', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const under = wrapped([
+    '/bin/sh',
+    '-c',
+    'printf "\\033[?1049h\\033[?25l\\033[?1000h\\033[?1006h\\033[?2004h\\033[2J\\033[Hfull screen"; exec sleep 30',
+  ])
+
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
+  assert.equal(under.terminal.buffer.active.type, 'alternate')
+  process.kill(under.pid, 'SIGTERM')
+
+  assert.equal(await under.exit, 143)
+  const { terminal } = under
+  assert.equal(terminal.buffer.active.type, 'normal')
+  assert.equal(terminal.modes.mouseTrackingMode, 'none')
+  assert.equal(terminal.modes.bracketedPasteMode, false)
+  assert.match(picture(terminal).at(-1) ?? '', /showing$/)
+  assert.doesNotMatch(everything(terminal), DROPS)
+})
+
+test('on a terminal, a clone with nothing installed says what to install', async () => {
+  const clone = join(scratch, 'clone')
+  const isSource = (path: string) => !path.includes('node_modules')
+  cpSync(join(REPO, 'cli'), join(clone, 'cli'), { recursive: true, filter: isSource })
+  cpSync(join(REPO, 'claude-code', 'hooks'), join(clone, 'claude-code', 'hooks'), { recursive: true, filter: isSource })
+  cpSync(join(REPO, 'opencode', 'paint.ts'), join(clone, 'opencode', 'paint.ts'))
+  const bare = start(process.execPath, [join(clone, 'cli', 'clint.ts'), 'wrap', 'true'])
+
+  assert.equal(await bare.exit, 1)
+  assert.match(everything(bare.terminal).replace(/\n/g, ''), /cd .*cli && npm install/)
+})

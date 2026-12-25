@@ -1,0 +1,23 @@
+{
+  "name": "clint-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "clint for any terminal program: the scene command, and a wrapper that draws the backdrop around a program it runs.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "https://github.com/breno/clint",
+  "bin": {
+    "clint": "./bin/clint"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@lydell/node-pty": "1.1.0",
+    "@xterm/addon-unicode11": "0.9.0",
+    "@xterm/headless": "6.0.0"
+  }
+}

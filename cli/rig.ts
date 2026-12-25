@@ -1,0 +1,180 @@
+import unicode11 from '@xterm/addon-unicode11'
+import headless from '@xterm/headless'
+import type { Terminal } from '@xterm/headless'
+
+import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import { guard } from './shadow.ts'
+import { Stage } from './stage.ts'
+
+/**
+ * What the tests stand a stage on: two emulated terminals side by side. One
+ * gets everything the stage sends to the terminal; the other gets only the
+ * program's own bytes, as if it ran with no wrapper. Whatever the scene does,
+ * taking it away must leave the two alike, scrollback and cursor included.
+ */
+
+export type RigOptions = {
+  columns?: number
+  rows?: number
+  /** What was on the terminal before the program started, one string a row. */
+  before?: string[]
+  /** Leave the stage unaware of where the cursor started. */
+  isBlind?: boolean
+  scene?: Showing
+}
+
+/** One thing written to the terminal, and whether the stage wrote it for itself. */
+export type Written = { text: string; isOurs: boolean }
+
+export function terminalOf(columns: number, rows: number): Terminal {
+  const terminal = new headless.Terminal({
+    cols: columns,
+    rows,
+    scrollback: 2000,
+    allowProposedApi: true,
+    logLevel: 'off',
+  })
+  terminal.loadAddon(new unicode11.Unicode11Addon())
+  terminal.unicode.activeVersion = '11'
+  guard(terminal)
+
+  return terminal
+}
+
+/** Writes to an emulator and waits for nothing: the bytes are taken in before this returns. */
+export function type(terminal: Terminal, data: string | Uint8Array): void {
+  ;(terminal as unknown as { _core: { writeSync(data: string | Uint8Array): void } })._core.writeSync(data)
+}
+
+/** Every row a terminal holds, scrollback first, each cell with its text, colors and attributes. */
+export function picture(terminal: Terminal): string[] {
+  const buffer = terminal.buffer.active
+  const cell = buffer.getNullCell()
+  const rows: string[] = []
+  for (let y = 0; y < buffer.length; y++) {
+    const line = buffer.getLine(y)
+    let row = ''
+    for (let x = 0; x < terminal.cols && line; x++) {
+      line.getCell(x, cell)
+      const attributes =
+        (cell.isBold() ? 'b' : '') +
+        (cell.isDim() ? 'd' : '') +
+        (cell.isItalic() ? 'i' : '') +
+        (cell.isUnderline() ? 'u' : '') +
+        (cell.isInverse() ? 'v' : '') +
+        (cell.isStrikethrough() ? 's' : '')
+      const ink = `${cell.getFgColorMode() >>> 24}:${cell.getFgColor()}`
+      const colors = `${ink}/${cell.getBgColorMode() >>> 24}:${cell.getBgColor()}`
+      // An erased cell and a written space look alike on a screen, and are not alike to a terminal.
+      row += `[${cell.getChars() || '\u2400'} ${colors} ${attributes}]`
+    }
+    rows.push(row)
+  }
+  const { coreService } = (terminal as unknown as { _core: { coreService: { isCursorHidden: boolean } } })._core
+  const where = `cursor ${buffer.cursorX},${buffer.cursorY} of ${buffer.type}, ${buffer.baseY} rows above`
+  rows.push(`${where}, ${coreService.isCursorHidden ? 'hidden' : 'showing'}`)
+
+  return rows
+}
+
+/** The text on a terminal's screen, a string a row. */
+export function screen(terminal: Terminal): string[] {
+  const buffer = terminal.buffer.active
+
+  return Array.from({ length: terminal.rows }, (_, y) =>
+    (buffer.getLine(buffer.baseY + y)?.translateToString(true) ?? ''),
+  )
+}
+
+/** The places where two screens differ, as `x,y`. */
+export function differences(one: Terminal, other: Terminal): string[] {
+  const [first, second] = [one.buffer.active, other.buffer.active]
+  const [a, b] = [first.getNullCell(), second.getNullCell()]
+  const places: string[] = []
+  for (let y = 0; y < one.rows; y++) {
+    for (let x = 0; x < one.cols; x++) {
+      first.getLine(first.baseY + y)?.getCell(x, a)
+      second.getLine(second.baseY + y)?.getCell(x, b)
+      if (a.getChars() !== b.getChars() || a.getFgColor() !== b.getFgColor()) {
+        places.push(`${x},${y}`)
+      }
+    }
+  }
+
+  return places
+}
+
+export class Rig {
+  /** The terminal the stage writes to. */
+  readonly real: Terminal
+  /** The same terminal, had the program run alone. */
+  readonly bare: Terminal
+  readonly stage: Stage
+  readonly written: Written[] = []
+  now = 1000
+
+  constructor(options: RigOptions = {}) {
+    const { columns = 40, rows = 10, before = [] } = options
+    this.real = terminalOf(columns, rows)
+    this.bare = terminalOf(columns, rows)
+    for (const row of before) {
+      type(this.real, `${row}\r\n`)
+      type(this.bare, `${row}\r\n`)
+    }
+    const { cursorX, cursorY } = this.real.buffer.active
+    this.stage = new Stage({
+      columns,
+      rows,
+      at: options.isBlind ? undefined : { row: cursorY, column: cursorX },
+      isDark: true,
+      isTrueColor: true,
+      write: (bytes, isOurs) => {
+        const text = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('latin1')
+        this.written.push({ text, isOurs })
+        type(this.real, typeof bytes === 'string' ? bytes : bytes)
+      },
+    })
+    this.stage.show(options.scene ?? { scene: 'chatsubo', fall: 'heavy' })
+  }
+
+  /** The program writes this, in one piece. */
+  feed(text: string): void {
+    const bytes = Buffer.from(text)
+    type(this.bare, bytes)
+    this.stage.feed(bytes, this.now)
+  }
+
+  /** Time passes, and a frame comes due. */
+  tick(ms = 100): void {
+    this.now += ms
+    this.stage.release(this.now)
+    this.stage.tick(this.now)
+  }
+
+  /** Lets the scene come back after the screen moved, and paints a frame. */
+  settle(): void {
+    this.tick(3000)
+  }
+
+  /** What the stage wrote for itself since `from`. */
+  ours(from = 0): string {
+    return this.written
+      .slice(from)
+      .filter(({ isOurs }) => isOurs)
+      .map(({ text }) => text)
+      .join('')
+  }
+
+  /** What went to the terminal of the program's own, in order. */
+  theirs(): string {
+    return this.written
+      .filter(({ isOurs }) => !isOurs)
+      .map(({ text }) => text)
+      .join('')
+  }
+
+  /** Where the real screen shows something the program did not write. */
+  drops(): string[] {
+    return differences(this.real, this.bare)
+  }
+}
