@@ -1,6 +1,6 @@
 {
   "name": "clint",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Scenes for the terminal, in the status line: a flickering bar sign, a strand of lights, a drift of snow. /clint switches; /xmas, /winter and /chatsubo are shortcuts.",
   "logo": "claude-code/icon.png",
   "skills": "./grok/skills",
