@@ -6,6 +6,10 @@ Scenes for your coding agent's terminal. A scene is a backdrop that falls in the
 cells the interface leaves blank, a strip above the prompt, and its own words on
 the spinner. One scene shows at a time, and nothing shows until you pick one.
 
+![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
+
+Each scene at one moment, drawn from the scene code. In a terminal they move.
+
 | Scene | Backdrop | Above the prompt | Words |
 | --- | --- | --- | --- |
 | `xmas` | Steady snow | A strand of twinkling lights | "Jingling", "Sleighed" |
@@ -188,7 +192,8 @@ In Codex and Antigravity CLI:
 
 ## What was checked
 
-On macOS, where every test here passes under Node 24.14:
+Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
+24. By hand, on macOS:
 
 - Claude Code 2.1.358: `claude plugin validate` and `claude plugin test` pass.
 - OpenCode 1.19.4 and 2.6.7.
@@ -197,8 +202,8 @@ On macOS, where every test here passes under Node 24.14:
 
 Not checked: the wrapper and the Antigravity status line by eye on a real
 terminal, since both were checked on emulated ones; a signed-in Codex or
-Antigravity session; Linux. The wrapper does not support Windows, and nothing
-else was checked there. [`codex/README.md`](codex/README.md) and
+Antigravity session; any of these programs on Linux, where only the tests
+run. The wrapper does not support Windows, and nothing else was checked there. [`codex/README.md`](codex/README.md) and
 [`agy/README.md`](agy/README.md) say more.
 
 ## Develop
@@ -207,7 +212,8 @@ Everything runs under plain Node, with no build step. Every scene is drawn by
 pure functions of the window's size and the time, in `claude-code/hooks/lib/`:
 `weather.ts` (snow and its rain), `street.ts` (neon rain and static), `neon.ts`
 (the bar sign), `lights.ts` (the strand). Each returns cells, and knows nothing
-of the program that shows them. The adapters only place those cells.
+of the program that shows them. The adapters only place those cells. `node docs/preview.ts > docs/preview.svg` redraws the
+picture above from them.
 
 The Claude Code plugin is in `claude-code/`. A scene is an entry in
 `hooks/scenes.ts` plus the surface modules that draw it, named in

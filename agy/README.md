@@ -119,7 +119,8 @@ Not checked:
 
 - In a signed-in session: the slash commands and `!`, the word while agy
   works, `stack_with_default` and `/statusline`.
-- By eye on a real terminal, and on Linux.
+- By eye on a real terminal, and agy itself on Linux, where only the adapter's
+  tests run.
 - On Windows, where agy runs the command through `cmd` and it would need its
   paths written out.
 

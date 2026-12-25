@@ -154,7 +154,8 @@ the same run with no wrapper:
   being killed, the terminal is left as Codex alone leaves it.
 
 Not checked: by eye on a real terminal, where a terminal without synchronized
-output may show the drawing in pieces; Linux; a signed-in session with a model
+output may show the drawing in pieces; Codex itself on Linux, where only the
+wrapper's tests run; a signed-in session with a model
 answering; pictures and selections, which are as described above by design
 only. Windows is not supported.
 
