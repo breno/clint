@@ -109,9 +109,11 @@ A command that is more than a program and its words, such as a pipe, goes in
 
 On agy 1.6.4, on macOS, not signed in:
 
-- The plugin validates and installs.
+- The plugin validates, and installs from the public GitHub URL with no GitHub
+  key.
 - The status line draws in color, at the terminal's width, on agy's sign-in
-  screen.
+  screen. Idle there, agy ran the command again only when the window changed
+  size: a change of scene showed then, and not before.
 - Under `clint wrap agy` that screen is the same as agy's alone with no scene,
   and with one the flakes keep to its blank cells.
 

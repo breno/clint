@@ -25,7 +25,7 @@ agent are [below](#install).
 
 ## How it works
 
-Pick a scene, and it shows at once:
+Pick a scene:
 
 ```
 /xmas   /winter   /chatsubo     in Claude Code and OpenCode; the same again turns it off
@@ -90,7 +90,7 @@ program's section below.
 **Then start your agent again.** A session that is already open does not have
 clint: a plugin and a status line are loaded when their program starts, and a
 wrapped program has to be started through `clint`. After that, switching
-scenes takes effect at once, with no restart.
+scenes needs no restart.
 
 ### With your coding agent
 
@@ -281,6 +281,9 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   any terminal. Inside any of them, start the line with `!` to run it where
   you are: `!clint scene winter heavy`.
 - A program running under `clint wrap` shows the change within about a second.
+- A status line shows it when its program next draws the line. Antigravity
+  CLI does that only while something happens in it, so the strip of an idle
+  one stands still.
 - Under `clint wrap`, a scene can rest in the background only where the program
   has the terminal report the window's focus, as Codex does.
 - In Antigravity CLI and Cursor/Grok Build, `/clint`, `/xmas`, `/winter` and

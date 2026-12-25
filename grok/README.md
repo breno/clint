@@ -32,8 +32,8 @@ It needs Node 22.18 or later on your `PATH`.
    `clint-` and eight letters and digits of Grok's own. `--trust` says that you
    trust the plugin; without it Grok installs nothing, and says to run the
    command again with it. A second install does not update the first: Grok
-   says the plugin is already installed, so `grok plugin uninstall clint`
-   comes first. From a clone,
+   says the plugin is already installed. `grok plugin update clint` is its
+   command for a newer copy. From a clone,
    `grok plugin install /path/to/clint --trust` does the same: name the
    repository's folder, not `grok/`. It copies all that is in the folder, any
    `node_modules` included, so a clone you develop in is a large one to copy.
@@ -131,7 +131,8 @@ On `grok` 2.0.25, on macOS, with a home folder of its own, no network and no
 account:
 
 - The plugin validates, installs from a git URL and from a folder, updates and
-  uninstalls. `grok inspect` lists its four skills, and Grok's `/` menu shows
+  uninstalls. From the public GitHub URL it installs with no GitHub key, and
+  the status line path above then matches the one folder. `grok inspect` lists its four skills, and Grok's `/` menu shows
   `/clint` and the shortcuts.
 - The status line, in a session opened with `!`. Without an account Grok
   stayed on its sign-in screen, which has no status line, so it was given a
@@ -151,7 +152,7 @@ Not checked:
 
 - The slash commands themselves, which need a model: that it runs the one
   command, as written, from the folder the plugin is in.
-- Installing from GitHub, signed in, and on a session Grok runs through its
+- Signed in, and on a session Grok runs through its
   daemon, where its guide says the status line is not run again while a turn
   runs.
 - By eye on a real terminal, on Linux, and on Windows.
