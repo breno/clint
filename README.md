@@ -366,10 +366,11 @@ nothing of the program it runs, only what that program writes to the terminal.
   24.
 - By hand, on macOS: each program above, the last three without signing in,
   and the installer, in a home folder of its own.
-- On Linux (Ubuntu), a second workflow runs Codex, Antigravity CLI and Claude
-  Code themselves, not signed in, on an emulated terminal. At each one's first
-  screen, `clint wrap` with no scene matches the program alone, cell for cell.
-  With a scene, only blank cells change, none within two cells of text.
+- On Linux (Ubuntu) and macOS, a second workflow runs Codex, Antigravity CLI
+  and Claude Code themselves, not signed in, on an emulated terminal. At each
+  one's first screen, `clint wrap` with no scene matches the program alone,
+  cell for cell. With a scene, only blank cells change, none within two cells
+  of text.
 
 Not checked: the wrapper and the status lines by eye on a real terminal, since
 they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
