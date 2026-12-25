@@ -1,8 +1,8 @@
-name: agents (Linux)
+name: agents (Linux, macOS)
 
-# Runs the three programs themselves on Linux, with nobody signed in, and
-# checks clint against the first screen each one shows. The unit tests are in
-# tests.yml.
+# Runs the three programs themselves on Linux and macOS, with nobody signed
+# in, and checks clint against the first screen each one shows. The unit tests
+# are in tests.yml.
 # On every push, since the whole repository is the plugin that agy validates: a new file at its
 # root can fail that.
 on:
@@ -20,10 +20,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux:
-    name: Codex, Antigravity CLI and Claude Code on Linux
-    runs-on: ubuntu-latest
+  agents:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The agy archive is what agy's own installer fetches for this version on each system, and
+        # the checksum the one it holds it to. The installer takes no version: it installs the newest.
+        include:
+          - name: Linux
+            os: ubuntu-latest
+            claude_package: claude-code-linux-x64
+            agy_archive: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz
+            agy_sha512: ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272
+          # An arm64 machine.
+          - name: macOS
+            os: macos-latest
+            claude_package: claude-code-darwin-arm64
+            agy_archive: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/darwin-arm/cli_mac_arm64.tar.gz
+            agy_sha512: e250fdfbb7203499e66f1516668378a42695ce4500808cfc2bed571579c0f567d66fd7918c60782021685642cf4ac1ccb371f8785e5b3c69b6ea97b6b43c31e9
     defaults:
       run:
         # With pipefail, which GitHub's own default leaves out.
@@ -31,11 +48,10 @@ jobs:
     env:
       CODEX: 0.166.0
       CLAUDE_CODE: 2.1.358
-      # What agy's own installer fetches for this version, and the checksum it holds it to.
-      # The installer takes no version: it installs the newest.
       AGY: 1.6.4
-      AGY_ARCHIVE: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz
-      AGY_SHA512: ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272
+      AGY_ARCHIVE: ${{ matrix.agy_archive }}
+      AGY_SHA512: ${{ matrix.agy_sha512 }}
+      CLAUDE_PACKAGE: ${{ matrix.claude_package }}
     # A step that fails does not stop the ones after it: each program is checked whatever became of
     # the others. One that did not install fails its own checks, which say so.
     steps:
@@ -71,16 +87,16 @@ jobs:
           mkdir "$RUNNER_TEMP/agy"
           cd "$RUNNER_TEMP/agy"
           curl -fsSL -o agy.tar.gz "$AGY_ARCHIVE"
-          echo "$AGY_SHA512  agy.tar.gz" | sha512sum -c
+          echo "$AGY_SHA512  agy.tar.gz" | shasum -a 512 -c
           tar -xzf agy.tar.gz antigravity
           ln -s "$PWD/antigravity" "$RUNNER_TEMP/bin/agy"
           agy --version | grep -F "$AGY"
-      # The package's own script only links its Linux program into place, which is done here by hand.
+      # The package's own script only links this system's program into place, which is done here by hand.
       - name: Install Claude Code
         if: ${{ !cancelled() }}
         run: |
           npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/claude" "@anthropic-ai/claude-code@$CLAUDE_CODE"
-          ln -s "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude" "$RUNNER_TEMP/bin/claude"
+          ln -s "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/$CLAUDE_PACKAGE/claude" "$RUNNER_TEMP/bin/claude"
           claude --version | grep -F "$CLAUDE_CODE"
 
       - name: Codex alone and under clint
