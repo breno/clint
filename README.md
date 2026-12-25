@@ -16,7 +16,7 @@ model: `/clint` there takes a turn and spends tokens, and `!clint scene ...`
 does neither.
 
 Three scenes come with it, and they are meant to be added to. Ask your agent
-for one of your own: [`AGENTS.md`](AGENTS.md) tells it how.
+for one of your own: [`CONTRIBUTING.md`](CONTRIBUTING.md) tells it how.
 
 ![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
@@ -338,7 +338,7 @@ support Windows, and nothing else was checked there.
 
 Scenes are meant to be added. One is a name, a list of words for the spinner,
 and a pure function that says which cells to draw at a moment.
-[`AGENTS.md`](AGENTS.md) gives the steps. It is written for a coding agent, so
+[`CONTRIBUTING.md`](CONTRIBUTING.md) gives the steps. It is written for a coding agent, so
 in a clone "add a scene called harbor" is a fair thing to ask yours.
 
 ## Develop

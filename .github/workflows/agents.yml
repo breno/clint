@@ -3,18 +3,12 @@ name: Codex, Antigravity CLI and Claude Code on Linux
 # Runs the three programs themselves on Linux, with nobody signed in, and
 # checks clint against the first screen each one shows. The unit tests are in
 # tests.yml.
+# On every push, since the whole repository is the plugin that agy validates: a new file at its
+# root can fail that.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - cli/**
-      - agy/**
-      - claude-code/**
-      # The wrapper paints with this file.
-      - opencode/paint.ts
-      - .antigravity-plugin/**
-      - .github/workflows/agents.yml
 
 # The runs read the code and nothing else. They use no secrets, sign in to
 # nothing and send no prompt.

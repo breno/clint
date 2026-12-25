@@ -57,7 +57,10 @@ jobs:
         run: npm ci --ignore-scripts
       # Advisories in these are left to Dependabot. Nobody who uses clint installs them, and a new
       # one upstream should not fail a push that changed nothing.
+      # Under Node 24 only: the npm that comes with Node 22 does not have the key some of these
+      # are signed with, and fails on them.
       - name: Check those packages against the registry's signatures
+        if: ${{ matrix.node == 24 }}
         working-directory: opencode/dev
         run: npm audit signatures
       - name: Check and test the OpenCode adapter
