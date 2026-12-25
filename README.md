@@ -17,6 +17,7 @@ does neither.
 
 Three scenes come with it, and they are meant to be added to. Ask your agent
 for one of your own: [`CONTRIBUTING.md`](CONTRIBUTING.md) tells it how.
+Contributions are welcome.
 
 ![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
