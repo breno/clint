@@ -29,8 +29,11 @@ It needs Node 22.18 or later on your `PATH`.
    ```
 
    This puts the repository in `~/.grok/installed-plugins/`, in a folder named
-   `clint-` and eight letters of Grok's own. `--trust` says that you trust the
-   plugin; without it Grok asks. From a clone,
+   `clint-` and eight letters and digits of Grok's own. `--trust` says that you
+   trust the plugin; without it Grok installs nothing, and says to run the
+   command again with it. A second install does not update the first: Grok
+   says the plugin is already installed, so `grok plugin uninstall clint`
+   comes first. From a clone,
    `grok plugin install /path/to/clint --trust` does the same: name the
    repository's folder, not `grok/`. It copies all that is in the folder, any
    `node_modules` included, so a clone you develop in is a large one to copy.
@@ -45,7 +48,7 @@ It needs Node 22.18 or later on your `PATH`.
    refresh_interval = 1
    ```
 
-   - The `*` stands for the letters Grok added to the folder's name.
+   - The `*` stands for what Grok added to the folder's name.
      `grok plugin details clint` prints the folder as `path:`, to write it out
      instead.
    - `refresh_interval = 1` runs the command once a second, so the scene moves
