@@ -1,0 +1,60 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The runs read the code and nothing else. They use no secrets, and a pull
+# request from a fork gets none.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: macos-latest, node: 24 }
+    steps:
+      # Each action is pinned to a commit, so a tag that is moved cannot change what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Exactly what the lockfile names, and no package's own scripts are run.
+      - name: Install what the wrapper draws with
+        working-directory: cli
+        run: npm ci --ignore-scripts
+      - name: Check those packages against the registry's signatures and known advisories
+        working-directory: cli
+        run: |
+          npm audit signatures
+          npm audit --audit-level=high
+      - name: Test the clint command and the wrapper
+        working-directory: cli
+        run: node --test
+      - name: Test the Antigravity adapter
+        run: node --test agy/*.test.ts
+
+      - name: Install what checking the OpenCode adapter needs
+        working-directory: opencode/dev
+        run: npm ci --ignore-scripts
+      - name: Check and test the OpenCode adapter
+        working-directory: opencode/dev
+        run: |
+          npm run check
+          npm test
