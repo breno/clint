@@ -1,10 +1,9 @@
 import type { ClientElements, ClientSurface, RenderElement } from 'claude-code'
 
+import type { Cell } from './cells'
+
 /** What every moving scene keeps: how long it has run, and how to stop its clock. */
 export type Running = { ms: number; stop: () => void }
-
-/** One painted cell. Ink 0 takes its row's color; where two share a cell, the higher ink wins. */
-export type Cell = { x: number; y: number; glyph: string; ink: number }
 
 /** The most cells whose letters alone still fit in one drawing. */
 export const MOST_CELLS = 60_000
@@ -13,16 +12,6 @@ const MOST_CHARACTERS = 90_000
 /** What a row and a colored cell take beside their letters, once serialized. */
 const ROW_CHARACTERS = 80
 const RUN_CHARACTERS = 70
-
-/** A number in [0, 1) that depends only on the three given. */
-export function noise(seed: number, first: number, second = 0): number {
-  let hash =
-    seed ^ Math.imul(first + 1, 0x9e3779b1) ^ Math.imul(second + 1, 0x85ebca6b)
-  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d)
-  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b)
-
-  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296
-}
 
 /**
  * How long the scene has run, in milliseconds. It stands still while nobody looks.
@@ -47,7 +36,7 @@ export function running(surface: ClientSurface<Running>, frameMs: number): numbe
 }
 
 /** The cells of each row from left to right, one to a cell: the highest ink. */
-function rowsOf(cells: Cell[], columns: number, rows: number): Cell[][] {
+export function rowsOf(cells: Cell[], columns: number, rows: number): Cell[][] {
   const byRow: Cell[][] = Array.from({ length: rows }, () => [])
   for (const cell of cells) {
     if (cell.x >= 0 && cell.x < columns && cell.y >= 0) {
@@ -92,7 +81,10 @@ export function fit(
   return byRow
 }
 
-/** One text to a row. The first ink colors the row, each other ink its own cells. */
+/**
+ * One text to a row. The first ink colors the row; each other ink colors its
+ * own cells, and neighbors of one ink share a run with the blanks between them.
+ */
 export function draw(
   elements: ClientElements,
   byRow: Cell[][],
@@ -105,20 +97,39 @@ export function draw(
     children: byRow.map(row => {
       const children: (string | RenderElement)[] = []
       let plain = ''
+      let run: { ink: number; isBold: boolean; text: string } | undefined
       let at = 0
-      for (const { x, glyph, ink } of row) {
-        plain += ' '.repeat(x - at)
+      const settle = () => {
+        if (run) {
+          children.push(
+            Text({
+              color: inks[run.ink],
+              ...(run.isBold ? { bold: true } : {}),
+              children: run.text,
+            }),
+          )
+          run = undefined
+        }
+      }
+      for (const { x, glyph, ink, isBold = false } of row) {
+        const gap = ' '.repeat(x - at)
         at = x + 1
-        if (ink === 0) {
-          plain += glyph
+        if (run && run.ink === ink && run.isBold === isBold) {
+          run.text += gap + glyph
           continue
         }
-        if (plain) {
-          children.push(plain)
+        settle()
+        if (ink === 0) {
+          plain += gap + glyph
+          continue
+        }
+        if (plain || gap) {
+          children.push(plain + gap)
           plain = ''
         }
-        children.push(Text({ color: inks[ink], children: glyph }))
+        run = { ink, isBold, text: glyph }
       }
+      settle()
       if (plain || children.length === 0) {
         children.push(plain || ' ')
       }
