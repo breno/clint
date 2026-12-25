@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>clint</title>
+  <rect x="52" y="52" width="408" height="408" rx="84" fill="#0b0f17" stroke="#2a3446" stroke-width="4"/>
+  <rect x="294" y="102" width="52" height="52" rx="12" fill="#1f5566"/>
+  <rect x="166" y="166" width="52" height="52" rx="12" fill="#5a1f50"/>
+  <rect x="294" y="166" width="52" height="52" rx="12" fill="#2a7f96"/>
+  <rect x="166" y="230" width="52" height="52" rx="12" fill="#8f2c7c"/>
+  <rect x="294" y="230" width="52" height="52" rx="12" fill="#63f2ff"/>
+  <rect x="166" y="294" width="52" height="52" rx="12" fill="#ff4fd8"/>
+  <rect x="294" y="358" width="52" height="52" rx="12" fill="#e8ecf3"/>
+</svg>
