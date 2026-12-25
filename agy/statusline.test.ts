@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { SCENES } from '../claude-code/hooks/scenes.ts'
 import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
 import { statePath, writeState } from '../cli/state.ts'
+import { statusOf } from './strip.ts'
 
 /**
  * The command as agy runs it: a process of its own, the session piped in. The
@@ -83,14 +84,22 @@ test('the strip is in the colors the terminal takes, and in the terminal\'s own 
 
 test('CLINT_THEME settles dark or light, over what the terminal says', () => {
   writeState({ scene: 'winter', fall: 'heavy' })
-  const inks = (env: NodeJS.ProcessEnv) =>
-    new Set(run({ terminal_width: 80 }, [], env).lines.join('').match(/38;2;[\d;]+m/g))
+  const inksIn = (text: string) => new Set(text.match(/38;2;[\d;]+m/g))
+  const inks = (env: NodeJS.ProcessEnv) => inksIn(run({ terminal_width: 80 }, [], env).lines.join(''))
+  // Every ink a theme has, read off the strip over a quarter of an hour: one moment shows only some of them.
+  const all = (isDark: boolean) =>
+    new Set(
+      Array.from({ length: 900 }, (_, at) => [
+        ...inksIn(statusOf({ showing: { scene: 'winter', fall: 'heavy' }, columns: 80, ms: at * 1013, isDark, isWorking: false, conversation: '' })),
+      ]).flat(),
+    )
+  const [dark, light] = [all(true), all(false)]
+  const isOf = (some: Set<string>, theme: Set<string>) => some.size > 0 && [...some].every(ink => theme.has(ink))
 
-  const dark = inks({ CLINT_THEME: 'dark', COLORFGBG: '0;15' })
-  const light = inks({ CLINT_THEME: 'light', COLORFGBG: '15;0' })
-  assert.ok(dark.size > 0 && light.size > 0)
   assert.deepEqual([...dark].filter(ink => light.has(ink)), [])
-  assert.deepEqual(inks({ COLORFGBG: '0;15' }), light)
+  assert.ok(isOf(inks({ CLINT_THEME: 'dark', COLORFGBG: '0;15' }), dark))
+  assert.ok(isOf(inks({ CLINT_THEME: 'light', COLORFGBG: '15;0' }), light))
+  assert.ok(isOf(inks({ COLORFGBG: '0;15' }), light))
 })
 
 test('no scene prints nothing', () => {
