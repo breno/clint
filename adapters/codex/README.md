@@ -176,8 +176,8 @@ rest only when there is a terminal to paint on.
 - `shadow.ts` keeps a terminal emulator fed with that output, to know which
   cells are blank, and which rows it cannot vouch for.
 - `stage.ts` stands between the two: it holds a frame cut in two by the pipe,
-  erases before the screen moves, and paints what `opencode/paint.ts` picks
-  from the cells `claude-code/hooks/lib/` makes.
+  erases before the screen moves, and paints what `adapters/opencode/paint.ts`
+  picks from the cells `adapters/claude-code/hooks/lib/` makes.
 
 ```
 cd cli

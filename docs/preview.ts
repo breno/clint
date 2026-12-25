@@ -1,6 +1,6 @@
-import { SCENES } from '../claude-code/hooks/scenes.ts'
-import type { Cell } from '../claude-code/hooks/lib/cells.ts'
-import { FRAME_MS, backdropOf, stripOf, stripRowsOf } from '../claude-code/hooks/lib/showing.ts'
+import { SCENES } from '../adapters/claude-code/hooks/scenes.ts'
+import type { Cell } from '../adapters/claude-code/hooks/lib/cells.ts'
+import { FRAME_MS, backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 
 /**
  * Draws the picture in the README: a few seconds of each scene, over and over,

@@ -18,7 +18,7 @@ updates:
   # These follow what OpenCode itself is built on, so a new major version is
   # taken by hand, when OpenCode takes it.
   - package-ecosystem: npm
-    directory: /opencode/dev
+    directory: /adapters/opencode/dev
     schedule:
       interval: monthly
     groups:

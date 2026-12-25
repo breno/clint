@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "clint",
-      "source": "./claude-code",
+      "source": "./adapters/claude-code",
       "description": "Scenes for the terminal: a backdrop, a strip above the prompt, and words for the spinner."
     }
   ]

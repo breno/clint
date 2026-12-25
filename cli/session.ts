@@ -3,7 +3,7 @@ import { appendFileSync, unwatchFile, watchFile } from 'node:fs'
 
 import pty from '@lydell/node-pty'
 
-import { FRAME_MS } from '../claude-code/hooks/lib/showing.ts'
+import { FRAME_MS } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { depthBy } from './ink.ts'
 import { isDarkBy, probe } from './probe.ts'
 import { Stage } from './stage.ts'

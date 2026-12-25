@@ -173,9 +173,9 @@ test('each other program it finds is told what is left, with the paths to use', 
   const { status, stdout } = run()
 
   assert.equal(status, 0)
-  assert.ok(stdout.includes(`${clone}/opencode`))
-  assert.ok(stdout.includes(`node ${clone}/agy/statusline.ts`))
-  assert.ok(stdout.includes(`node ${clone}/grok/statusline.ts`))
+  assert.ok(stdout.includes(`${clone}/adapters/opencode`))
+  assert.ok(stdout.includes(`node ${clone}/adapters/agy/statusline.ts`))
+  assert.ok(stdout.includes(`node ${clone}/adapters/grok/statusline.ts`))
   assert.match(stdout, /Codex: start it as `clint codex`/)
   assert.doesNotMatch(stdout, /Claude Code/)
   // It tells; it runs none of them.
@@ -183,7 +183,7 @@ test('each other program it finds is told what is left, with the paths to use', 
     calls().map(call => call.split(' ')[1]),
     ['npm'],
   )
-  for (const path of ['opencode', 'agy/statusline.ts', 'grok/statusline.ts']) {
+  for (const path of ['adapters/opencode', 'adapters/agy/statusline.ts', 'adapters/grok/statusline.ts']) {
     assert.ok(existsSync(join(clone, path)), path)
   }
 })

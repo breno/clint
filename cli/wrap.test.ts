@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import pty from '@lydell/node-pty'
 import type { Terminal } from '@xterm/headless'
 
-import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { picture, screen, terminalOf, type } from './rig.ts'
 import { writeState } from './state.ts'
 
@@ -284,8 +284,8 @@ test('on a terminal, a clone with nothing installed says what to install, and ru
   const clone = join(scratch, 'clone')
   const isSource = (path: string) => !path.includes('node_modules')
   cpSync(join(REPO, 'cli'), join(clone, 'cli'), { recursive: true, filter: isSource })
-  cpSync(join(REPO, 'claude-code', 'hooks'), join(clone, 'claude-code', 'hooks'), { recursive: true, filter: isSource })
-  cpSync(join(REPO, 'opencode', 'paint.ts'), join(clone, 'opencode', 'paint.ts'))
+  cpSync(join(REPO, 'adapters', 'claude-code', 'hooks'), join(clone, 'adapters', 'claude-code', 'hooks'), { recursive: true, filter: isSource })
+  cpSync(join(REPO, 'adapters', 'opencode', 'paint.ts'), join(clone, 'adapters', 'opencode', 'paint.ts'))
   const bare = start(process.execPath, [join(clone, 'cli', 'clint.ts'), 'wrap', 'sh', '-c', 'echo it ran; exit 7'])
 
   assert.equal(await bare.exit, 7)

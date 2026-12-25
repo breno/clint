@@ -85,15 +85,15 @@ main() {
     fi
   fi
   if has opencode; then
-    say "OpenCode: name this folder in its config, as README.md says under OpenCode: $home/opencode"
+    say "OpenCode: name this folder in its config, as README.md says under OpenCode: $home/adapters/opencode"
   fi
   if has agy; then
     say 'Antigravity CLI: start it as `clint wrap agy`. For the strip, set its status line command,'
-    say "  as README.md says under Antigravity CLI: node $home/agy/statusline.ts"
+    say "  as README.md says under Antigravity CLI: node $home/adapters/agy/statusline.ts"
   fi
   if has grok; then
     say 'Cursor/Grok Build: start it as `clint wrap grok`. For the strip, set its status line command,'
-    say "  as README.md says under Cursor/Grok Build: node $home/grok/statusline.ts"
+    say "  as README.md says under Cursor/Grok Build: node $home/adapters/grok/statusline.ts"
   fi
   if has codex; then
     say 'Codex: start it as `clint codex`.'

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import type { Showing } from '../../claude-code/hooks/lib/showing.ts'
+import type { Showing } from '../../adapters/claude-code/hooks/lib/showing.ts'
 import { pathOf } from '../wrap.ts'
 import { judge, marksOf, ownOf, placesOf } from './judge.ts'
 import type { Own, Verdict } from './judge.ts'

@@ -1,5 +1,5 @@
-import { backdropOf } from '../../claude-code/hooks/lib/showing.ts'
-import type { Showing } from '../../claude-code/hooks/lib/showing.ts'
+import { backdropOf } from '../../adapters/claude-code/hooks/lib/showing.ts'
+import type { Showing } from '../../adapters/claude-code/hooks/lib/showing.ts'
 import type { Capture, Glass } from './screen.ts'
 
 /**

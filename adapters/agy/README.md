@@ -24,9 +24,9 @@ It needs Node 22.18 or later on your `PATH`.
    agy plugin install https://github.com/breno/clint
    ```
 
-   This copies the repository to `~/.gemini/config/plugins/clint`. From a
-   clone, `agy plugin install /path/to/clint` does the same: name the
-   repository's folder, not `agy/`. It copies all that is in the folder, any
+   This copies the repository to `~/.gemini/config/plugins/clint`. From a clone,
+   `agy plugin install /path/to/clint` does the same: name the repository's
+   folder, not `adapters/agy/`. It copies all that is in the folder, any
    `node_modules` included, so a clone you develop in is a large one to copy.
 
 2. Name the status line command. A plugin cannot set it, so add it to
@@ -36,7 +36,7 @@ It needs Node 22.18 or later on your `PATH`.
    {
      "statusLine": {
        "type": "command",
-       "command": "node ~/.gemini/config/plugins/clint/agy/statusline.ts",
+       "command": "node ~/.gemini/config/plugins/clint/adapters/agy/statusline.ts",
        "stack_with_default": true
      }
    }
@@ -59,7 +59,7 @@ Put it after the script, as you would type it. It is given the same JSON, and
 what it prints goes under the strip. With no scene showing, it prints alone.
 
 ```json
-"command": "node ~/.gemini/config/plugins/clint/agy/statusline.ts ~/.gemini/antigravity-cli/statusline.sh"
+"command": "node ~/.gemini/config/plugins/clint/adapters/agy/statusline.ts ~/.gemini/antigravity-cli/statusline.sh"
 ```
 
 A command that is more than a program and its words, such as a pipe, goes in
@@ -138,22 +138,22 @@ named that folder: delete both.
 
 ## Develop
 
-`statusline.ts` is the command agy runs. `strip.ts` draws a scene at a moment
-as lines of colored text, from the cells `claude-code/hooks/lib/` makes.
-`switch.ts` is what the skills in `skills/` run: it hands the words to
-`clint scene`.
+`statusline.ts` is the command agy runs. `strip.ts` draws a scene at a moment as
+lines of colored text, from the cells `adapters/claude-code/hooks/lib/` makes.
+`switch.ts` is what the skills in `skills/` run: it hands the words to `clint
+scene`.
 
-The manifest is `.antigravity-plugin/plugin.json` at the repository's root.
-agy installs the folder that holds the manifest, and these scripts need
-`claude-code/hooks/lib/` and `cli/` beside them, so the plugin is the whole
-repository.
+The manifest is `.antigravity-plugin/plugin.json` at the repository's root. agy
+installs the folder that holds the manifest, and these scripts need
+`adapters/claude-code/hooks/lib/` and `cli/` beside them, so the plugin is the
+whole repository.
 
 ```
-node --test agy/*.test.ts                from the repository's root
+node --test adapters/agy/*.test.ts                from the repository's root
 agy plugin validate --strict .
-echo '{"terminal_width": 80, "agent_state": "working"}' | node agy/statusline.ts
+echo '{"terminal_width": 80, "agent_state": "working"}' | node adapters/agy/statusline.ts
 ```
 
 The last line draws the status line once, as agy would, for the scene that
 `clint scene` last set. To see it in agy without installing, name the clone's
-`agy/statusline.ts` in `statusLine.command`.
+`adapters/agy/statusline.ts` in `statusLine.command`.

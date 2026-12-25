@@ -112,7 +112,7 @@ jobs:
       - name: agy's status line
         if: ${{ !cancelled() }}
         run: |
-          draw() { echo '{"terminal_width":100,"agent_state":"working","conversation_id":"x"}' | node agy/statusline.ts; }
+          draw() { echo '{"terminal_width":100,"agent_state":"working","conversation_id":"x"}' | node adapters/agy/statusline.ts; }
           clint scene xmas
           draw | tee "$RUNNER_TEMP/strip"
           grep -q '●' "$RUNNER_TEMP/strip" || { echo 'FAIL: no lights in the strip'; exit 1; }
@@ -123,11 +123,11 @@ jobs:
       - name: The plugin and the marketplace, as Claude Code validates them
         if: ${{ !cancelled() }}
         run: |
-          claude plugin validate ./claude-code
+          claude plugin validate ./adapters/claude-code
           claude plugin validate .
       - name: The plugin's tests, in Claude Code
         if: ${{ !cancelled() }}
-        run: claude plugin test ./claude-code
+        run: claude plugin test ./adapters/claude-code
       - name: Claude Code alone and under clint
         if: ${{ !cancelled() }}
         run: node cli/dev/check.ts --expect 'Choose the text style' --quit '^C,^C' -- claude

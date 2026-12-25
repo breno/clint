@@ -3,4 +3,4 @@ node_modules/
 *.log
 
 # Written by Claude Code when it loads the plugin: this machine's own types.
-claude-code/.claude-plugin/types/
+adapters/claude-code/.claude-plugin/types/

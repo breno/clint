@@ -2,7 +2,7 @@ import unicode11 from '@xterm/addon-unicode11'
 import headless from '@xterm/headless'
 import type { IBufferCell, Terminal } from '@xterm/headless'
 
-import type { Frame } from '../opencode/paint.ts'
+import type { Frame } from '../adapters/opencode/paint.ts'
 
 /**
  * What stands in an open cell: its background as SGR words, all it takes to

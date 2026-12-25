@@ -12,7 +12,7 @@ import { NAMES } from '../claude-code/hooks/scenes.ts'
  * takes them; these say that they still point at what is here.
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const MANIFEST = join(ROOT, '.grok-plugin', 'plugin.json')
 
 /** A skill's front matter, as its keys and what follows each. */
@@ -43,13 +43,13 @@ test('the manifest names the plugin, and its skills by a path inside the reposit
   assert.ok(String(manifest.description).length > 0)
   assert.equal(typeof manifest.skills, 'string')
   assert.ok(!isAbsolute(String(manifest.skills)) && !String(manifest.skills).includes('..'))
-  assert.equal(skills, join(ROOT, 'grok', 'skills'))
+  assert.equal(skills, join(ROOT, 'adapters', 'grok', 'skills'))
   // The logo is a file of the repository, named from its root.
   assert.ok(!isAbsolute(String(manifest.logo)) && existsSync(join(ROOT, String(manifest.logo))))
 })
 
 test('the plugin is the whole repository: all that the status line needs is under the manifest\'s folder', () => {
-  for (const needed of ['grok/statusline.ts', 'grok/row.ts', 'agy/strip.ts', 'agy/switch.ts', 'cli/clint.ts']) {
+  for (const needed of ['adapters/grok/statusline.ts', 'adapters/grok/row.ts', 'adapters/agy/strip.ts', 'adapters/agy/switch.ts', 'cli/clint.ts']) {
     assert.ok(existsSync(join(ROOT, needed)), needed)
   }
 })
@@ -73,7 +73,7 @@ test('each skill has the model run the one command, with the words it is to pass
     const [, link = ''] = /\[switch\.ts\]\(([^)]+)\)/.exec(skill) ?? []
     const [, command = ''] = /```\n(.*)\n```/.exec(skill) ?? []
 
-    assert.equal(resolve(folder, link), join(ROOT, 'agy', 'switch.ts'), name)
+    assert.equal(resolve(folder, link), join(ROOT, 'adapters', 'agy', 'switch.ts'), name)
     assert.ok(existsSync(resolve(folder, link)), name)
     const words = name === 'clint' ? '$ARGUMENTS' : `toggle ${name}`
 

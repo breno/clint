@@ -48,12 +48,12 @@ jobs:
         working-directory: cli
         run: node --test
       - name: Test the Antigravity adapter
-        run: node --test agy/*.test.ts
+        run: node --test adapters/agy/*.test.ts
       - name: Test the Cursor/Grok Build adapter
-        run: node --test grok/*.test.ts
+        run: node --test adapters/grok/*.test.ts
 
       - name: Install what checking the OpenCode adapter needs
-        working-directory: opencode/dev
+        working-directory: adapters/opencode/dev
         run: npm ci --ignore-scripts
       # Advisories in these are left to Dependabot. Nobody who uses clint installs them, and a new
       # one upstream should not fail a push that changed nothing.
@@ -61,10 +61,10 @@ jobs:
       # are signed with, and fails on them.
       - name: Check those packages against the registry's signatures
         if: ${{ matrix.node == 24 }}
-        working-directory: opencode/dev
+        working-directory: adapters/opencode/dev
         run: npm audit signatures
       - name: Check and test the OpenCode adapter
-        working-directory: opencode/dev
+        working-directory: adapters/opencode/dev
         run: |
           npm run check
           npm test

@@ -31,12 +31,12 @@ It needs Node 22.18 or later on your `PATH`.
    This puts the repository in `~/.grok/installed-plugins/`, in a folder named
    `clint-` and eight letters and digits of Grok's own. `--trust` says that you
    trust the plugin; without it Grok installs nothing, and says to run the
-   command again with it. A second install does not update the first: Grok
-   says the plugin is already installed. `grok plugin update clint` is its
-   command for a newer copy. From a clone,
-   `grok plugin install /path/to/clint --trust` does the same: name the
-   repository's folder, not `grok/`. It copies all that is in the folder, any
-   `node_modules` included, so a clone you develop in is a large one to copy.
+   command again with it. A second install does not update the first: Grok says
+   the plugin is already installed. `grok plugin update clint` is its command
+   for a newer copy. From a clone, `grok plugin install /path/to/clint --trust`
+   does the same: name the repository's folder, not `adapters/grok/`. It copies
+   all that is in the folder, any `node_modules` included, so a clone you
+   develop in is a large one to copy.
 
 2. Name the status line command. A plugin cannot set it, so add it to
    `~/.grok/config.toml` yourself:
@@ -44,7 +44,7 @@ It needs Node 22.18 or later on your `PATH`.
    ```toml
    [ui.status_line]
    type = "command"
-   command = "node ~/.grok/installed-plugins/clint-*/grok/statusline.ts"
+   command = "node ~/.grok/installed-plugins/clint-*/adapters/grok/statusline.ts"
    refresh_interval = 1
    ```
 
@@ -73,7 +73,7 @@ is given the same JSON and the same `COLUMNS`, and what it prints goes under
 the strip. With no scene showing, it prints alone.
 
 ```toml
-command = "node ~/.grok/installed-plugins/clint-*/grok/statusline.ts ~/.grok/statusline.sh"
+command = "node ~/.grok/installed-plugins/clint-*/adapters/grok/statusline.ts ~/.grok/statusline.sh"
 ```
 
 A command that is more than a program and its words, such as a pipe, goes in
@@ -131,9 +131,9 @@ On `grok` 2.0.25, on macOS, with a home folder of its own, no network and no
 account:
 
 - The plugin validates, installs from a git URL and from a folder, updates and
-  uninstalls. From the public GitHub URL it installs with no GitHub key, and
-  the status line path above then matches the one folder. `grok inspect` lists its four skills, and Grok's `/` menu shows
-  `/clint` and the shortcuts.
+  uninstalls. From the public GitHub URL it installs with no GitHub key, and the
+  status line path above then matches the one folder. `grok inspect` lists its
+  four skills, and Grok's `/` menu shows `/clint` and the shortcuts.
 - The status line, in a session opened with `!`. Without an account Grok
   stayed on its sign-in screen, which has no status line, so it was given a
   made-up API key: with no network nothing was sent, and no model was asked
@@ -170,20 +170,20 @@ copies in `~/.cache/clint` if you named that folder: delete both.
 
 `statusline.ts` is the command Grok runs. `row.ts` is what Grok does its own
 way: when a turn is running, and how long a line may be. The strip itself is
-drawn by `agy/strip.ts`, and the skills in `skills/` run `agy/switch.ts`, which
-hands the words to `clint scene`.
+drawn by `adapters/agy/strip.ts`, and the skills in `skills/` run
+`adapters/agy/switch.ts`, which hands the words to `clint scene`.
 
 The manifest is `.grok-plugin/plugin.json` at the repository's root. Grok
 installs a folder of a repository without the folders beside it, and these
-scripts need `agy/`, `claude-code/hooks/lib/` and `cli/` beside them, so the
-plugin is the whole repository.
+scripts need `adapters/agy/`, `adapters/claude-code/hooks/lib/` and `cli/`
+beside them, so the plugin is the whole repository.
 
 ```
-node --test grok/*.test.ts               from the repository's root
+node --test adapters/grok/*.test.ts               from the repository's root
 grok plugin validate .
-echo '{"turn": {"started_at_ms": 1}}' | COLUMNS=100 node grok/statusline.ts
+echo '{"turn": {"started_at_ms": 1}}' | COLUMNS=100 node adapters/grok/statusline.ts
 ```
 
 The last line draws the status line once, as Grok would while a turn runs, for
 the scene that `clint scene` last set. To see it in Grok without installing,
-name the clone's `grok/statusline.ts` in `command`.
+name the clone's `adapters/grok/statusline.ts` in `command`.

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { SCENES } from '../claude-code/hooks/scenes.ts'
 import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
 import { statusOf } from '../agy/strip.ts'
-import { statePath, writeState } from '../cli/state.ts'
+import { statePath, writeState } from '../../cli/state.ts'
 import { LINE_LIMIT } from './row.ts'
 
 /**

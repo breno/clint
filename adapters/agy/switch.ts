@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { isSceneName } from '../claude-code/hooks/scenes.ts'
 import { toggled } from '../claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
-import { readState } from '../cli/state.ts'
+import { readState } from '../../cli/state.ts'
 
 /**
  * What agy's slash commands run. A plugin has no command of its own in agy:
@@ -17,7 +17,7 @@ import { readState } from '../cli/state.ts'
  */
 
 /** The `clint` command line, which keeps the scene for every program that reads it. */
-const CLINT = fileURLToPath(new URL('../cli/clint.ts', import.meta.url))
+const CLINT = fileURLToPath(new URL('../../cli/clint.ts', import.meta.url))
 
 /** The words to hand `clint scene` for what was typed, given what is showing. */
 export function wordsOf(typed: string, now: Showing): string[] {

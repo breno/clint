@@ -119,16 +119,16 @@ Claude Code 2.1.331 or later.
 
 ### OpenCode
 
-Clone this repository anywhere, then name its `opencode` folder in OpenCode's
-config, by its full path. The installer's clone is `~/.local/share/clint`, so
-the folder is then `/Users/you/.local/share/clint/opencode`, or
-`/home/you/...` on Linux.
+Clone this repository anywhere, then name its `adapters/opencode` folder in
+OpenCode's config, by its full path. The installer's clone is
+`~/.local/share/clint`, so the folder is then
+`/Users/you/.local/share/clint/adapters/opencode`, or `/home/you/...` on Linux.
 
 OpenCode 2, in `~/.config/opencode/cli.json`:
 
 ```json
 {
-  "plugins": ["/full/path/to/clint/opencode"]
+  "plugins": ["/full/path/to/clint/adapters/opencode"]
 }
 ```
 
@@ -137,7 +137,7 @@ OpenCode 1, in `~/.config/opencode/tui.json`:
 ```json
 {
   "$schema": "https://opencode.ai/tui.json",
-  "plugin": ["/full/path/to/clint/opencode"]
+  "plugin": ["/full/path/to/clint/adapters/opencode"]
 }
 ```
 
@@ -145,8 +145,9 @@ Start OpenCode again.
 
 ### The `clint` command
 
-Codex, Antigravity CLI and Cursor/Grok Build switch scenes with it, and it
-draws the backdrop around any terminal program. It needs Node 22.18 or later, on macOS or Linux.
+Codex, Antigravity CLI and Cursor/Grok Build switch scenes with it, and it draws
+the backdrop around any terminal program. It needs Node 22.18 or later, on macOS
+or Linux.
 
 ```
 git clone https://github.com/breno/clint
@@ -174,7 +175,7 @@ clint codex
 ```
 
 `alias codex='clint codex'` in your shell's profile does it every time. More in
-[`codex/README.md`](codex/README.md).
+[`adapters/codex/README.md`](adapters/codex/README.md).
 
 ### Antigravity CLI
 
@@ -191,14 +192,14 @@ which a plugin cannot do for you:
 {
   "statusLine": {
     "type": "command",
-    "command": "node ~/.gemini/config/plugins/clint/agy/statusline.ts",
+    "command": "node ~/.gemini/config/plugins/clint/adapters/agy/statusline.ts",
     "stack_with_default": true
   }
 }
 ```
 
-After the installer, the command can name its clone instead:
-`node ~/.local/share/clint/agy/statusline.ts`. The plugin then adds only the
+After the installer, the command can name its clone instead: `node
+~/.local/share/clint/adapters/agy/statusline.ts`. The plugin then adds only the
 slash commands. Start agy again.
 
 Those slash commands (`/clint`, `/xmas`, `/winter`, `/chatsubo`) spend tokens.
@@ -206,9 +207,9 @@ In agy a plugin's command is a skill that the model runs, so each one takes a
 turn. To switch for nothing, type `!clint scene chatsubo`: the `!` runs it in
 your shell, with no model.
 
-For the backdrop as well, install the `clint` command and start agy as
-`clint wrap agy`. More in [`agy/README.md`](agy/README.md), including how to
-keep a status line command you already have.
+For the backdrop as well, install the `clint` command and start agy as `clint
+wrap agy`. More in [`adapters/agy/README.md`](adapters/agy/README.md), including
+how to keep a status line command you already have.
 
 ### Cursor/Grok Build
 
@@ -224,20 +225,20 @@ cannot do for you, and start Grok again:
 ```toml
 [ui.status_line]
 type = "command"
-command = "node ~/.grok/installed-plugins/clint-*/grok/statusline.ts"
+command = "node ~/.grok/installed-plugins/clint-*/adapters/grok/statusline.ts"
 refresh_interval = 1
 ```
 
-After the installer, the command can name its clone instead:
-`node ~/.local/share/clint/grok/statusline.ts`. The plugin then adds only the
+After the installer, the command can name its clone instead: `node
+~/.local/share/clint/adapters/grok/statusline.ts`. The plugin then adds only the
 slash commands.
 
 Those slash commands spend tokens here too: in Grok they are skills that the
 model runs. `!clint scene chatsubo` switches with no model.
 
-For the backdrop as well, install the `clint` command and start Grok as
-`clint wrap grok`. More in [`grok/README.md`](grok/README.md), including how to
-keep a status line command you already have.
+For the backdrop as well, install the `clint` command and start Grok as `clint
+wrap grok`. More in [`adapters/grok/README.md`](adapters/grok/README.md),
+including how to keep a status line command you already have.
 
 ## Use
 
@@ -258,8 +259,8 @@ keep a status line command you already have.
 
 In Claude Code:
 
-- The backdrop shows in the fullscreen layout only (`/tui fullscreen`). The strip
-  and the words show in either layout.
+- The backdrop shows in the fullscreen layout only (`/tui fullscreen`). The
+  strip and the words show in either layout.
 - During a long turn the spinner moves on to the scene's next word every 30
   seconds.
 - Reduce motion is in `/config`. Where it is unset there, the setting on your
@@ -377,26 +378,31 @@ they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
 session, so no slash command there has been run through a model; OpenCode and
 Cursor/Grok Build on Linux, where only the tests run. The wrapper does not
 support Windows, and nothing else was checked there.
-[`codex/README.md`](codex/README.md), [`agy/README.md`](agy/README.md) and
-[`grok/README.md`](grok/README.md) say more.
+[`adapters/codex/README.md`](adapters/codex/README.md),
+[`adapters/agy/README.md`](adapters/agy/README.md) and
+[`adapters/grok/README.md`](adapters/grok/README.md) say more.
 
 ## Add a scene
 
 Scenes are meant to be added. One is a name, a list of words for the spinner,
 and a pure function that says which cells to draw at a moment.
-[`CONTRIBUTING.md`](CONTRIBUTING.md) gives the steps. It is written for a coding agent, so
-in a clone "add a scene called harbor" is a fair thing to ask yours.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) gives the steps. It is written for a coding
+agent, so in a clone "add a scene called harbor" is a fair thing to ask yours.
 
 ## Develop
 
-Everything runs under plain Node, with no build step. Every scene is drawn by
-pure functions of the window's size and the time, in `claude-code/hooks/lib/`:
-`weather.ts` (snow and its rain), `street.ts` (neon rain and static), `neon.ts`
-(the bar sign), `lights.ts` (the strand). Each returns cells, and knows nothing
-of the program that shows them. The adapters only place those cells.
-`node docs/preview.ts > docs/preview.svg` redraws the picture above from them.
+Each program's adapter is a folder under `adapters/`. The `clint` command and
+the wrapper are in `cli/`.
 
-The Claude Code plugin is in `claude-code/`. A scene is an entry in
+Everything runs under plain Node, with no build step. Every scene is drawn by
+pure functions of the window's size and the time, in
+`adapters/claude-code/hooks/lib/`: `weather.ts` (snow and its rain), `street.ts`
+(neon rain and static), `neon.ts` (the bar sign), `lights.ts` (the strand). Each
+returns cells, and knows nothing of the program that shows them. The adapters
+only place those cells. `node docs/preview.ts > docs/preview.svg` redraws the
+picture above from them.
+
+The Claude Code plugin is in `adapters/claude-code/`. A scene is an entry in
 `hooks/scenes.ts` plus the surface modules that draw it, named in
 `hooks/register.tsx`.
 
@@ -406,20 +412,21 @@ claude plugin validate ./claude-code
 claude plugin test ./claude-code
 ```
 
-The OpenCode adapter is in `opencode/`, and `tui.tsx` is its one entry for
-OpenCode 1 and 2. What checking it needs is installed under `opencode/dev/`, a
-folder of its own so that OpenCode never loads those copies of its libraries in
-place of its own.
+The OpenCode adapter is in `adapters/opencode/`, and `tui.tsx` is its one entry
+for OpenCode 1 and 2. What checking it needs is installed under
+`adapters/opencode/dev/`, a folder of its own so that OpenCode never loads those
+copies of its libraries in place of its own.
 
 ```
-cd opencode/dev
+cd adapters/opencode/dev
 npm install
 npm run check                            type-check against both OpenCode APIs
 npm test
 ```
 
 The `clint` command and its wrapper are in `cli/`.
-[`codex/README.md`](codex/README.md) says how they are laid out.
+[`adapters/codex/README.md`](adapters/codex/README.md) says how they are laid
+out.
 
 ```
 cd cli
@@ -427,20 +434,20 @@ npm install
 node --test
 ```
 
-The Antigravity adapter is in `agy/`, and its manifest in
+The Antigravity adapter is in `adapters/agy/`, and its manifest in
 `.antigravity-plugin/` at the repository's root.
-[`agy/README.md`](agy/README.md) says why.
+[`adapters/agy/README.md`](adapters/agy/README.md) says why.
 
 ```
-node --test agy/*.test.ts                from the repository's root
+node --test adapters/agy/*.test.ts                from the repository's root
 ```
 
-The Cursor/Grok Build adapter is in `grok/`, and its manifest in
+The Cursor/Grok Build adapter is in `adapters/grok/`, and its manifest in
 `.grok-plugin/`. It draws with the Antigravity adapter's `strip.ts`, and adds
 what Grok does its own way.
 
 ```
-node --test grok/*.test.ts               from the repository's root
+node --test adapters/grok/*.test.ts               from the repository's root
 ```
 
 ## License

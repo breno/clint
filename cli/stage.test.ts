@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
+import { NOTHING } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { Rig, picture, screen, type } from './rig.ts'
 
 const ALT = '\x1b[?1049h\x1b[H\x1b[2J'

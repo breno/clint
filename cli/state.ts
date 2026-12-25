@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { showingOf } from '../claude-code/hooks/lib/showing.ts'
-import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import { showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
 
 /**
  * Where the scene is kept for every program that has no store of its own: one

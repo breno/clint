@@ -7,12 +7,12 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
-import { readState, writeState } from '../cli/state.ts'
+import { readState, writeState } from '../../cli/state.ts'
 import { wordsOf } from './switch.ts'
 
 const COMMAND = fileURLToPath(new URL('./switch.ts', import.meta.url))
 /** The command line `switch.ts` hands its words to. Where it is not there yet, only the words are tested. */
-const CLINT = fileURLToPath(new URL('../cli/clint.ts', import.meta.url))
+const CLINT = fileURLToPath(new URL('../../cli/clint.ts', import.meta.url))
 
 const config = mkdtempSync(join(tmpdir(), 'clint-agy-'))
 process.env.XDG_CONFIG_HOME = config

@@ -114,11 +114,11 @@ function bareClone(): string {
   const clone = join(scratch, 'clone')
   const isSource = (path: string) => !path.includes('node_modules')
   cpSync(join(REPO, 'cli'), join(clone, 'cli'), { recursive: true, filter: isSource })
-  cpSync(join(REPO, 'claude-code', 'hooks'), join(clone, 'claude-code', 'hooks'), {
+  cpSync(join(REPO, 'adapters', 'claude-code', 'hooks'), join(clone, 'adapters', 'claude-code', 'hooks'), {
     recursive: true,
     filter: isSource,
   })
-  cpSync(join(REPO, 'opencode', 'paint.ts'), join(clone, 'opencode', 'paint.ts'))
+  cpSync(join(REPO, 'adapters', 'opencode', 'paint.ts'), join(clone, 'adapters', 'opencode', 'paint.ts'))
 
   return clone
 }

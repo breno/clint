@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { USAGE, asked, describe } from '../claude-code/hooks/lib/showing.ts'
+import { USAGE, asked, describe } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { readState, statePath, writeState } from './state.ts'
 
 /**

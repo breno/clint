@@ -2,7 +2,7 @@ import unicode11 from '@xterm/addon-unicode11'
 import headless from '@xterm/headless'
 import type { Terminal } from '@xterm/headless'
 
-import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
 import type { Depth } from './ink.ts'
 import { guard } from './shadow.ts'
 import { Stage } from './stage.ts'

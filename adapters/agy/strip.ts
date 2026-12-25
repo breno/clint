@@ -4,8 +4,8 @@ import type { Cell } from '../claude-code/hooks/lib/cells.ts'
 import { SNOW_INKS, stripOf, stripRowsOf } from '../claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
 import { weather } from '../claude-code/hooks/lib/weather.ts'
-import { penOf } from '../cli/ink.ts'
-import type { Depth } from '../cli/ink.ts'
+import { penOf } from '../../cli/ink.ts'
+import type { Depth } from '../../cli/ink.ts'
 
 /**
  * A scene as agy's status line shows it: a few lines of text, each cell in its
