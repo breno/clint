@@ -18,6 +18,10 @@ On macOS or Linux, with git and Node 22.18 or later. Then start your agent
 again: a session that is already open does not have clint. The steps for each
 agent are [below](#install).
 
+![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
+
+## How it works
+
 Everything is drawn on your machine: through each program's own plugin surface
 where it has one, and around the program with `clint wrap` where it has none.
 No model is asked anything, so a scene costs no tokens. The one exception is in
@@ -28,8 +32,6 @@ does neither.
 Three scenes come with it, and they are meant to be added to. Ask your agent
 for one of your own: [`CONTRIBUTING.md`](CONTRIBUTING.md) tells it how.
 Contributions are welcome.
-
-![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
 | Scene | Backdrop | Above the prompt | Words |
 | --- | --- | --- | --- |
