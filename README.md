@@ -230,8 +230,10 @@ keep a status line command you already have.
   `normal`.
 - The scene and how thick it falls are kept for the next session.
 - A scene rests while the window is in the background.
-- Only Claude Code knows of reduced motion. Everywhere else, switching the
-  scene `off` is the way to stop it.
+- Reduced motion is a setting that asks for less movement on screen. Only
+  Claude Code tells a plugin of it: with it on, the backdrop is left out and the
+  strip holds still. Everywhere else, switching the scene `off` is the way to
+  stop it.
 
 In Claude Code:
 
@@ -239,8 +241,8 @@ In Claude Code:
   and the words show in either layout.
 - During a long turn the spinner moves on to the scene's next word every 30
   seconds.
-- With Reduce motion on in `/config`, or on your computer where that is unset,
-  the backdrop is left out and the strip holds still.
+- Reduce motion is in `/config`. Where it is unset there, the setting on your
+  computer counts.
 
 In OpenCode:
 
