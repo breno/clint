@@ -8,6 +8,15 @@ falls in the cells the interface leaves blank, a strip above the prompt, and its
 own words on the spinner. One scene shows at a time, and nothing shows until you
 pick one.
 
+**Quick install:**
+
+```
+curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | sh
+```
+
+On macOS or Linux, with git and Node 22.18 or later. The steps for each agent
+are [below](#install).
+
 Everything is drawn on your machine: through each program's own plugin surface
 where it has one, and around the program with `clint wrap` where it has none.
 No model is asked anything, so a scene costs no tokens. The one exception is in
@@ -26,8 +35,6 @@ Contributions are welcome.
 | `xmas` | Steady snow | A strand of twinkling lights | "Jingling", "Sleighed" |
 | `winter` | Snow that turns to rain in spells, and back | Nothing | "Brewing cocoa", "Snowed in" |
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection | "Jacking in", "Flatlined" |
-
-`chatsubo` is a nod to the bar in William Gibson's *Neuromancer*.
 
 How much of a scene shows depends on the program. Where a plugin cannot draw the
 backdrop, `clint wrap` draws it from outside:
