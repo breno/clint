@@ -154,9 +154,12 @@ the same run with no wrapper:
 - Through two changes of the window's size, and on exit, on Ctrl-C and on
   being killed, the terminal is left as Codex alone leaves it.
 
+On Linux (Ubuntu), a workflow runs Codex 0.166.0 at its sign-in screen, alone
+and under the wrapper: with no scene the two screens match cell for cell, and
+with one only blank cells change, none within two cells of text.
+
 Not checked: by eye on a real terminal, where a terminal without synchronized
-output may show the drawing in pieces; Codex itself on Linux, where only the
-wrapper's tests run; a signed-in session with a model
+output may show the drawing in pieces; a signed-in session with a model
 answering; pictures and selections, which are as described above by design
 only. Windows is not supported.
 

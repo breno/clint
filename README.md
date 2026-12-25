@@ -1,6 +1,7 @@
 # clint
 
 [![tests](https://github.com/breno/clint/actions/workflows/tests.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/tests.yml)
+[![agents](https://github.com/breno/clint/actions/workflows/agents.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/agents.yml)
 
 Scenes for your coding agent's terminal. A scene is an animated backdrop that
 falls in the cells the interface leaves blank, a strip above the prompt, and its
@@ -57,23 +58,10 @@ program's section below.
 
 ### With your coding agent
 
-Say: "Install clint from https://github.com/breno/clint". If you are that
-agent:
-
-- Run the line above. Or clone into `~/.local/share/clint` and run
-  `sh ~/.local/share/clint/install.sh`, which does the same. Either is safe to
-  run twice.
-- Then do the step it printed for the program you are running in. Each is one
-  entry in one settings file, shown in that program's section below; the clone
-  to name is `~/.local/share/clint`. Where the person already has a status
-  line, ask first: theirs can be kept beside the scene's.
-- Check it: `clint version` prints a version, and after `clint scene xmas`,
-  `clint scene` says that xmas is showing. In Claude Code,
-  `claude plugin list` names `clint@clint`.
-- Tell the person to start the program again and pick a scene: `/clint xmas`
-  in Claude Code and OpenCode, `clint scene xmas` anywhere else.
-- It needs no account, no API key and no sudo. Sign in to nothing for it, and
-  send no prompt to try it.
+Say: "Install clint from https://github.com/breno/clint". The agent runs the
+line above, then does the step it printed for your program, which that
+program's section below shows in full. Where you already have a status line,
+it should ask you first.
 
 ### Claude Code
 
@@ -294,23 +282,36 @@ breno@breno.org.
 
 ## What was checked
 
-Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
-24. By hand, on macOS:
+These programs ship a new version every few days. "Checked on" is where clint
+was last seen to work, in December 2026, and no promise for the version after.
+If a newer one breaks a scene, open an issue that names the version.
 
-- The installer, in a home folder of its own, with git, npm and Claude Code
-  as they are installed here.
-- Claude Code 2.1.358: `claude plugin validate` and `claude plugin test` pass.
-- OpenCode 1.19.4 and 2.6.7.
-- Codex 0.166.0, not signed in, under the wrapper.
-- Antigravity CLI 1.6.4, not signed in, with the wrapper and without.
-- Cursor/Grok Build (`grok` 2.0.25), with no account and no network, with the
-  wrapper and without.
+| Program | Needs | Checked on |
+| --- | --- | --- |
+| Claude Code | 2.1.331 or later | 2.1.358 |
+| OpenCode | 1.14.42 or later, or 2 | 1.19.4 and 2.6.7 |
+| Antigravity CLI | No floor known | 1.6.4 |
+| Cursor/Grok Build | No floor known | `grok` 2.0.25 |
+| Codex | Any: `clint codex` wraps it | 0.166.0 |
+
+"Needs" is the version in which what clint draws on arrived. Nothing older than
+the version checked was run. `clint wrap` uses nothing of the program it runs,
+only what that program writes to the terminal.
+
+- Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
+  24.
+- By hand, on macOS: each program above, the last three without signing in,
+  and the installer, in a home folder of its own.
+- On Linux (Ubuntu), a second workflow runs Codex, Antigravity CLI and Claude
+  Code themselves, not signed in, on an emulated terminal. At each one's first
+  screen, `clint wrap` with no scene matches the program alone, cell for cell.
+  With a scene, only blank cells change, none within two cells of text.
 
 Not checked: the wrapper and the status lines by eye on a real terminal, since
 they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
-session, so no slash command there has been run through a model; any of these
-programs on Linux, where only the tests run. The wrapper does not support
-Windows, and nothing else was checked there.
+session, so no slash command there has been run through a model; OpenCode and
+Cursor/Grok Build on Linux, where only the tests run. The wrapper does not
+support Windows, and nothing else was checked there.
 [`codex/README.md`](codex/README.md), [`agy/README.md`](agy/README.md) and
 [`grok/README.md`](grok/README.md) say more.
 

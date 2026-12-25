@@ -115,12 +115,16 @@ On agy 1.6.4, on macOS, not signed in:
 - Under `clint wrap agy` that screen is the same as agy's alone with no scene,
   and with one the flakes keep to its blank cells.
 
+On agy 1.6.4, on Linux (Ubuntu), not signed in, in a workflow: the plugin
+validates with `--strict`, the status line command draws the strip and draws
+nothing with the scene off, and under `clint wrap agy` the sign-in screen is as
+above.
+
 Not checked:
 
 - In a signed-in session: the slash commands and `!`, the word while agy
   works, `stack_with_default` and `/statusline`.
-- By eye on a real terminal, and agy itself on Linux, where only the adapter's
-  tests run.
+- By eye on a real terminal.
 - On Windows, where agy runs the command through `cmd` and it would need its
   paths written out.
 
