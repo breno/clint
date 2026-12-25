@@ -212,8 +212,8 @@ Everything runs under plain Node, with no build step. Every scene is drawn by
 pure functions of the window's size and the time, in `claude-code/hooks/lib/`:
 `weather.ts` (snow and its rain), `street.ts` (neon rain and static), `neon.ts`
 (the bar sign), `lights.ts` (the strand). Each returns cells, and knows nothing
-of the program that shows them. The adapters only place those cells. `node docs/preview.ts > docs/preview.svg` redraws the
-picture above from them.
+of the program that shows them. The adapters only place those cells.
+`node docs/preview.ts > docs/preview.svg` redraws the picture above from them.
 
 The Claude Code plugin is in `claude-code/`. A scene is an entry in
 `hooks/scenes.ts` plus the surface modules that draw it, named in
