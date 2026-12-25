@@ -290,8 +290,13 @@ passes through it. That is so for Codex, for the backdrop in Antigravity CLI
 and Cursor/Grok Build, and for any other program you wrap. Use the wrapper at
 your own risk: the license gives no warranty.
 
-The plugins for Claude Code and OpenCode, and the two status lines, are not in
-that path. They draw, and never see what you type.
+Everything else stays out of that path:
+
+- **Claude Code and OpenCode** draw the scene themselves. The plugin hands
+  them what to draw, and never sees what you type.
+- **The status lines** in Antigravity CLI and Cursor/Grok Build are a small
+  command that the program runs, and whose one line it shows. It never sees
+  what you type either.
 
 So that nothing passing through the wrapper has anywhere to go, clint is kept
 small and closed:
