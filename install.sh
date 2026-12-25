@@ -100,6 +100,7 @@ main() {
   fi
   say 'Any other program: clint wrap <command>'
   say ''
+  say 'A session that is already open does not have clint: start your agent again.'
   say 'Nothing shows until you pick a scene: clint scene xmas (or winter, chatsubo, off)'
 }
 

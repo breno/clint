@@ -99,6 +99,7 @@ test('it clones, fetches the packages as locked, links the command and adds the 
     `${process.cwd()} claude plugin install clint --marketplace ${clone}`,
   ])
   assert.match(stdout, /Claude Code: the plugin is added/)
+  assert.match(stdout, /start your agent again/)
   assert.match(stdout, /\.local\/bin is not on your PATH/)
   // Programs that are not installed are not spoken of.
   assert.doesNotMatch(stdout, /OpenCode|Antigravity|Grok|Codex:/)

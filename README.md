@@ -14,8 +14,9 @@ pick one.
 curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | sh
 ```
 
-On macOS or Linux, with git and Node 22.18 or later. The steps for each agent
-are [below](#install).
+On macOS or Linux, with git and Node 22.18 or later. Then start your agent
+again: a session that is already open does not have clint. The steps for each
+agent are [below](#install).
 
 Everything is drawn on your machine: through each program's own plugin surface
 where it has one, and around the program with `clint wrap` where it has none.
@@ -72,6 +73,11 @@ It needs no password and no sudo, and edits no settings file itself. Run it
 again to update. To install by hand, or for one program only, follow that
 program's section below.
 
+**Then start your agent again.** A session that is already open does not have
+clint: a plugin and a status line are loaded when their program starts, and a
+wrapped program has to be started through `clint`. After that, switching
+scenes takes effect at once, with no restart.
+
 ### With your coding agent
 
 Say: "Install clint from https://github.com/breno/clint". The agent runs the
@@ -94,7 +100,8 @@ Or at the prompt of a terminal session:
 ```
 
 This adds the repository as a marketplace named `clint` and installs the plugin
-for you, in every project. The backdrop needs Claude Code 2.1.331 or later.
+for you, in every project. Start a new session to load it. The backdrop needs
+Claude Code 2.1.331 or later.
 
 ### OpenCode
 
@@ -178,7 +185,7 @@ which a plugin cannot do for you:
 
 After the installer, the command can name its clone instead:
 `node ~/.local/share/clint/agy/statusline.ts`. The plugin then adds only the
-slash commands.
+slash commands. Start agy again.
 
 Those slash commands (`/clint`, `/xmas`, `/winter`, `/chatsubo`) spend tokens.
 In agy a plugin's command is a skill that the model runs, so each one takes a
