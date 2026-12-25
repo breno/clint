@@ -15,6 +15,8 @@ that a coding agent can follow it.
   `adapters/claude-code/hooks/lib/`. They return cells (`lib/cells.ts`). Nothing
   there knows which program draws it; each adapter only places the cells.
 - No network and no new packages. `cli/offline.test.ts` fails on the first.
+- A path that the docs or a manifest name has to be there. `cli/layout.test.ts`
+  fails on one that is not, so a folder that moves takes its mentions with it.
 - Keep it simple: the short version of a change, and comments in plain
   sentences.
 - Never try a change against a person's real settings. Give `HOME` and
