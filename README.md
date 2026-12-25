@@ -284,8 +284,17 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
 
 ## Security
 
-The wrapper sits between your keys and the program you type into, so clint is
-kept small and closed:
+**Only the wrapper sees what you type.** `clint wrap` and `clint codex` run
+your agent inside clint, so everything you type and everything the agent prints
+passes through it. That is so for Codex, for the backdrop in Antigravity CLI
+and Cursor/Grok Build, and for any other program you wrap. Use the wrapper at
+your own risk: the license gives no warranty.
+
+The plugins for Claude Code and OpenCode, and the two status lines, are not in
+that path. They draw, and never see what you type.
+
+So that nothing passing through the wrapper has anywhere to go, clint is kept
+small and closed:
 
 - **No network.** Nothing clint runs opens a connection, and a test fails if
   any source file could. Only the installer fetches: this repository, and the
