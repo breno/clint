@@ -8,6 +8,9 @@ falls in the cells the interface leaves blank, a strip above the prompt, and its
 own words on the spinner. One scene shows at a time, and nothing shows until you
 pick one.
 
+Three scenes come with it, and they are meant to be added to. Ask your agent
+for one of your own: [`AGENTS.md`](AGENTS.md) tells it how.
+
 ![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
 A few seconds of each scene, drawn from the scene code around a line that suits
