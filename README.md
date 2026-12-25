@@ -2,7 +2,7 @@
 
 Scenes for your coding agent's terminal. A scene is a backdrop that falls in the
 cells the interface leaves blank, a strip above the prompt, and its own words on
-the spinner. One scene shows at a time.
+the spinner. One scene shows at a time, and nothing shows until you pick one.
 
 | Scene | Backdrop | Above the prompt | Words |
 | --- | --- | --- | --- |
@@ -22,23 +22,27 @@ How much of a scene shows depends on what each program lets a plugin draw:
 | Codex | With `clint codex` | No | No | `!clint scene ...` |
 | Any other terminal program | With `clint wrap <command>` | No | No | `clint scene ...` in another terminal |
 
+clint is decoration only. It sends nothing over the network, and all it keeps
+is the scene you picked.
+
 ## Install
 
 ### Claude Code
 
-At the prompt of a terminal session:
-
-```
-/plugin install clint --marketplace breno/clint
-```
-
-Or from a shell:
+From a shell:
 
 ```
 claude plugin install clint --marketplace breno/clint
 ```
 
-Answer `y` to add the marketplace, then pick a scope.
+Or at the prompt of a terminal session:
+
+```
+/plugin install clint --marketplace breno/clint
+```
+
+This adds the repository as a marketplace named `clint` and installs the plugin
+for you, in every project. The backdrop needs Claude Code 2.1.331 or later.
 
 ### OpenCode
 
@@ -62,7 +66,7 @@ OpenCode 1, in `~/.config/opencode/tui.json`:
 }
 ```
 
-Start OpenCode again. Checked on OpenCode 1.19.4 and 2.6.7.
+Start OpenCode again.
 
 ### The `clint` command
 
@@ -73,28 +77,31 @@ around any terminal program. It needs Node 22.18 or later, on macOS or Linux.
 git clone https://github.com/breno/clint
 cd clint/cli
 npm install
+mkdir -p ~/.local/bin
 ln -s "$PWD/bin/clint" ~/.local/bin/clint
 ```
 
 - `npm install` fetches the two libraries `clint wrap` draws with, into
   `cli/node_modules`. `clint scene` needs neither.
-- The last line puts `clint` on your `PATH`: link it into any folder that is on
-  it.
+- The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
+  Any other folder on your `PATH` does as well.
 
 ### Codex
 
 Codex gives a plugin nowhere to draw, so the backdrop is painted around it from
-outside:
+outside. With the `clint` command installed:
 
 ```
 clint scene chatsubo
 clint codex
 ```
 
-`alias codex='clint codex'` in your shell's profile does it every time. Checked
-on Codex 0.166.0. More in [`codex/README.md`](codex/README.md).
+`alias codex='clint codex'` in your shell's profile does it every time. More in
+[`codex/README.md`](codex/README.md).
 
 ### Antigravity CLI
+
+It needs Node 22.18 or later.
 
 ```
 agy plugin install https://github.com/breno/clint
@@ -113,12 +120,9 @@ which a plugin cannot do for you:
 }
 ```
 
-For the backdrop as well, start it as `clint wrap agy`. Checked on agy 1.6.4,
-not signed in, with the wrapper and without. More in
-[`agy/README.md`](agy/README.md), including how to keep a status line command
-you already have.
-
-In every program, nothing shows until you pick a scene.
+For the backdrop as well, install the `clint` command and start agy as
+`clint wrap agy`. More in [`agy/README.md`](agy/README.md), including how to
+keep a status line command you already have.
 
 ## Use
 
@@ -128,8 +132,12 @@ In every program, nothing shows until you pick a scene.
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 
+- `light`, `normal` and `heavy` set how thick the backdrop falls. It starts at
+  `normal`.
 - The scene and how thick it falls are kept for the next session.
-- Everything rests while the window is in the background.
+- A scene rests while the window is in the background.
+- Only Claude Code knows of reduced motion. Everywhere else, switching the
+  scene `off` is the way to stop it.
 
 In Claude Code:
 
@@ -137,7 +145,8 @@ In Claude Code:
   and the words show in either layout.
 - During a long turn the spinner moves on to the scene's next word every 30
   seconds.
-- Nothing moves for someone who asked for reduced motion.
+- With Reduce motion on in `/config`, or on your computer where that is unset,
+  the backdrop is left out and the strip holds still.
 
 In OpenCode:
 
@@ -155,18 +164,47 @@ In Codex and Antigravity CLI:
   any terminal. Inside either program, start the line with `!` to run it where
   you are: `!clint scene winter heavy`.
 - A program running under `clint wrap` shows the change within about a second.
+- Under `clint wrap`, a scene can rest in the background only where the program
+  has the terminal report the window's focus, as Codex does.
 - In Antigravity CLI, `/clint`, `/xmas`, `/winter` and `/chatsubo` work too.
   They go through the model, so each takes a turn.
-- These two share one kept scene, in `~/.config/clint/state.json`. Claude Code
-  and OpenCode each keep their own.
+- These two share one kept scene, in `~/.config/clint/state.json` (under
+  `$XDG_CONFIG_HOME` where that is set). Claude Code and OpenCode each keep
+  their own.
+
+## Remove
+
+- Claude Code: `claude plugin uninstall clint`, then
+  `claude plugin marketplace remove clint`.
+- OpenCode: take the line out of `cli.json` or `tui.json`.
+- Antigravity CLI: `/statusline delete` in agy, then
+  `agy plugin uninstall clint`.
+- The `clint` command: delete the link in `~/.local/bin`, the clone and
+  `~/.config/clint`, and take the `codex` alias out of your shell's profile if
+  you added it.
+
+## What was checked
+
+On macOS, where every test here passes under Node 24.14:
+
+- Claude Code 2.1.358: `claude plugin validate` and `claude plugin test` pass.
+- OpenCode 1.19.4 and 2.6.7.
+- Codex 0.166.0, not signed in, under the wrapper.
+- Antigravity CLI 1.6.4, not signed in, with the wrapper and without.
+
+Not checked: the wrapper and the Antigravity status line by eye on a real
+terminal, since both were checked on emulated ones; a signed-in Codex or
+Antigravity session; Linux. The wrapper does not support Windows, and nothing
+else was checked there. [`codex/README.md`](codex/README.md) and
+[`agy/README.md`](agy/README.md) say more.
 
 ## Develop
 
-Every scene is drawn by pure functions of the window's size and the time, in
-`claude-code/hooks/lib/`. Each returns cells, and knows nothing of the program
-that shows them: `weather.ts` (snow and its rain), `street.ts` (neon rain and
-static), `neon.ts` (the bar sign), `lights.ts` (the strand). The adapters only
-place those cells.
+Everything runs under plain Node, with no build step. Every scene is drawn by
+pure functions of the window's size and the time, in `claude-code/hooks/lib/`:
+`weather.ts` (snow and its rain), `street.ts` (neon rain and static), `neon.ts`
+(the bar sign), `lights.ts` (the strand). Each returns cells, and knows nothing
+of the program that shows them. The adapters only place those cells.
 
 The Claude Code plugin is in `claude-code/`. A scene is an entry in
 `hooks/scenes.ts` plus the surface modules that draw it, named in
@@ -178,11 +216,10 @@ claude plugin validate ./claude-code
 claude plugin test ./claude-code
 ```
 
-The OpenCode adapter is in `opencode/`. `tui.tsx` is the one entry for both
-lines of OpenCode, `paint.ts` paints cells into a finished frame, and `scene.ts`
-picks the cells for what is showing. What checking it needs is installed under
-`opencode/dev/`, a folder of its own so that OpenCode never loads those copies
-of its libraries in place of its own.
+The OpenCode adapter is in `opencode/`, and `tui.tsx` is its one entry for
+OpenCode 1 and 2. What checking it needs is installed under `opencode/dev/`, a
+folder of its own so that OpenCode never loads those copies of its libraries in
+place of its own.
 
 ```
 cd opencode/dev
@@ -191,11 +228,8 @@ npm run check                            type-check against both OpenCode APIs
 npm test
 ```
 
-The `clint` command is in `cli/`. `clint.ts` is the command line and `state.ts`
-keeps the scene; the rest is the wrapper, which follows the program's screen
-with a terminal emulator to know which cells are blank, and takes the scene
-away before anything can move it. [`codex/README.md`](codex/README.md) says how
-it is laid out.
+The `clint` command and its wrapper are in `cli/`.
+[`codex/README.md`](codex/README.md) says how they are laid out.
 
 ```
 cd cli
@@ -203,10 +237,9 @@ npm install
 node --test
 ```
 
-The Antigravity adapter is in `agy/`: `statusline.ts` is the command agy runs,
-`strip.ts` draws a scene as lines of colored text, and the skills in `skills/`
-hand their words to `clint scene`. Its manifest is at the repository's root, in
-`.antigravity-plugin/`, since agy installs the folder that holds the manifest.
+The Antigravity adapter is in `agy/`, and its manifest in
+`.antigravity-plugin/` at the repository's root.
+[`agy/README.md`](agy/README.md) says why.
 
 ```
 node --test agy/*.test.ts                from the repository's root

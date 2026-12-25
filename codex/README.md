@@ -17,23 +17,25 @@ spinner have no place in Codex: see "What does not work".
 
 It needs Node 22.18 or later on your `PATH`, on macOS or Linux.
 
-1. Clone this repository anywhere, and install what the wrapper draws with:
+```
+git clone https://github.com/breno/clint
+cd clint/cli
+npm install
+mkdir -p ~/.local/bin
+ln -s "$PWD/bin/clint" ~/.local/bin/clint
+```
 
-   ```
-   cd /full/path/to/clint/cli
-   npm install
-   ```
+- `npm install` fetches what the wrapper draws with: two libraries, kept in
+  `cli/node_modules`. One is a pseudo-terminal, which comes built, and the
+  other a terminal emulator with no screen. Nothing is compiled and nothing is
+  installed outside that folder.
+- Without them, `clint codex` says what to install and stops. `clint scene`
+  works with nothing installed.
+- The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
+  Any other folder on your `PATH` does as well.
 
-   That is two libraries, kept in `cli/node_modules`: a pseudo-terminal, which
-   comes built, and a terminal emulator with no screen. Nothing is compiled
-   and nothing is installed outside that folder.
-
-2. Put `clint` on your `PATH` by linking the launcher into a folder that is on
-   it:
-
-   ```
-   ln -s /full/path/to/clint/cli/bin/clint ~/.local/bin/clint
-   ```
+To remove it, delete that link, the clone and `~/.config/clint`, and take the
+alias below out of your shell's profile if you added it.
 
 ## Use
 
@@ -64,10 +66,11 @@ To switch while Codex runs:
 - Or run `clint scene winter heavy` in another terminal.
 
 Either way the wrapper sees it within about a second, with no restart. The
-scene is kept in `~/.config/clint/state.json`, which the wrapper and the
-Antigravity status line read. Claude Code and OpenCode each keep their own.
+scene is kept in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME` where
+that is set), which the wrapper and the Antigravity status line read. Claude
+Code and OpenCode each keep their own.
 
-`light`, `normal` and `heavy` set how thick it falls.
+`light`, `normal` and `heavy` set how thick it falls. It starts at `normal`.
 
 ### Colors
 
@@ -93,9 +96,11 @@ the nearest of 256 colors anywhere else.
   frame Codex has open. The cursor, the colors and a wrap owed at the right
   edge are left as Codex had them.
 - It draws ten frames a second at most, which took 2% of one processor core
-  for the thickest scene in a window of 120 by 40, and none with no scene. It
-  rests while the window is in the background, which Codex has the terminal
-  tell it.
+  for the thickest scene in a window of 120 by 40, and none with no scene.
+- It rests while the window is in the background, which Codex has the terminal
+  tell it. A program that does not ask the terminal for that gets no rest.
+- It knows nothing of reduced motion, and it draws in color whatever
+  `NO_COLOR` says. `clint scene off` stops it.
 - It exits with Codex's exit code. Run with its output piped, or from inside
   another `clint wrap`, it just runs the command.
 

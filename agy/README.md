@@ -27,7 +27,7 @@ It needs Node 22.18 or later on your `PATH`.
    This copies the repository to `~/.gemini/config/plugins/clint`. From a
    clone, `agy plugin install /path/to/clint` does the same: name the
    repository's folder, not `agy/`. It copies all that is in the folder, any
-   `node_modules` included.
+   `node_modules` included, so a clone you develop in is a large one to copy.
 
 2. Name the status line command. A plugin cannot set it, so add it to
    `~/.gemini/antigravity-cli/settings.json` yourself:
@@ -36,7 +36,7 @@ It needs Node 22.18 or later on your `PATH`.
    {
      "statusLine": {
        "type": "command",
-       "command": "NODE_COMPILE_CACHE=~/.cache/clint node ~/.gemini/config/plugins/clint/agy/statusline.ts",
+       "command": "node ~/.gemini/config/plugins/clint/agy/statusline.ts",
        "stack_with_default": true
      }
    }
@@ -44,11 +44,12 @@ It needs Node 22.18 or later on your `PATH`.
 
    - `stack_with_default` keeps agy's own status line and puts the strip under
      it. Without it the strip takes its place.
-   - `NODE_COMPILE_CACHE=...` lets Node keep its compiled copy of the scripts
-     in that folder, which takes a run from about 115 ms to about 70 ms. Leave
-     it out and everything still works.
    - Inside agy, `/statusline` followed by the command sets it without opening
      the file.
+   - agy runs the command up to three times a second. To make each run
+     quicker, start the command with `NODE_COMPILE_CACHE=~/.cache/clint`, a
+     space, then `node` as above. Node then keeps its compiled copy of the
+     scripts in that folder, which roughly halved a run here.
 
 Nothing shows until you pick a scene.
 
@@ -78,10 +79,14 @@ A command that is more than a program and its words, such as a pipe, goes in
   runs a terminal command: `!clint scene chatsubo` where `clint` is on your
   `PATH`, or else
   `!node ~/.gemini/config/plugins/clint/cli/clint.ts scene chatsubo`.
-- The scene is kept in `~/.config/clint/state.json`, where `clint wrap` reads
-  it too. `clint scene xmas` in another terminal changes agy's status line the
-  next time agy runs it.
-- `light`, `normal` and `heavy` set how thick winter's snow falls.
+- The scene is kept in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME`
+  where that is set), where `clint wrap` reads it too. `clint scene xmas` in
+  another terminal changes agy's status line the next time agy runs it.
+- `light`, `normal` and `heavy` set how thick winter's snow falls in the status
+  line, and how thick the backdrop falls under `clint wrap`. It starts at
+  `normal`.
+- The strip is drawn for a dark terminal unless the terminal says it is a light
+  one in `COLORFGBG`. It is always in 24-bit color, whatever `NO_COLOR` says.
 
 ## What agy does not allow
 
@@ -95,15 +100,29 @@ A command that is more than a program and its words, such as a pipe, goes in
   the strip stands still.
 - A command of the plugin's own. Skills go through the model, as above.
 
-Checked on agy 1.6.4: the plugin validates and installs, and the status line
-draws in color, at the terminal's width, on agy's sign-in screen. Under
-`clint wrap agy` that screen is the same as agy's alone with no scene, and with
-one the flakes keep to its blank cells. Not checked
-in a signed-in session: the slash commands and `!`, the word while agy works,
-`stack_with_default` and `/statusline`. Not checked on Windows, where agy runs
-the command through `cmd` and it would need its paths written out.
+## What was checked
 
-To remove it: `/statusline delete` in agy, then `agy plugin uninstall clint`.
+On agy 1.6.4, on macOS, not signed in:
+
+- The plugin validates and installs.
+- The status line draws in color, at the terminal's width, on agy's sign-in
+  screen.
+- Under `clint wrap agy` that screen is the same as agy's alone with no scene,
+  and with one the flakes keep to its blank cells.
+
+Not checked:
+
+- In a signed-in session: the slash commands and `!`, the word while agy
+  works, `stack_with_default` and `/statusline`.
+- By eye on a real terminal, and on Linux.
+- On Windows, where agy runs the command through `cmd` and it would need its
+  paths written out.
+
+## Remove
+
+`/statusline delete` in agy, then `agy plugin uninstall clint`. The kept scene
+is in `~/.config/clint`, and Node's compiled copies in `~/.cache/clint` if you
+named that folder: delete both.
 
 ## Develop
 
