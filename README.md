@@ -2,9 +2,10 @@
 
 [![tests](https://github.com/breno/clint/actions/workflows/tests.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/tests.yml)
 
-Scenes for your coding agent's terminal. A scene is a backdrop that falls in the
-cells the interface leaves blank, a strip above the prompt, and its own words on
-the spinner. One scene shows at a time, and nothing shows until you pick one.
+Scenes for your coding agent's terminal. A scene is an animated backdrop that
+falls in the cells the interface leaves blank, a strip above the prompt, and its
+own words on the spinner. One scene shows at a time, and nothing shows until you
+pick one.
 
 ![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
 
@@ -18,16 +19,17 @@ Each scene at one moment, drawn from the scene code. In a terminal they move.
 
 `chatsubo` is a nod to the bar in William Gibson's *Neuromancer*.
 
-How much of a scene shows depends on what each program lets a plugin draw:
+How much of a scene shows depends on the program. Where a plugin cannot draw the
+backdrop, `clint wrap` draws it from outside:
 
 | In | Backdrop | Strip | Words | Switch with |
 | --- | --- | --- | --- | --- |
-| Claude Code | Yes, in the fullscreen layout | Above the prompt | On the spinner | `/clint` |
-| OpenCode | Yes | Above the prompt, or along the foot of the window | No | `/clint` |
-| Antigravity CLI | With `clint wrap agy` | In the status line | In the status line | `!clint scene ...`, or `/clint` through the model |
-| Cursor/Grok Build | With `clint wrap grok` | In the status line | In the status line | `!clint scene ...`, or `/clint` through the model |
-| Codex | With `clint codex` | No | No | `!clint scene ...` |
-| Any other terminal program | With `clint wrap <command>` | No | No | `clint scene ...` in another terminal |
+| Claude Code | ✅ in the fullscreen layout | ✅ above the prompt | ✅ on the spinner | `/clint` |
+| OpenCode | ✅ | ✅ above the prompt, or at the window's foot | ❌ | `/clint` |
+| Antigravity CLI | ✅ with `clint wrap agy` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
+| Cursor/Grok Build | ✅ with `clint wrap grok` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
+| Codex | ✅ with `clint codex` | ❌ | ❌ | `!clint scene ...` |
+| Any other terminal program | ✅ with `clint wrap <command>` | ❌ | ❌ | `clint scene ...` in another terminal |
 
 clint is decoration only. It sends nothing over the network, and all it keeps
 is the scene you picked.
