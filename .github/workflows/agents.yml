@@ -1,0 +1,131 @@
+name: agents
+
+# Runs the three programs themselves on Linux, with nobody signed in, and
+# checks clint against the first screen each one shows. The unit tests are in
+# tests.yml.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - cli/**
+      - agy/**
+      - claude-code/**
+      # The wrapper paints with this file.
+      - opencode/paint.ts
+      - .antigravity-plugin/**
+      - .github/workflows/agents.yml
+
+# The runs read the code and nothing else. They use no secrets, sign in to
+# nothing and send no prompt.
+permissions:
+  contents: read
+
+concurrency:
+  group: agents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Codex, Antigravity CLI and Claude Code on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        # With pipefail, which GitHub's own default leaves out.
+        shell: bash
+    env:
+      CODEX: 0.166.0
+      CLAUDE_CODE: 2.1.358
+      # What agy's own installer fetches for this version, and the checksum it holds it to.
+      # The installer takes no version: it installs the newest.
+      AGY: 1.6.4
+      AGY_ARCHIVE: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz
+      AGY_SHA512: ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272
+    # A step that fails does not stop the ones after it: each program is checked whatever became of
+    # the others. One that did not install fails its own checks, which say so.
+    steps:
+      # Each action is pinned to a commit, so a tag that is moved cannot change what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # Exactly what the lockfile names, and no package's own scripts are run.
+      - name: Install what the wrapper draws with
+        working-directory: cli
+        run: npm ci --ignore-scripts
+      - name: Make an empty home folder, and link clint as the README says
+        run: |
+          mkdir -p "$RUNNER_TEMP/home" "$RUNNER_TEMP/bin"
+          ln -s "$PWD/cli/bin/clint" "$RUNNER_TEMP/bin/clint"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          echo "XDG_CONFIG_HOME=$RUNNER_TEMP/home/.config" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install Codex
+        if: ${{ !cancelled() }}
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/codex" "@openai/codex@$CODEX"
+          ln -s "$RUNNER_TEMP/codex/node_modules/.bin/codex" "$RUNNER_TEMP/bin/codex"
+          codex --version | grep -F "$CODEX"
+      - name: Install Antigravity CLI
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir "$RUNNER_TEMP/agy"
+          cd "$RUNNER_TEMP/agy"
+          curl -fsSL -o agy.tar.gz "$AGY_ARCHIVE"
+          echo "$AGY_SHA512  agy.tar.gz" | sha512sum -c
+          tar -xzf agy.tar.gz antigravity
+          ln -s "$PWD/antigravity" "$RUNNER_TEMP/bin/agy"
+          agy --version | grep -F "$AGY"
+      # The package's own script only links its Linux program into place, which is done here by hand.
+      - name: Install Claude Code
+        if: ${{ !cancelled() }}
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/claude" "@anthropic-ai/claude-code@$CLAUDE_CODE"
+          ln -s "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude" "$RUNNER_TEMP/bin/claude"
+          claude --version | grep -F "$CLAUDE_CODE"
+
+      - name: Codex alone and under clint
+        if: ${{ !cancelled() }}
+        run: node cli/dev/check.ts --expect 'Sign in with ChatGPT' --quit '^C' -- codex
+
+      - name: Antigravity CLI alone and under clint
+        if: ${{ !cancelled() }}
+        run: node cli/dev/check.ts --expect 'Select login method' --quit '^C,^C' -- agy
+      - name: The plugin, as agy validates it
+        if: ${{ !cancelled() }}
+        run: agy plugin validate --strict .
+      - name: agy's status line
+        if: ${{ !cancelled() }}
+        run: |
+          draw() { echo '{"terminal_width":100,"agent_state":"working","conversation_id":"x"}' | node agy/statusline.ts; }
+          clint scene xmas
+          draw | tee "$RUNNER_TEMP/strip"
+          grep -q '●' "$RUNNER_TEMP/strip" || { echo 'FAIL: no lights in the strip'; exit 1; }
+          clint scene off
+          test -z "$(draw)" || { echo 'FAIL: a strip with the scene off'; exit 1; }
+
+      # The plugin's own drawing shows in a signed-in session only, so it is not seen here.
+      - name: The plugin and the marketplace, as Claude Code validates them
+        if: ${{ !cancelled() }}
+        run: |
+          claude plugin validate ./claude-code
+          claude plugin validate .
+      - name: The plugin's tests, in Claude Code
+        if: ${{ !cancelled() }}
+        run: claude plugin test ./claude-code
+      - name: Claude Code alone and under clint
+        if: ${{ !cancelled() }}
+        run: node cli/dev/check.ts --expect 'Choose the text style' --quit '^C,^C' -- claude
+
+      # agy and Claude Code can update themselves as they run.
+      - name: What ran
+        if: ${{ !cancelled() }}
+        run: |
+          codex --version | grep -F "$CODEX"
+          agy --version | grep -F "$AGY"
+          claude --version | grep -F "$CLAUDE_CODE"
