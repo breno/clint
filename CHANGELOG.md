@@ -46,6 +46,12 @@
   the README allows.
 - When the weekly run on the newest versions fails, an issue opens by itself,
   and closes when one passes.
+- `clint doctor` says what there is to know when a scene does not show: the
+  versions of Node, clint and the five programs against the oldest that work,
+  what of clint is set up in each, and what the terminal answers. It only reads,
+  and its lines are made to paste into a report.
+- `clint play [scene] [light|normal|heavy]` shows a scene alone in the terminal,
+  with no agent: to try one, or to see one while writing it. Any key ends it.
 
 ## 1.0.0
 
