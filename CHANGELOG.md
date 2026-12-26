@@ -30,6 +30,11 @@
 - Codex shows the strip and the words too, in its footer: `codex mcp add clint
   -- node <clone>/adapters/codex/footer.ts`, then pick clint in `/statusline`.
   It needs Codex 0.178.0 or later, and takes the place of Codex's own line.
+- `clint wrap` no longer passes a terminal's late answers to its own two
+  questions on to the program as if typed.
+- Under `clint wrap`, the scene shows on a first screen that ends on the very
+  last cell, as Cursor/Grok Build's sign-in screen does. It used to wait for a
+  key.
 
 ## 1.0.0
 

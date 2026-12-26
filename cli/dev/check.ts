@@ -17,6 +17,10 @@ import type { Capture } from './screen.ts'
  * with no scene and with two, and holds the screens against each other cell by
  * cell. Everything it finds goes to the output, and it exits with 1 if
  * anything was not as it should be.
+ *
+ * The program is the real one, in a home of its own. On a desktop it can still
+ * open a browser: Cursor/Grok Build did, to sign in, when it could not reach
+ * its servers.
  */
 
 const USAGE = `Usage: node cli/dev/check.ts [options] -- <command> [args...]
