@@ -244,7 +244,7 @@ export class Stage {
           }
         },
       }
-      paintFall(frame, cells, inks, '')
+      paintFall(frame, cells, inks, '', sheet.ground)
       this.aim()
       this.draw(this.strokes(next))
       this.painted.clear()

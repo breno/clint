@@ -18,6 +18,9 @@ export type Frame<Color> = {
   ): void
 }
 
+/** What of a frame can be read. */
+export type Surface = Pick<Frame<unknown>, 'width' | 'height' | 'buffers'>
+
 /** The background most of a frame stands on, as the frame stores it; none where it cannot be read. */
 export type Ground = readonly [number, number, number, number] | undefined
 
@@ -38,7 +41,7 @@ function isBlank(frame: Frame<unknown>, x: number, y: number): boolean {
 }
 
 /** How many numbers the frame keeps for one cell's background, if it is a count this can read. */
-function strideOf(frame: Frame<unknown>): number {
+function strideOf(frame: Surface): number {
   const stride = frame.buffers.bg.length / (frame.width * frame.height)
 
   return Number.isInteger(stride) && stride >= 4 ? stride : 0
@@ -49,7 +52,7 @@ function strideOf(frame: Frame<unknown>): number {
  * other. Panels, the prompt and a dialog stand on their own, so a fall leaves
  * them alone.
  */
-export function groundOf(frame: Frame<unknown>): Ground {
+export function groundOf(frame: Surface): Ground {
   const stride = strideOf(frame)
   if (stride === 0) {
     return undefined
@@ -105,7 +108,8 @@ function isOnGround(
  * Paints a fall into the open cells of a frame: blank, on the open
  * background, and with blanks on both sides, so nothing lands on a word or
  * between two. Where two cells share a place, the higher ink wins. `clear` is
- * a background that lets the cell's own show through.
+ * a background that lets the cell's own show through. A caller whose frame
+ * has not changed since the last fall may pass the ground it found then.
  *
  * Returns how many cells it painted.
  */
@@ -114,8 +118,8 @@ export function paintFall<Color>(
   cells: readonly Cell[],
   inks: readonly Color[],
   clear: Color,
+  ground: Ground = groundOf(frame),
 ): number {
-  const ground = groundOf(frame)
   const top = new Map<number, Cell>()
   for (const cell of cells) {
     if (cell.x < 0 || cell.x >= frame.width || cell.y < 0 || cell.y >= frame.height) {

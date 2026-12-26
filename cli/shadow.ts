@@ -2,7 +2,8 @@ import unicode11 from '@xterm/addon-unicode11'
 import headless from '@xterm/headless'
 import type { IBufferCell, Terminal } from '@xterm/headless'
 
-import type { Frame } from '../adapters/opencode/paint.ts'
+import { groundOf as openGroundOf } from '../adapters/opencode/paint.ts'
+import type { Ground, Surface } from '../adapters/opencode/paint.ts'
 
 /**
  * What stands in an open cell: its background as SGR words, all it takes to
@@ -10,8 +11,11 @@ import type { Frame } from '../adapters/opencode/paint.ts'
  */
 export type Blank = { bg: string; pen: string; isErased: boolean }
 
-/** The cells of the screen as the painter reads them; a cell nothing may fall on reads as written. */
-export type Sheet = Pick<Frame<string>, 'width' | 'height' | 'buffers'>
+/**
+ * The cells of the screen as the painter reads them, and the background most
+ * of them stand on. A cell nothing may fall on reads as written.
+ */
+export type Sheet = Surface & { ground: Ground }
 
 /** How far one screen of the emulator can be trusted to match the terminal's. */
 type Area = {
@@ -226,7 +230,8 @@ export class Shadow {
       char[buffer.cursorY * width + Math.min(buffer.cursorX, width - 1)] = WRITTEN
     }
     this.avoidsCursor = avoidsCursor
-    this.sheetNow = { width, height, buffers: { char, bg } }
+    const surface = { width, height, buffers: { char, bg } }
+    this.sheetNow = { ...surface, ground: openGroundOf(surface) }
 
     return this.sheetNow
   }

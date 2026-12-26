@@ -359,6 +359,25 @@ test('a drop keeps off a cell that is blank but styled, and off the cursor', () 
   assert.ok(rig.ours().length > 0)
 })
 
+test('a program that repaints on another background moves the scene there, and off the old one', () => {
+  const rig = fullScreen()
+  rig.settle()
+  assert.ok(rig.drops().some(place => Number(place.split(',')[1]) >= 7))
+
+  // Seven rows of the ten, in place, so the scene stays up through it.
+  const rows = Array.from({ length: 7 }, (_, y) => `\x1b[${y + 1};1H${' '.repeat(39)}`)
+  rig.feed(`${BEGIN}\x1b[48;5;24m${rows.join('')}\x1b[0m\x1b[9;5H${END}`)
+
+  for (let frame = 0; frame < 20; frame++) {
+    rig.tick()
+    const drops = rig.drops().map(place => Number(place.split(',')[1]))
+    assert.ok(drops.length > 0, `nothing on the new background at frame ${frame}`)
+    assert.ok(Math.max(...drops) < 7, `a drop on row ${Math.max(...drops)}, on the old background`)
+  }
+  rig.stage.clear()
+  assert.deepEqual(picture(rig.real), picture(rig.bare))
+})
+
 test('after a resize nothing is painted until the program has cleared the screen', () => {
   const rig = fullScreen()
   rig.settle()
