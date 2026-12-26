@@ -16,7 +16,8 @@ that a coding agent can follow it.
   window's size and the time, which return cells (`lib/cells.ts`). What scenes
   share is in `adapters/claude-code/hooks/lib/`.
 - No adapter knows a scene by name. Each reads the list and places the cells of
-  the scene that is on, so a new scene changes no adapter.
+  the scene that is on. The one exception is a scene's shortcut in Claude Code,
+  which `register.tsx` spells out.
 - The scenes are in the Claude Code adapter's folder because that folder alone
   is what Claude Code installs as the plugin. The other adapters read them from
   there.
@@ -40,7 +41,8 @@ claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/c
 
 ## Add a scene
 
-A scene is a folder, a line, and one command. Say the new one is `harbor`:
+A scene is a folder, a line, and one command, and its shortcut in Claude Code
+is two lines more. Say the new one is `harbor`:
 
 1. **Make its folder.** `adapters/claude-code/hooks/scenes/harbor/scene.ts`
    exports the scene's spec, as `scenes/winter/scene.ts` does: what is said of
@@ -55,10 +57,20 @@ A scene is a folder, a line, and one command. Say the new one is `harbor`:
 3. **Run `node cli/dev/skills.ts`.** The Antigravity CLI and Cursor/Grok Build
    want a file for each shortcut, and this writes them.
 
-Nothing else changes. The scene shows in every program, `/clint scene harbor`
-and `clint scene harbor` switch to it, and `/harbor` is its shortcut. Then run
-the checks above: `cli/scenes.test.ts` holds every listed scene to what the
-programs need of it, so a new one is tested before a test is written for it.
+The scene now shows in every program, and `/clint scene harbor` and `clint
+scene harbor` switch to it. `/harbor` is its shortcut everywhere but in Claude
+Code, where there is a fourth step:
+
+4. **Spell its shortcut for Claude Code.** In
+   `adapters/claude-code/hooks/register.tsx`, two lines name each scene: one
+   registers its shortcut and one answers it. Copy the two that name `chatsubo`
+   and put `harbor` in the copies. They are spelled out, and not read off the
+   list, so that Claude Code can say which commands the plugin answers.
+   `claude plugin test` fails, naming the scene, until they are there.
+
+Then run the checks above: `cli/scenes.test.ts` holds every listed scene to
+what the programs need of it, so a new one is tested before a test is written
+for it.
 
 To keep a scene for yourself, do this on a branch in your clone; the
 installer's clone is `~/.local/share/clint`.
