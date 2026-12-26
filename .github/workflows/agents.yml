@@ -211,8 +211,13 @@ jobs:
         run: node cli/dev/check.ts --expect 'Sign in with ChatGPT' --quit '^C' -- codex
 
       - name: Antigravity CLI alone and under clint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.versions != 'oldest' }}
         run: node cli/dev/check.ts --expect 'Select login method' --quit '^C,^C' -- agy
+      # The oldest asks the terminal what it is before it turns the echo off, so now and then the answer
+      # is left on the screen, with clint or without. Here the echo is off before it starts.
+      - name: The oldest agy alone and under clint
+        if: ${{ !cancelled() && inputs.versions == 'oldest' }}
+        run: node cli/dev/check.ts --expect 'Select login method' --quit '^C,^C' -- sh -c 'stty -echo; exec agy'
       - name: The plugin, as agy validates it
         if: ${{ !cancelled() && inputs.versions != 'oldest' }}
         run: agy plugin validate --strict .
