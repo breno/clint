@@ -26,6 +26,9 @@ const FOCUS_OUT = '\x1b[O'
  */
 export async function session(path: string, args: string[]): Promise<number> {
   const { stdin, stdout } = process
+  // Node makes this stream when it is first read, and reads it itself as it closes stdin. On a
+  // terminal that is gone, making it blocks for good: so it is made now, while the terminal is there.
+  void process.stderr
   stdin.setRawMode(true)
   // Node's raw mode still turns each line feed written into two characters. The program's
   // bytes must arrive as they are, so that goes too; leaving raw mode brings it back.
@@ -131,8 +134,13 @@ export async function session(path: string, args: string[]): Promise<number> {
   }
   stdout.on('resize', resized)
   // A window that closed takes the terminal with it; the program is told by its own hangup.
+  // These two stay to the end: what is written on the way out fails on such a terminal too.
   const gone = () => {}
   stdout.on('error', gone)
+  stdin.on('error', gone)
+  // Node opens its debugger to this machine on SIGUSR1, and a debugger reads every key that passes
+  // through here. A listener of clint's own keeps it shut.
+  process.on('SIGUSR1', gone)
 
   /** This process was told to go: tell the program, and see that it does. */
   let isDying = false
@@ -147,7 +155,7 @@ export async function session(path: string, args: string[]): Promise<number> {
       setTimeout(() => child.kill('SIGKILL'), GRACE_MS).unref()
     }
   }
-  const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP']
+  const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']
   for (const signal of signals) {
     process.on(signal, stop)
   }
@@ -159,7 +167,6 @@ export async function session(path: string, args: string[]): Promise<number> {
     unwatchFile(statePath(), show)
     stdin.off('data', typed)
     stdout.off('resize', resized)
-    stdout.off('error', gone)
     for (const signal of signals) {
       process.off(signal, stop)
     }

@@ -7,6 +7,8 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -169,8 +171,38 @@ test('a file where the link goes is left as it is', () => {
   const { status, stdout } = run()
 
   assert.equal(status, 0)
-  assert.match(stdout, /is not a link, so it was left as it is/)
+  assert.match(stdout, /is not clint's, so it was left as it is/)
   assert.equal(readFileSync(link, 'utf8'), 'mine')
+})
+
+test('a link to some other program where the link goes is left as it is', () => {
+  for (const kind of ['a program', 'a folder']) {
+    const { home, link, run } = place(kind === 'a folder' ? 'other-folder' : 'other-program')
+    const theirs = join(home, 'theirs', 'clint')
+    mkdirSync(kind === 'a folder' ? theirs : join(home, 'theirs'), { recursive: true })
+    if (kind === 'a program') {
+      writeFileSync(theirs, 'theirs')
+    }
+    mkdirSync(join(home, '.local', 'bin'), { recursive: true })
+    symlinkSync(theirs, link)
+    const { status, stdout } = run()
+
+    assert.equal(status, 0, kind)
+    assert.match(stdout, /is not clint's, so it was left as it is/, kind)
+    assert.equal(readlinkSync(link), theirs, kind)
+    assert.deepEqual(kind === 'a folder' ? readdirSync(theirs) : [], [], kind)
+  }
+})
+
+test('a link to another clone of clint is taken over', () => {
+  const { home, clone, link, run } = place('other-clone')
+  mkdirSync(join(home, '.local', 'bin'), { recursive: true })
+  symlinkSync(join(home, 'elsewhere', 'clint', 'cli', 'bin', 'clint'), link)
+  const { status, stdout } = run()
+
+  assert.equal(status, 0)
+  assert.match(stdout, /The clint command is /)
+  assert.equal(realpathSync(link), join(clone, 'cli', 'bin', 'clint'))
 })
 
 test('CLINT_HOME and CLINT_BIN name other folders, and a folder on the PATH is not remarked on', () => {

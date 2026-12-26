@@ -35,6 +35,18 @@ has() {
   command -v "$1" >/dev/null 2>&1
 }
 
+# Whether clint's link may go at this path: nothing is there, or a link to a
+# clint is, this clone's or another's. Some other program's `clint` is left.
+free() {
+  if [ -L "$1" ]; then
+    case $(readlink "$1") in
+      */cli/bin/clint) return 0 ;;
+    esac
+    return 1
+  fi
+  [ ! -e "$1" ]
+}
+
 # The bar sign of the chatsubo scene, with clint's name in it, and under it
 # what the wet ground gives back. A frame is seven of a terminal's 256 colors:
 # one for each letter of the name, then the word, then OPEN.
@@ -112,11 +124,11 @@ main() {
   fi
 
   mkdir -p "$bin"
-  if [ -e "$bin/clint" ] && [ ! -L "$bin/clint" ]; then
-    say "$bin/clint is there and is not a link, so it was left as it is."
-  else
+  if free "$bin/clint"; then
     ln -sf "$home/cli/bin/clint" "$bin/clint"
     say "The clint command is $bin/clint"
+  else
+    say "$bin/clint is there and is not clint's, so it was left as it is."
   fi
   case ":$PATH:" in
     *":$bin:"*) ;;

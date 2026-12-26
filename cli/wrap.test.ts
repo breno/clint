@@ -40,6 +40,8 @@ type Run = {
   raw: () => string
   write: (typed: string | Buffer) => void
   resize: (columns: number, rows: number) => void
+  /** Takes the terminal away, as a window that closes does. */
+  close: () => void
   pid: number
   exit: Promise<number>
 }
@@ -86,6 +88,8 @@ function start(command: string, args: string[], columns = 60, rows = 16): Run {
       terminal.resize(c, r)
       child.resize(c, r)
     },
+    // The library has this, though its types leave it out.
+    close: () => (child as unknown as { destroy(): void }).destroy(),
     pid: child.pid,
     exit,
   }
@@ -261,23 +265,50 @@ test('Ctrl-C is the program’s: it ends it, and the wrapper exits as the progra
 
 test('told to stop, it stops the program, and turns off what the program left on', async () => {
   show({ scene: 'chatsubo', fall: 'heavy' })
-  const under = wrapped([
-    '/bin/sh',
-    '-c',
-    'printf "\\033[?1049h\\033[?25l\\033[?1000h\\033[?1006h\\033[?2004h\\033[2J\\033[Hfull screen"; exec sleep 30',
-  ])
+  for (const [signal, status] of [['SIGTERM', 143], ['SIGQUIT', 131]] as const) {
+    const under = wrapped([
+      '/bin/sh',
+      '-c',
+      'printf "\\033[?1049h\\033[?25l\\033[?1000h\\033[?1006h\\033[?2004h\\033[2J\\033[Hfull screen"; exec sleep 30',
+    ])
+
+    await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
+    assert.equal(under.terminal.buffer.active.type, 'alternate')
+    process.kill(under.pid, signal)
+
+    assert.equal(await under.exit, status, signal)
+    const { terminal } = under
+    assert.equal(terminal.buffer.active.type, 'normal', signal)
+    assert.equal(terminal.modes.mouseTrackingMode, 'none', signal)
+    assert.equal(terminal.modes.bracketedPasteMode, false, signal)
+    assert.match(picture(terminal).at(-1) ?? '', /showing$/, signal)
+    assert.doesNotMatch(everything(terminal), DROPS, signal)
+  }
+})
+
+test('a window that closes takes the wrapper with it', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hbusy\\n"; exec sleep 30'])
 
   await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
-  assert.equal(under.terminal.buffer.active.type, 'alternate')
-  process.kill(under.pid, 'SIGTERM')
+  under.close()
+  const late = new Promise<string>(resolve => setTimeout(() => resolve('still running'), 5000).unref())
 
-  assert.equal(await under.exit, 143)
-  const { terminal } = under
-  assert.equal(terminal.buffer.active.type, 'normal')
-  assert.equal(terminal.modes.mouseTrackingMode, 'none')
-  assert.equal(terminal.modes.bracketedPasteMode, false)
-  assert.match(picture(terminal).at(-1) ?? '', /showing$/)
-  assert.doesNotMatch(everything(terminal), DROPS)
+  // 129 is how a program ends that was hung up on.
+  assert.equal(await Promise.race([under.exit, late]), 129)
+})
+
+test('the signal that opens Node’s debugger opens nothing here', async () => {
+  show({ scene: 'off', fall: 'normal' })
+  const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hbusy\\n"; exec sleep 30'])
+
+  await until(() => screen(under.terminal).some(row => row.includes('busy')), 'the program shows')
+  process.kill(under.pid, 'SIGUSR1')
+  await new Promise(resolve => setTimeout(resolve, 600))
+
+  assert.doesNotMatch(under.raw(), /Debugger listening/)
+  under.write('\x03')
+  assert.equal(await under.exit, 130)
 })
 
 test('on a terminal, a clone with nothing installed says what to install, and runs the program all the same', async () => {
