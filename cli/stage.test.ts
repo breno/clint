@@ -677,7 +677,9 @@ test('after a while with no key and no output the scene has the whole screen, an
       assert.equal(rig.real.buffer.active.type, 'alternate')
       assert.match(picture(rig.real).at(-1) ?? '', /hidden$/)
 
-      assert.equal(rig.stage.stir(), true)
+      assert.equal(rig.stage.isCovered, true)
+      rig.stage.stir()
+      assert.equal(rig.stage.isCovered, false)
       assert.deepEqual(apart(rig.real, rig.bare), [], where)
       for (const next of ['next', '\x1b8', '\r\n\n\n\n\n\n\n\n']) {
         if (next !== '\x1b8' || what === 'the cursor saved') {
@@ -816,7 +818,9 @@ test('a key and the focus put it off, and with no scene or no time set it never 
   rig.tick()
   for (let minute = 0; minute < 10; minute++) {
     rig.tick(IDLE_MS - 1000)
-    assert.equal(rig.stage.stir(), false)
+    assert.equal(rig.stage.isCovered, false)
+    rig.stage.stir()
+    assert.equal(rig.stage.isCovered, false)
     rig.tick()
   }
   rig.stage.focus(false)
@@ -859,6 +863,7 @@ test('a screen that could not be given back just as it was is never taken', () =
       'a protected character': '\x1b[1"qkept\x1b[0"q',
       'the oldest way in': '\x1b[?1049l\x1b[?47hhello',
       'other character sets than were saved': 'hello\x1b7\x1b(0\x1b8\x0f',
+      'a row scrolled in with a background set': 'hello\x1b[41m\x1b[2T\x1b[H',
       'an erase at the end of a full row': `${'x'.repeat(40)}\x1b[K\x1b[1;1H`,
       'an erase the emulator cannot do': '\x1b[10;40H\x1b[1Jhello',
       'a blank erased with the colors inverted': '\x1b[7m\x1b[K\x1b[0mhello',
@@ -1000,7 +1005,9 @@ test('whatever a program writes, and however the scene gives the screen back, it
         rig.stage.resize(columns, rows, rig.now)
         draw = drawer(roll, columns, rows)
       } else {
-        assert.equal(rig.stage.stir(), true)
+        assert.equal(rig.stage.isCovered, true)
+        rig.stage.stir()
+        assert.equal(rig.stage.isCovered, false)
       }
       assert.equal(rig.stage.isCovered, false)
       // A window that shrinks over the middle of a wide character leaves this emulator a half, which nothing can write.

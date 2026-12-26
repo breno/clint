@@ -100,6 +100,17 @@ export class Stream {
     return this.altMode === 1049
   }
 
+  /** How often the program asked where the cursor is, without the answers it has had. */
+  placesAsked = 0
+
+  /** The terminal says where the cursor is. True where that answers the program. */
+  isAnswer(): boolean {
+    const isAsked = this.placesAsked > 0
+    this.placesAsked -= isAsked ? 1 : 0
+
+    return isAsked
+  }
+
   /** The program's cursor is showing. */
   get isCursorShown(): boolean {
     return !this.modes.has(HIDDEN)
@@ -197,9 +208,13 @@ export class Stream {
     this.hasStrange ||= !this.sgr.isKept
   }
 
-  /** Cells are blanked in the colors now set. Terminals differ on whether a line or an inverse goes with them. */
-  private blanked(): void {
-    this.hasStrange ||= this.sgr.hasLines
+  /**
+   * Cells are blanked in the colors now set. Terminals differ on whether a line
+   * or an inverse goes with them, and where cells were told to make room for
+   * the blanks, on whether the background does.
+   */
+  private blanked(isMoved: boolean): void {
+    this.hasStrange ||= this.sgr.hasLines || (isMoved && this.sgr.hasGround)
   }
 
   /** The alternate screen was emptied: what is on it from here on is what is written from here on. */
@@ -215,7 +230,7 @@ export class Stream {
     this.owed = 0
     if (byte >= 0x0a && byte <= 0x0c) {
       // It may scroll a row in.
-      this.blanked()
+      this.blanked(false)
     }
     // Back from the end of a full row, one terminal lands a column from another.
     this.isPlaced &&= byte !== 0x08
@@ -300,11 +315,11 @@ export class Stream {
       // Index and next line scroll only at the foot of the region, which the emulator sees.
       case 'D':
       case 'E':
-        this.blanked()
+        this.blanked(false)
         break
       case 'M':
         this.moves = true
-        this.blanked()
+        this.blanked(true)
         break
       case 'H':
       case 'Z':
@@ -393,7 +408,7 @@ export class Stream {
       if (first === 2) {
         this.emptied()
       }
-      this.blanked()
+      this.blanked(false)
     } else if (final === 'h' || final === 'l') {
       // Insert mode: what is printed pushes the rest of its row along.
       this.moves ||= this.parameters.split(';').includes('4')
@@ -403,6 +418,8 @@ export class Stream {
       this.isPlaced = false
     } else if (final === 'u') {
       this.restore()
+    } else if (final === 'n') {
+      this.placesAsked += first === 6 ? 1 : 0
     } else if (final === 't') {
       this.moves ||= !REPORTS.has(first)
       this.hasStrange ||= !REPORTS.has(first)
@@ -411,9 +428,9 @@ export class Stream {
       this.hasStrange ||= !MOVING.includes(final)
       // Where that leaves the cursor in its row differs.
       this.isPlaced &&= final !== 'L' && final !== 'M'
-      this.blanked()
+      this.blanked(final !== 'b')
     } else if (final === 'K' || final === 'X') {
-      this.blanked()
+      this.blanked(false)
     } else if (final === 'H' || final === 'f') {
       this.isPlaced = true
     } else if (final === 'i') {

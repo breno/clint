@@ -330,6 +330,8 @@ export class Stage {
     // What the scene has in the blank cells goes first: the screen is given back without it.
     this.clear()
     this.cover = { since: now, back, isOther }
+    // An answer that has not come by now never will.
+    stream.placesAsked = 0
     // Out of sight, the cursor stays where the program has it: which rows a window that shrinks loses goes by that.
     const { x, y } = shadow.cursor
     this.around = { before: '', after: `\x1b[${y + 1};${x + 1}H` }
@@ -481,15 +483,12 @@ export class Stage {
     }
   }
 
-  /** A key was typed. True where the scene had the whole screen, and has given it back for it. */
-  stir(): boolean {
+  /** A key was typed: the scene gives the whole screen back, where it had it. */
+  stir(): void {
     this.quietSince = undefined
-    if (!this.cover) {
-      return false
+    if (this.cover) {
+      this.clear()
     }
-    this.clear()
-
-    return true
   }
 
   /** The window lost or gained the focus: the scene rests in the background. */

@@ -11,6 +11,7 @@ import type { Terminal } from '@xterm/headless'
 import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { apart, picture, screen, startingAt, terminalOf, type } from './rig.ts'
 import { writeState } from './state.ts'
+import { QUIET_MS } from './wake.ts'
 
 /**
  * The wrapper run for real, on a pseudo-terminal with an emulated terminal at
@@ -409,6 +410,9 @@ function teller(start: string): string[] {
   return [process.execPath, '-e', program]
 }
 
+/** Waits until the keyboard has been still for long enough that a key is the program's again. */
+const still = () => new Promise(resolve => setTimeout(resolve, QUIET_MS + 100))
+
 test('after the idle time the scene has the whole screen, and a key brings the program back and stays back', async () => {
   for (const [what, start_] of Object.entries({ 'on the main screen': 'one\r\n\x1b[31mtwo\r\n', 'on the other screen': '\x1b[?1049h\x1b[H\x1b[2J\x1b[3;2H' })) {
     writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
@@ -432,6 +436,7 @@ test('after the idle time the scene has the whole screen, and a key brings the p
     await until(() => dropsOn(under.terminal).count === 0, 'the scene goes', 2500)
     assert.deepEqual(apart(under.terminal, alone.terminal), [], what)
 
+    await still()
     under.write('b')
     alone.write('b')
     await until(() => under.raw().includes('<62>') && alone.raw().includes('<62>'), 'the next key goes through')
@@ -442,6 +447,57 @@ test('after the idle time the scene has the whole screen, and a key brings the p
     assert.deepEqual(await Promise.all([under.exit, alone.exit]), [0, 0])
     assert.deepEqual(apart(under.terminal, alone.terminal), [], `${what}, at the end`)
   }
+})
+
+test('nothing typed as the screen comes back answers a program that waits', async () => {
+  writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
+  const enters = (count: number, ms: number): [string, number][] => Array.from({ length: count }, () => ['\r', ms])
+  const cases: Record<string, [string, number][]> = {
+    'a no, then Enter': [['n', 0], ['\r', 200]],
+    'Enter twice, fast': [['\r', 0], ['\r', 60]],
+    'Enter twice': [['\r', 0], ['\r', 150]],
+    'Enter held down': [['\r', 0], ['\r', 500], ...enters(30, 33)],
+    'a paste with its first mark in two pieces': [['\x1b[20', 0], ['0~rm -rf x\rmore\r\x1b[201~', 80]],
+    'a paste with no marks, in pieces': [['one\r', 0], ['two\r', 80]],
+    'a click': [['\x1b[<0;5;5M', 0], ['\x1b[<0;5;5m', 120]],
+  }
+  await Promise.all(
+    Object.entries(cases).map(async ([what, typed]) => {
+      const under = wrapped(teller('Delete all files? [Y/n] '))
+      await until(isTaken(under), `the screen is taken: ${what}`)
+      for (const [text, ms] of typed) {
+        await new Promise(resolve => setTimeout(resolve, ms))
+        under.write(text)
+      }
+      await still()
+      under.write('q')
+
+      assert.equal(await under.exit, 0, what)
+      // The program says all that it heard.
+      assert.deepEqual(under.raw().match(/<[0-9a-f]+>/g), ['<71>'], what)
+    }),
+  )
+})
+
+test('nor as the program’s own output brings it back, but what the terminal answers goes through', async () => {
+  writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
+  const [node, flag, program] = teller('')
+  const asks = `setTimeout(() => process.stdout.write('Allow rm -rf build? [Y/n] \\x1b[6n'), 4000)`
+  const under = wrapped([node as string, flag as string, `${program};${asks}`])
+  await until(isTaken(under), 'the screen is taken')
+  await until(() => under.raw().includes('Allow'), 'the program asks')
+  await new Promise(resolve => setTimeout(resolve, 30))
+  under.write('\r')
+  await new Promise(resolve => setTimeout(resolve, 150))
+  under.write('\r')
+  await still()
+  under.write('q')
+
+  assert.equal(await under.exit, 0)
+  const heard = (under.raw().match(/<[0-9a-f]+>/g) ?? []).map(hex => Buffer.from(hex.slice(1, -1), 'hex').toString('latin1'))
+  assert.equal(heard.length, 2, JSON.stringify(heard))
+  assert.match(heard[0] ?? '', /^\x1b\[\d+;\d+R$/)
+  assert.equal(heard[1], 'q')
 })
 
 test('a program that ends, or is ended, while the scene has the screen leaves it as it would alone', async () => {

@@ -51,13 +51,18 @@ export async function session(path: string, args: string[]): Promise<number> {
     hasOther: other?.hasOther,
     write: bytes => written.push(bytes),
   })
+  const wake = new Wake(() => act(() => stage.stir()), () => stage.stream.isAnswer())
   /** Does one thing on the stage, then sends the terminal all it wrote, in one piece. */
   let isNoted = false
   const act = (step: () => void) => {
+    const wasCovered = stage.isCovered
     try {
       step()
     } catch (error) {
       note(error)
+    }
+    if (wasCovered && !stage.isCovered) {
+      wake.hold(performance.now())
     }
     if (stage.hasFailed && !isNoted) {
       isNoted = true
@@ -129,7 +134,6 @@ export async function session(path: string, args: string[]): Promise<number> {
   const send = (bytes: Buffer) => child.write(bytes as unknown as string)
   // The second question has one answer, and it may be late as well.
   const own = withoutLate(other ? { ...other, isDark: true } : probed)
-  const wake = new Wake()
   const typed = (received: Buffer) => {
     const bytes = own(received)
     if (bytes.length === 0) {
@@ -140,12 +144,7 @@ export async function session(path: string, args: string[]): Promise<number> {
       const isFocused = bytes.toString('latin1') !== FOCUS_OUT
       act(() => stage.focus(isFocused))
     }
-    const passed = wake.sift(bytes, performance.now(), () => {
-      let isWoken = false
-      act(() => (isWoken = stage.stir()))
-
-      return isWoken
-    })
+    const passed = wake.sift(bytes, performance.now())
     if (passed.length > 0) {
       send(passed)
     }

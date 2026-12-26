@@ -87,6 +87,11 @@ export class Sgr {
     return LINES.some(trait => this.traits.has(trait))
   }
 
+  /** A background is set. */
+  get hasGround(): boolean {
+    return this.traits.has('bg')
+  }
+
   /** All that is set is something an emulator keeps with a cell, so what is printed in it can be printed again. */
   get isKept(): boolean {
     return this.isSure && [...this.traits].every(([trait, words]) => KEPT[trait]?.test(words) ?? false)

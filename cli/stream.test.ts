@@ -283,7 +283,7 @@ test('it says when something is on the other screen that cannot be told from an 
   for (const plain of ['text \u2500 \u4e2d \u2705', '\x1b[1;4;31;48;5;24;53mred', '\x1b(0qqq\x1b(B', '\x1b[2;5r\x1b[2L\x1b[3S\x1bM\x1b[r', '\x1b]0;title\x07', '\x1b[?25l\x1b[2 q', '\x1bPzz\x1b\\\x1b[0%m']) {
     assert.equal(isStrange(plain), false, JSON.stringify(plain))
   }
-  for (const strange of ['e\u0301', '\u{1fae0}', '\x1b[4:3m', '\x1b[6m', '\x1b[58;5;1m', '\x1b[11m', '\x1b]8;;x:y\x1b\\', '\x1b#6', '\x1b[5i', '\x1b[1"q', '\x1b(Ax', '\x1bN', '\x1b]66;s=2;big\x07', '\x1b[?69h', '\x1b[1;1;2;2$z', '\x1b[7m\x1b[K', '\x1b[4m\n', '\x1b[9m\x1b[2X']) {
+  for (const strange of ['e\u0301', '\u{1fae0}', '\x1b[4:3m', '\x1b[6m', '\x1b[58;5;1m', '\x1b[11m', '\x1b]8;;x:y\x1b\\', '\x1b#6', '\x1b[5i', '\x1b[1"q', '\x1b(Ax', '\x1bN', '\x1b]66;s=2;big\x07', '\x1b[?69h', '\x1b[1;1;2;2$z', '\x1b[7m\x1b[K', '\x1b[4m\n', '\x1b[9m\x1b[2X', '\x1b[41m\x1b[3T', '\x1b[41m\x1bM', '\x1b[41m\x1b[2@']) {
     assert.equal(isStrange(strange), true, JSON.stringify(strange))
     // Cleared, with the cursor sent somewhere and nothing of it still on, it is gone.
     assert.equal(isStrange(`${strange}\x1b]8;;\x1b\\\x1b(B\x1b[0m\x1b[H\x1b[2J`), false, `${JSON.stringify(strange)}, then a clear`)
