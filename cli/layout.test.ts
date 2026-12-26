@@ -105,6 +105,25 @@ test('every manifest and package gives the one version', () => {
   )
 })
 
+test('the oldest versions the agents workflow runs are the ones the README says are enough', () => {
+  const workflow = readFileSync(join(REPO, '.github', 'workflows', 'agents.yml'), 'utf8')
+  const oldest = /if: \$\{\{ inputs\.versions == 'oldest' \}\}[^]*?<<'END'\n([^]*?)\n *END\n/.exec(workflow)?.[1] ?? ''
+  const runs = (name: string) => new RegExp(`^ *${name}=(\\S+)$`, 'm').exec(oldest)?.[1]
+  /** The first version in the "Needs" column of a program's row. */
+  const needs = (program: string) =>
+    new RegExp(`^\\| ${program} \\| (\\d+\\.\\d+\\.\\d+) or later`, 'm').exec(readFileSync(join(REPO, 'README.md'), 'utf8'))?.[1]
+
+  for (const [name, program] of [
+    ['CLAUDE_CODE', 'Claude Code'],
+    ['OPENCODE_1', 'OpenCode'],
+    ['AGY', 'Antigravity CLI'],
+    ['GROK', 'Cursor/Grok Build'],
+  ] as const) {
+    assert.ok(needs(program), `the README gives no oldest version of ${program}`)
+    assert.equal(runs(name), needs(program), program)
+  }
+})
+
 test('every link in the docs leads to a file that is there', () => {
   const broken = docsIn(REPO).flatMap(doc =>
     [...readFileSync(join(REPO, doc), 'utf8').matchAll(/\]\(([^)\s]+)\)/g)]
