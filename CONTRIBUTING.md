@@ -48,18 +48,25 @@ is two lines more. Say the new one is `harbor`:
    exports the scene's spec, as `scenes/winter/scene.ts` does: what is said of
    it, how full its backdrop is at each fall, the backdrop, a strip above the
    prompt if it wants one, and its words for the spinner. `lib/spec.ts` says
-   what each part is. A drawing is a pure function that returns the cells for a
-   size and a time. Write it in the same folder, as `scenes/xmas/lights.ts`
-   is, or use what `lib/` has: `snowing` in `lib/weather.ts` is a whole
-   backdrop, and `rainfall` in `lib/rain.ts` is the drops of one.
+   what each part is.
+   - `amounts` go up from light to heavy, and are at most 1.
+   - A drawing is a pure function that returns the cells for a size and a
+     time. Each cell is one character, one column wide.
+   - With no strip, a `row` gives a status line one line of the scene, as
+     `winter`'s does. With neither, a status line shows only the scene's word
+     while a turn runs.
+   - Write a drawing in the same folder, as `scenes/xmas/lights.ts` is, or use
+     what `lib/` has: `snowing` in `lib/weather.ts` is a whole backdrop, and
+     `rainfall` in `lib/rain.ts` is the drops of one.
 2. **List it.** In `adapters/claude-code/hooks/scenes.ts`, import it and add
    its name to `SCENES`. That name is what a person types.
 3. **Run `node cli/dev/skills.ts`.** The Antigravity CLI and Cursor/Grok Build
-   want a file for each shortcut, and this writes them.
+   want a file for each shortcut, and this writes them. It also adds the name
+   to their two `/clint` skills.
 
-The scene now shows in every program, and `/clint scene harbor` and `clint
-scene harbor` switch to it. `/harbor` is its shortcut everywhere but in Claude
-Code, where there is a fourth step:
+Now `/clint scene harbor` and `clint scene harbor` switch to it, and every
+program shows what it can of it. `/harbor` is its shortcut everywhere but in
+Claude Code, where there is a fourth step:
 
 4. **Spell its shortcut for Claude Code.** In
    `adapters/claude-code/hooks/register.tsx`, two lines name each scene: one
@@ -75,9 +82,10 @@ for it.
 To keep a scene for yourself, do this on a branch in your clone; the
 installer's clone is `~/.local/share/clint`.
 
-To share it, say it too: a row in the scenes table of `README.md`, its name in
-the descriptions of the three plugin manifests, a panel in `docs/preview.ts`
-(then `node docs/preview.ts > docs/preview.svg`), and a line in
-`CHANGELOG.md`. Add a test of what it draws at one moment, beside the other
-scenes' in `adapters/claude-code/hooks/clint.test.tsx`, and open a pull
-request.
+To share it, say it too, wherever the other scenes are named:
+`git grep chatsubo` finds every place. Among them are a row in the scenes
+table of `README.md`, the descriptions of the three plugin manifests, and a
+panel in `docs/preview.ts` (then `node docs/preview.ts > docs/preview.svg`).
+Add a line to `CHANGELOG.md` and a test of what it draws at one moment, beside
+the other scenes' in `adapters/claude-code/hooks/clint.test.tsx`, and open a
+pull request.
