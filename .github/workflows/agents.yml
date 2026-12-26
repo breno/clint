@@ -1,10 +1,10 @@
 name: agents (Linux, macOS)
 
-# Runs the three programs themselves on Linux and macOS, with nobody signed
-# in, and checks clint against the first screen each one shows. The unit tests
-# are in tests.yml.
-# On every push, since the whole repository is the plugin that agy validates: a new file at its
-# root can fail that.
+# Runs the five programs themselves on Linux and macOS, with nobody signed in,
+# and checks clint against the first screen each one shows. The unit tests are
+# in tests.yml.
+# On every push, with each program at a pinned version, since the whole repository is the plugin that
+# agy and Grok validate: a new file at its root can fail that.
 on:
   workflow_dispatch:
   push:
@@ -29,29 +29,40 @@ jobs:
       matrix:
         # The agy archive is what agy's own installer fetches for this version on each system, and
         # the checksum the one it holds it to. The installer takes no version: it installs the newest.
+        # Grok 2 is not on npm. Its checksum is the one its installer holds it to.
         include:
           - name: Linux
             os: ubuntu-latest
-            claude_package: claude-code-linux-x64
+            npm_platform: linux-x64
             agy_archive: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz
             agy_sha512: ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272
+            grok_platform: linux-x86_64
+            grok_sha256: beab55874d800d0c12946f349f2508e83c64cf4773c03f377611dafcf30e6f6f
           # An arm64 machine.
           - name: macOS
             os: macos-latest
-            claude_package: claude-code-darwin-arm64
+            npm_platform: darwin-arm64
             agy_archive: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/darwin-arm/cli_mac_arm64.tar.gz
             agy_sha512: e250fdfbb7203499e66f1516668378a42695ce4500808cfc2bed571579c0f567d66fd7918c60782021685642cf4ac1ccb371f8785e5b3c69b6ea97b6b43c31e9
+            grok_platform: macos-aarch64
+            grok_sha256: 56a61d1d2a0636ef581fa187f9e1eaf13d707576035c8bfb06453c6737428ad6
     defaults:
       run:
         # With pipefail, which GitHub's own default leaves out.
         shell: bash
     env:
-      CODEX: 0.166.0
+      CODEX: 0.180.0
       CLAUDE_CODE: 2.1.358
+      OPENCODE_1: 1.19.6
+      OPENCODE_2: 2.6.7
+      GROK: 2.0.25
+      GROK_SHA256: ${{ matrix.grok_sha256 }}
+      GROK_FEED: https://x.ai/cli/unified
+      GROK_PLATFORM: ${{ matrix.grok_platform }}
       AGY: 1.6.4
       AGY_ARCHIVE: ${{ matrix.agy_archive }}
       AGY_SHA512: ${{ matrix.agy_sha512 }}
-      CLAUDE_PACKAGE: ${{ matrix.claude_package }}
+      NPM_PLATFORM: ${{ matrix.npm_platform }}
     # A step that fails does not stop the ones after it: each program is checked whatever became of
     # the others. One that did not install fails its own checks, which say so.
     steps:
@@ -96,8 +107,31 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/claude" "@anthropic-ai/claude-code@$CLAUDE_CODE"
-          ln -s "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/$CLAUDE_PACKAGE/claude" "$RUNNER_TEMP/bin/claude"
+          ln -s "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-$NPM_PLATFORM/claude" "$RUNNER_TEMP/bin/claude"
           claude --version | grep -F "$CLAUDE_CODE"
+      # The scripts of these two packages do the same, and it is done by hand here too.
+      - name: Install OpenCode 1
+        if: ${{ !cancelled() }}
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/opencode-1" "opencode-ai@$OPENCODE_1"
+          ln -s "$RUNNER_TEMP/opencode-1/node_modules/opencode-$NPM_PLATFORM/bin/opencode" "$RUNNER_TEMP/bin/opencode1"
+          opencode1 --version | grep -F "$OPENCODE_1"
+      - name: Install OpenCode 2
+        if: ${{ !cancelled() }}
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/opencode-2" "@opencode/cli@$OPENCODE_2"
+          ln -s "$RUNNER_TEMP/opencode-2/node_modules/@opencode/cli-$NPM_PLATFORM/bin/opencode" "$RUNNER_TEMP/bin/opencode2"
+          opencode2 --version | grep -F "$OPENCODE_2"
+      - name: Install Cursor/Grok Build
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir "$RUNNER_TEMP/grok"
+          cd "$RUNNER_TEMP/grok"
+          curl -fsSL "$GROK_FEED/agent-host-$GROK-$GROK_PLATFORM.gz" | gunzip > grok
+          echo "$GROK_SHA256  grok" | shasum -a 256 -c
+          chmod +x grok
+          ln -s "$PWD/grok" "$RUNNER_TEMP/bin/grok"
+          grok --version | grep -F "$GROK"
 
       - name: Codex alone and under clint
         if: ${{ !cancelled() }}
@@ -132,10 +166,48 @@ jobs:
         if: ${{ !cancelled() }}
         run: node cli/dev/check.ts --expect 'Choose the text style' --quit '^C,^C' -- claude
 
-      # agy and Claude Code can update themselves as they run.
+      # The plugin draws here with nobody signed in. OpenCode keeps the scene itself, so it is picked in
+      # OpenCode's own command palette.
+      - name: OpenCode 1 with the plugin
+        if: ${{ !cancelled() }}
+        run: node cli/dev/opencode.ts opencode1
+      - name: OpenCode 2 with the plugin
+        if: ${{ !cancelled() }}
+        run: node cli/dev/opencode.ts opencode2
+
+      # Its first screen, sent whole, ends on the very last cell, and the wrapper does not draw while
+      # the cursor hangs off the edge there. A key gets past it: the arrow moves to the next choice.
+      - name: Cursor/Grok Build alone and under clint
+        if: ${{ !cancelled() }}
+        run: node cli/dev/check.ts --expect 'Choose a sign-in method' --press '^[[B' --quit '^C,^C' -- grok
+      - name: The plugin, as Grok validates it
+        if: ${{ !cancelled() }}
+        run: grok plugin validate .
+      - name: Grok's status line
+        if: ${{ !cancelled() }}
+        run: |
+          draw() { echo '{"turn":{"started_at_ms":1}}' | COLUMNS=100 node adapters/grok/statusline.ts; }
+          clint scene xmas
+          draw | tee "$RUNNER_TEMP/row"
+          grep -q '●' "$RUNNER_TEMP/row" || { echo 'FAIL: no lights in the strip'; exit 1; }
+          clint scene off
+          test -z "$(draw)" || { echo 'FAIL: a strip with the scene off'; exit 1; }
+
+      # Most of these can update themselves as they run.
       - name: What ran
         if: ${{ !cancelled() }}
         run: |
-          codex --version | grep -F "$CODEX"
-          agy --version | grep -F "$AGY"
-          claude --version | grep -F "$CLAUDE_CODE"
+          changed=0
+          while read -r name version; do
+            says=$("$name" --version 2>&1 </dev/null | head -n 1) || true
+            echo "- $name: $says" | tee -a "$GITHUB_STEP_SUMMARY"
+            [[ "$says" == *"$version"* ]] || { echo "FAIL: $name is not $version"; changed=1; }
+          done <<END
+          codex $CODEX
+          claude $CLAUDE_CODE
+          opencode1 $OPENCODE_1
+          opencode2 $OPENCODE_2
+          agy $AGY
+          grok $GROK
+          END
+          exit "$changed"

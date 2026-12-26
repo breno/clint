@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 
 import pty from '@lydell/node-pty'
 import type { IBufferCell, Terminal } from '@xterm/headless'
@@ -25,6 +26,21 @@ export type RunOptions = { columns: number; rows: number; env: NodeJS.ProcessEnv
 const COLORS = { 10: 'rgb:e0e0/e0e0/e0e0', 11: 'rgb:1010/1010/2020' } as const
 
 export const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+
+/**
+ * Only what a terminal session has, in a home folder of its own: nothing that
+ * tells the program it runs in CI, and none of a person's settings.
+ */
+export const envOf = (home: string): NodeJS.ProcessEnv => ({
+  PATH: process.env.PATH,
+  HOME: home,
+  XDG_CONFIG_HOME: join(home, '.config'),
+  TERM: 'xterm-256color',
+  COLORTERM: 'truecolor',
+  LANG: 'C.UTF-8',
+  SHELL: '/bin/sh',
+  USER: 'someone',
+})
 
 export class Run {
   readonly terminal: Terminal
@@ -163,6 +179,13 @@ export function textOf({ columns, rows, cells }: Capture): string[] {
       .join('')
       .trimEnd(),
   )
+}
+
+/** Shows a capture in the log, with a frame around it. */
+export function print(title: string, capture: Capture): void {
+  const rule = '-'.repeat(capture.columns)
+  const body = textOf(capture).map(row => `|${row}`)
+  process.stdout.write(`\n${title} (cursor ${capture.cursor})\n+${rule}\n${body.join('\n')}\n+${rule}\n\n`)
 }
 
 /**

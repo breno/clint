@@ -9,7 +9,7 @@ import type { Showing } from '../../adapters/claude-code/hooks/lib/showing.ts'
 import { pathOf } from '../wrap.ts'
 import { judge, marksOf, ownOf, placesOf } from './judge.ts'
 import type { Own, Verdict } from './judge.ts'
-import { Run, leftOn, shown, sleep, textOf } from './screen.ts'
+import { Run, envOf, leftOn, print, shown, sleep, textOf } from './screen.ts'
 import type { Capture } from './screen.ts'
 
 /**
@@ -22,6 +22,7 @@ import type { Capture } from './screen.ts'
 const USAGE = `Usage: node cli/dev/check.ts [options] -- <command> [args...]
 
   --expect <regex>   what the program's screen says once it is up; it must show
+  --press <keys>     keys to press once it is up, written as for --quit
   --quit <keys>      the keys that end it, with commas between: ^C,^D or /exit\\r
   --size <CxR>       the size of the terminal (100x30)
   --look             only show the program's own screen, and how it ends
@@ -44,6 +45,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     expect: { type: 'string' },
+    press: { type: 'string', default: '' },
     quit: { type: 'string', default: '^C' },
     size: { type: 'string', default: '100x30' },
     look: { type: 'boolean', default: false },
@@ -61,25 +63,19 @@ if (!path) {
   process.exit(1)
 }
 const expected = new RegExp(values.expect ?? '\\S')
-const keys = values.quit
-  .split(',')
-  .map(key => key.replace(/\^([A-Z[])/g, (_, at: string) => String.fromCharCode(at.charCodeAt(0) & 31)).replace(/\\r/g, '\r'))
+/** Keys as an option writes them, one by one. */
+const keysIn = (written: string): string[] =>
+  written
+    .split(',')
+    .map(key => key.replace(/\^([A-Z[])/g, (_, at: string) => String.fromCharCode(at.charCodeAt(0) & 31)).replace(/\\r/g, '\r'))
+const keys = keysIn(values.quit)
+const presses = values.press ? keysIn(values.press) : []
 
 /** The program's home is a folder of its own, and the same path each time, since a program may show it. */
 const scratch = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'clint-check-'))
 const home = join(scratch, 'home')
 const work = join(scratch, 'work')
-// Only what a terminal session has: nothing that tells the program it runs in CI, and none of its settings.
-const env: NodeJS.ProcessEnv = {
-  PATH: process.env.PATH,
-  HOME: home,
-  XDG_CONFIG_HOME: join(home, '.config'),
-  TERM: 'xterm-256color',
-  COLORTERM: 'truecolor',
-  LANG: 'C.UTF-8',
-  SHELL: '/bin/sh',
-  USER: 'someone',
-}
+const env = envOf(home)
 const running = new Set<Run>()
 
 let failures = 0
@@ -88,12 +84,6 @@ function say(isFine: boolean, line: string): boolean {
   process.stdout.write(`${isFine ? 'ok  ' : 'FAIL'}  ${line}\n`)
 
   return isFine
-}
-
-function print(title: string, capture: Capture): void {
-  const rule = '-'.repeat(capture.columns)
-  const body = textOf(capture).map(row => `|${row}`)
-  process.stdout.write(`\n${title} (cursor ${capture.cursor})\n+${rule}\n${body.join('\n')}\n+${rule}\n\n`)
 }
 
 /** Starts the program as if for the first time: an empty home, and nothing kept but the scene. */
@@ -132,6 +122,10 @@ async function isUp(run: Run, name: string, isStill: boolean): Promise<boolean> 
       return false
     }
     await sleep(50)
+  }
+  for (const key of presses) {
+    await sleep(500)
+    run.send(key)
   }
   if (!isStill) {
     return true

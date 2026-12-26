@@ -148,6 +148,12 @@ account:
   with no scene, cell for cell. With one, there and in a session with the
   status line showing, the flakes and the rain keep to its blank cells.
 
+On `grok` 2.0.25, on Linux (Ubuntu) and macOS, not signed in, in a workflow:
+the plugin validates, the status line command draws the strip and draws nothing
+with the scene off, and under `clint wrap grok` the sign-in screen is as above.
+There, on Linux, the scene waited for the first key: Grok's first frame leaves
+the cursor hanging off the last cell, where the wrapper does not draw.
+
 Not checked:
 
 - The slash commands themselves, which need a model: that it runs the one
@@ -155,7 +161,7 @@ Not checked:
 - Signed in, and on a session Grok runs through its
   daemon, where its guide says the status line is not run again while a turn
   runs.
-- By eye on a real terminal, on Linux, and on Windows.
+- By eye on a real terminal, a session on Linux, and Windows.
 - `cursor-agent`, the legacy CLI.
 
 ## Remove

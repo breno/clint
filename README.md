@@ -359,10 +359,10 @@ then: in September 2026, OpenCode 2 stopped every plugin written for version 1.
 | Program | Needs | Checked on |
 | --- | --- | --- |
 | Claude Code | 2.1.331 or later (November 2026) | 2.1.358 |
-| OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.4 and 2.6.7 |
+| OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.6 and 2.6.7 |
 | Antigravity CLI | 1.3.3 or later (October 2026) | 1.6.4 |
 | Cursor/Grok Build | 1.0.7 or later (August 2026); the words need 1.0.52 (October 2026) | `grok` 2.0.25 |
-| Codex | Any: `clint wrap codex` wraps it | 0.166.0 |
+| Codex | Any: `clint wrap codex` wraps it | 0.180.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
 came out. For Antigravity CLI and Cursor/Grok Build, that version and the one
@@ -372,18 +372,21 @@ nothing of the program it runs, only what that program writes to the terminal.
 
 - Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
   24.
-- By hand, on macOS: each program above, the last three without signing in,
-  and the installer, in a home folder of its own.
-- On Linux (Ubuntu) and macOS, a second workflow runs Codex, Antigravity CLI
-  and Claude Code themselves, not signed in, on an emulated terminal. At each
-  one's first screen, `clint wrap` with no scene matches the program alone,
-  cell for cell. With a scene, only blank cells change, none within two cells
-  of text.
+- By hand, on macOS: each program above (OpenCode 1 at 1.19.4 and Codex at
+  0.166.0), the last three without signing in, and the installer, in a home
+  folder of its own.
+- On every push, on Linux (Ubuntu) and macOS, a second workflow runs the
+  programs themselves, in the versions above, not signed in, on an emulated
+  terminal. At the first screen of Codex, Claude Code, Antigravity CLI and
+  Cursor/Grok Build, `clint wrap` with no scene matches the program alone, cell
+  for cell. With a scene, only blank cells change, none within two cells of
+  text. In OpenCode 1 and 2, the plugin draws the scene on the first screen
+  once it is picked, and nothing before that or with it off.
 
 Not checked: the wrapper and the status lines by eye on a real terminal, since
 they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
 session, so no slash command there has been run through a model; OpenCode and
-Cursor/Grok Build on Linux, where only the tests run. The wrapper does not
+Cursor/Grok Build on Linux, past their first screens. The wrapper does not
 support Windows, and nothing else was checked there.
 [`adapters/codex/README.md`](adapters/codex/README.md),
 [`adapters/agy/README.md`](adapters/agy/README.md) and

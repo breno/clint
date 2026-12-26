@@ -156,7 +156,7 @@ the same run with no wrapper:
 - Through two changes of the window's size, and on exit, on Ctrl-C and on
   being killed, the terminal is left as Codex alone leaves it.
 
-On Linux (Ubuntu) and macOS, a workflow runs Codex 0.166.0 at its sign-in
+On Linux (Ubuntu) and macOS, a workflow runs Codex 0.180.0 at its sign-in
 screen, alone and under the wrapper: with no scene the two screens match cell
 for cell, and with one only blank cells change, none within two cells of text.
 
