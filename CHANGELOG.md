@@ -52,6 +52,15 @@
   and its lines are made to paste into a report.
 - `clint play [scene] [light|normal|heavy]` shows a scene alone in the terminal,
   with no agent: to try one, or to see one while writing it. Any key ends it.
+- In Claude Code, a scene takes its colors for a light theme when you pick one
+  in `/theme`. It used to keep the ones for a dark theme. With the "Auto" theme
+  Claude Code does not say which it is: `CLINT_THEME=light claude` settles it.
+- The `chatsubo` rain has colors for a light theme, in every program.
+- In Claude Code and OpenCode the backdrop follows the work: it falls a good
+  half thicker while a turn runs, and calms when the agent is done.
+- `clint scene auto` picks the scene by the date and the hour: `xmas` from 1
+  December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
+  changes by itself, in every program.
 
 ## 1.0.0
 
