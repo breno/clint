@@ -12,7 +12,8 @@ itself. Either works without the other.
 | `winter` | Snow that turns to rain in spells, and back | One row of the same snow and rain |
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection |
 
-While a turn runs, the scene's word shows beside the strip.
+While a turn runs, the scene's word shows beside the strip. `clint words off`
+leaves it out, and the strip and Codex's own words stay.
 
 ## Install
 
@@ -80,6 +81,7 @@ clint wrap codex                         run Codex with it falling around it
 ```
 clint scene                              what is showing, and how to switch
 clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+clint words <on|off>                     the scene's word in the footer, or none
 ```
 
 To switch while Codex runs:

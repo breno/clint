@@ -11,6 +11,7 @@ a scene shows.
 | `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
 
 While Grok works, one of the scene's words stands beside the strip.
+`clint words off` leaves it out, and the strip and Grok's own words stay.
 
 The backdrop is not a plugin's to draw in Grok. `clint wrap grok` draws it
 from outside: see the main README.
@@ -87,6 +88,7 @@ them, and writes `… N more` in place of the rest.
 ```
 /clint                                   what is showing, and how to switch
 /clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+/clint words <on|off>                    the scene's word beside the strip, or none
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 

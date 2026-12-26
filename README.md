@@ -282,6 +282,7 @@ including how to keep a status line command you already have.
 ```
 /clint                                   what is showing, and the scenes
 /clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+/clint words <on|off>                    the scene's words, or your agent's own
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 
@@ -295,7 +296,11 @@ including how to keep a status line command you already have.
   it falls a good half thicker than you picked, `heavy` too, and it calms when
   the agent is done. `clint wrap` cannot see a turn, so under it the fall stays
   as you picked it.
-- The scene and how thick it falls are kept for the next session.
+- `words off` keeps the scene and leaves your agent its own words, as in
+  "Thinking"; `words on` brings the scene's back. It stays as you set it when the
+  scene changes or goes off. OpenCode does not take it: it has no words to change.
+- The scene, how thick it falls and the words setting are kept for the next
+  session.
 - A scene rests while the window is in the background.
 - Reduced motion is a setting that asks for less movement on screen. Only
   Claude Code tells a plugin of it: with it on, the backdrop is left out and the
@@ -317,7 +322,7 @@ In Claude Code:
 
 In OpenCode:
 
-- `/clint` opens a list to pick from. OpenCode 2 also takes the words, as in
+- `/clint` opens a list to pick from. OpenCode 2 also takes it typed out, as in
   `/clint scene chatsubo heavy`; OpenCode 1 has the list only.
 - The backdrop falls on the open background, and keeps off the sidebar, the
   prompt and any dialog.
@@ -332,6 +337,8 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
 - `clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]` switches,
   from any terminal. Inside any of them, start the line with `!` to run it where
   you are: `!clint scene winter heavy`.
+- `clint words off` takes the scene's word out of the status line or footer, and
+  the strip has the line to itself. The program's own words stay as they are.
 - A program running under `clint wrap` shows the change within about a second.
 - A status line shows it when its program next draws the line. Antigravity
   CLI does that only while something happens in it, so the strip of an idle

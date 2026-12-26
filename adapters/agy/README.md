@@ -10,6 +10,7 @@ place, the status line under the prompt, so that is where a scene shows.
 | `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
 
 While agy works, one of the scene's words stands beside the strip.
+`clint words off` leaves it out, and the strip and agy's own words stay.
 
 The backdrop is not a plugin's to draw in agy. `clint wrap agy` draws it from
 outside: see the main README.
@@ -70,6 +71,7 @@ A command that is more than a program and its words, such as a pipe, goes in
 ```
 /clint                                   what is showing, and how to switch
 /clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+/clint words <on|off>                    the scene's word beside the strip, or none
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 
