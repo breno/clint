@@ -275,6 +275,17 @@ jobs:
       - name: The plugin, as Grok validates it
         if: ${{ !cancelled() }}
         run: grok plugin validate .
+      # The READMEs name the folder Grok makes for a plugin installed from this address, and the status
+      # line command they give points into it. Under another name the strip would be gone, with no
+      # message. It installs what is on main, which is all the name needs.
+      - name: The folder Grok installs the plugin into
+        if: ${{ !cancelled() && inputs.versions != 'oldest' }}
+        timeout-minutes: 3
+        run: |
+          grok plugin install https://github.com/breno/clint --trust </dev/null
+          ls "$HOME/.grok/installed-plugins"
+          test -f "$HOME/.grok/installed-plugins/clint-d9b738cf/adapters/grok/statusline.ts" ||
+            { echo 'FAIL: the folder is not the one the READMEs name'; exit 1; }
       - name: Grok's status line
         if: ${{ !cancelled() }}
         run: |
