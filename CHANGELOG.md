@@ -23,6 +23,11 @@
 - A scene is one folder now. Adding one is that folder, a line in the list of
   scenes, one command, and two lines for its shortcut in Claude Code:
   `CONTRIBUTING.md` has the steps.
+- The installer stops, before it writes anything, when it is run as root in
+  somebody else's home, as `sudo` can have it.
+- The Cursor/Grok Build steps name clint's folder in full. The `clint-*` they
+  gave before could match another plugin. If your `~/.grok/config.toml` has it,
+  put `clint-d9b738cf` in its place.
 
 ## 1.0.0
 
