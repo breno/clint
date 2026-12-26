@@ -22,7 +22,6 @@ import type { Capture } from './screen.ts'
 const USAGE = `Usage: node cli/dev/check.ts [options] -- <command> [args...]
 
   --expect <regex>   what the program's screen says once it is up; it must show
-  --press <keys>     keys to press once it is up, written as for --quit
   --quit <keys>      the keys that end it, with commas between: ^C,^D or /exit\\r
   --size <CxR>       the size of the terminal (100x30)
   --look             only show the program's own screen, and how it ends
@@ -45,7 +44,6 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     expect: { type: 'string' },
-    press: { type: 'string', default: '' },
     quit: { type: 'string', default: '^C' },
     size: { type: 'string', default: '100x30' },
     look: { type: 'boolean', default: false },
@@ -63,13 +61,9 @@ if (!path) {
   process.exit(1)
 }
 const expected = new RegExp(values.expect ?? '\\S')
-/** Keys as an option writes them, one by one. */
-const keysIn = (written: string): string[] =>
-  written
-    .split(',')
-    .map(key => key.replace(/\^([A-Z[])/g, (_, at: string) => String.fromCharCode(at.charCodeAt(0) & 31)).replace(/\\r/g, '\r'))
-const keys = keysIn(values.quit)
-const presses = values.press ? keysIn(values.press) : []
+const keys = values.quit
+  .split(',')
+  .map(key => key.replace(/\^([A-Z[])/g, (_, at: string) => String.fromCharCode(at.charCodeAt(0) & 31)).replace(/\\r/g, '\r'))
 
 /** The program's home is a folder of its own, and the same path each time, since a program may show it. */
 const scratch = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'clint-check-'))
@@ -122,10 +116,6 @@ async function isUp(run: Run, name: string, isStill: boolean): Promise<boolean> 
       return false
     }
     await sleep(50)
-  }
-  for (const key of presses) {
-    await sleep(500)
-    run.send(key)
   }
   if (!isStill) {
     return true

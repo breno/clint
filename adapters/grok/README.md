@@ -157,9 +157,8 @@ account:
 
 On `grok` 2.0.25, on Linux (Ubuntu) and macOS, not signed in, in a workflow:
 the plugin validates, the status line command draws the strip and draws nothing
-with the scene off, and under `clint wrap grok` the sign-in screen is as above.
-There, on Linux, the scene waited for the first key: Grok's first frame leaves
-the cursor hanging off the last cell, where the wrapper does not draw.
+with the scene off, and under `clint wrap grok` the sign-in screen is as above,
+with no key pressed.
 
 Not checked:
 

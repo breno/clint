@@ -217,11 +217,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: node cli/dev/opencode.ts opencode2
 
-      # Its first screen, sent whole, ends on the very last cell, and the wrapper does not draw while
-      # the cursor hangs off the edge there. A key gets past it: the arrow moves to the next choice.
+      # Its first screen, sent whole, ends on the very last cell and leaves the cursor hanging off the
+      # edge. The scene has to show there with no key pressed.
       - name: Cursor/Grok Build alone and under clint
         if: ${{ !cancelled() }}
-        run: node cli/dev/check.ts --expect 'Choose a sign-in method' --press '^[[B' --quit '^C,^C' -- grok
+        run: node cli/dev/check.ts --expect 'Choose a sign-in method' --quit '^C,^C' -- grok
       - name: The plugin, as Grok validates it
         if: ${{ !cancelled() }}
         run: grok plugin validate .
