@@ -124,19 +124,38 @@ test('every scene shows in a status line, no wider than the terminal', () => {
     const { amounts, doing, row, strip } = SCENES[name]
     for (const fall of FALLS) {
       for (const isDark of [true, false]) {
+        /** The status line at each of the times, without its colors. */
+        const saidWhen = (isWorking: boolean) =>
+          TIMES.map(ms =>
+            statusOf({ showing: { scene: name, fall }, columns: COLUMNS, ms, isDark, isWorking, conversation: 'c' }).replace(/\x1b\[[0-9;]*m/g, ''),
+          )
+        const [idle, working] = [saidWhen(false), saidWhen(true)]
+        for (const said of [...idle, ...working]) {
+          const lines = said === '' ? [] : said.split('\n')
+
+          assert.ok(lines.length <= Math.max(1, strip?.rows ?? 0), `${name}: ${lines.length} lines`)
+          assert.ok(lines.every(line => [...line].length <= COLUMNS), `${name}: a line wider than the terminal`)
+        }
+        // While a turn runs, one of its words is there.
+        if (doing.length > 0) {
+          assert.ok(working.every(said => doing.some(word => said.includes(word))), `${name}: none of its words while a turn runs`)
+        }
+        /** What is there beside the word. */
+        const cellsIn = (said: string) => doing.reduce((left, word) => left.replace(`${word}\u2026`, ''), said).trim()
+
         if (row) {
           const drawn = row(COLUMNS, 4000, amounts[fall], isDark)
           sound(drawn.cells, drawn.inks, `${name}'s row for a status line`)
         }
-        for (const isWorking of [true, false]) {
-          const said = statusOf({ showing: { scene: name, fall }, columns: COLUMNS, ms: 4000, isDark, isWorking, conversation: 'c' })
-          const lines = said === '' ? [] : said.split('\n').map(line => line.replace(/\x1b\[[0-9;]*m/g, ''))
-
-          assert.ok(lines.length <= Math.max(1, strip?.rows ?? 0), `${name}: ${lines.length} lines`)
-          assert.ok(lines.every(line => [...line].length <= COLUMNS), `${name}: a line wider than the terminal`)
-          if (isWorking && doing.length > 0) {
-            assert.ok(doing.some(word => said.includes(word)), `${name}: none of its words while a turn runs`)
-          }
+        if (strip || row) {
+          // Its strip, or with no strip its row, is drawn with a turn running and without.
+          const what = strip ? 'strip' : 'row'
+          assert.ok(idle.some(said => cellsIn(said) !== ''), `${name}: nothing of its ${what} in a status line`)
+          assert.ok(working.some(said => cellsIn(said) !== ''), `${name}: nothing of its ${what} beside its word`)
+        } else {
+          // With neither, its word is all a status line has of it: nothing between turns.
+          assert.ok(doing.length > 0, `${name} has no strip, no row and no words, so a status line never shows it: give it a row`)
+          assert.deepEqual([...idle, ...working.map(cellsIn)], [...idle, ...working].map(() => ''), `${name}: more than its word`)
         }
       }
     }
