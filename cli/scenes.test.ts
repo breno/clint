@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { statusOf } from '../adapters/agy/strip.ts'
+import type { Cell } from '../adapters/claude-code/hooks/lib/cells.ts'
+import { backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FALLS, NAMES, SCENES } from '../adapters/claude-code/hooks/scenes.ts'
+
+/**
+ * What every scene keeps to, whichever it is. These name no scene: they run
+ * over the list in `scenes.ts`, so a new one is held to them the moment it is
+ * listed. What a scene of its own draws is tested beside its adapter.
+ */
+
+const COLUMNS = 120
+const ROWS = 40
+const SIZES = [[COLUMNS, ROWS], [80, 24], [1, 1]] as const
+const TIMES = [0, 4000, 250_000]
+const COLOR = /^#[0-9a-f]{6}$/i
+/** Words that already mean something after `clint scene`, or as a command of their own. */
+const TAKEN = ['off', 'on', 'scene', 'toggle', 'clint', 'help', ...FALLS]
+
+/** The cells that land in a window of this size: whoever draws leaves the rest out. */
+function inside(cells: readonly Cell[], columns: number, rows: number): Cell[] {
+  return cells.filter(({ x, y }) => x >= 0 && x < columns && y >= 0 && y < rows)
+}
+
+/** Fails on a cell that is not at a whole place, is not one letter, or names an ink there is no color for. */
+function sound(cells: readonly Cell[], inks: readonly string[], of: string): void {
+  for (const ink of inks) {
+    assert.match(ink, COLOR, `${of}: an ink is a color as #rrggbb`)
+  }
+  for (const cell of cells) {
+    const where = `${of}: ${JSON.stringify(cell)}`
+    assert.ok(Number.isInteger(cell.x) && Number.isInteger(cell.y), `${where} is not at a whole column and row`)
+    assert.ok([...cell.glyph].length === 1 && cell.glyph.trim() !== '', `${where} is not one letter`)
+    assert.ok(Number.isInteger(cell.ink) && cell.ink >= 0 && cell.ink < inks.length, `${where} has no color for its ink`)
+  }
+}
+
+test('every scene has a name a person can type, and says what it is', () => {
+  assert.ok(NAMES.length > 0)
+  for (const name of NAMES) {
+    const { about, aboutDrawings, aboutStatusLine, doing, done } = SCENES[name]
+
+    assert.match(name, /^[a-z][a-z0-9-]*$/, `${name}: lowercase letters, digits and dashes`)
+    assert.ok(!TAKEN.includes(name), `${name} already means something else`)
+    for (const line of [about, aboutDrawings, aboutStatusLine, ...doing, ...done]) {
+      assert.ok(line.trim() !== '' && line === line.trim() && !line.includes('\n'), `${name}: ${JSON.stringify(line)}`)
+    }
+    // Each is said in the middle of a sentence.
+    for (const line of [about, aboutDrawings, aboutStatusLine]) {
+      assert.ok(!line.endsWith('.'), `${name}: ${JSON.stringify(line)} ends on a full stop`)
+    }
+  }
+})
+
+test('every fall is a share of the window, and a heavier one is thicker', () => {
+  for (const name of NAMES) {
+    const { amounts, backdrop } = SCENES[name]
+    const counts = FALLS.map(fall => backdrop.count(COLUMNS, ROWS, amounts[fall]))
+    const seen = FALLS.map(fall => inside(backdropOf({ scene: name, fall }, COLUMNS, ROWS, 4000, true).cells, COLUMNS, ROWS).length)
+
+    assert.ok(0 < amounts.light && amounts.light <= amounts.normal && amounts.normal <= amounts.heavy && amounts.heavy <= 1, name)
+    assert.ok(counts.every(count => Number.isInteger(count) && count >= 0), `${name}: ${counts.join(', ')}`)
+    assert.ok((seen[0] ?? 0) > 0, `${name}: a light fall shows nothing`)
+    assert.ok((seen[2] ?? 0) > (seen[0] ?? 0), `${name}: heavy shows ${seen[2]} cells, light ${seen[0]}`)
+  }
+})
+
+test('every backdrop draws whole cells in colors it has, the same each time, and moves', () => {
+  for (const name of NAMES) {
+    const { backdrop } = SCENES[name]
+
+    assert.equal((backdrop.lightInks ?? backdrop.inks).length, backdrop.inks.length, `${name}: an ink for each, in a light theme too`)
+    assert.equal((backdrop.themeInks ?? backdrop.inks).length, backdrop.inks.length, `${name}: a name for each ink in Claude Code`)
+    for (const fall of FALLS) {
+      for (const [columns, rows] of SIZES) {
+        for (const ms of TIMES) {
+          for (const isDark of [true, false]) {
+            const drawn = backdropOf({ scene: name, fall }, columns, rows, ms, isDark)
+
+            sound(drawn.cells, drawn.inks, `${name} ${fall} ${columns}x${rows} at ${ms}`)
+            assert.deepEqual(backdropOf({ scene: name, fall }, columns, rows, ms, isDark), drawn, `${name}: not the same twice`)
+          }
+        }
+      }
+    }
+    assert.notDeepEqual(
+      backdropOf({ scene: name, fall: 'normal' }, COLUMNS, ROWS, 0, true).cells,
+      backdropOf({ scene: name, fall: 'normal' }, COLUMNS, ROWS, 4000, true).cells,
+      `${name} stands still`,
+    )
+  }
+})
+
+test('every strip stays in its rows and its columns, and holds still when asked', () => {
+  for (const name of NAMES) {
+    const { strip } = SCENES[name]
+    if (!strip) {
+      assert.equal(stripRowsOf(name), 0)
+      assert.deepEqual(stripOf(name, COLUMNS, 0).cells, [])
+      continue
+    }
+
+    assert.ok(Number.isInteger(strip.rows) && strip.rows >= 1, `${name}: ${strip.rows} rows`)
+    assert.ok(strip.frameMs > 0, `${name}: moves on every ${strip.frameMs} ms`)
+    assert.equal(stripRowsOf(name), strip.rows)
+    for (const columns of [1, 8, 40, 75, 200]) {
+      for (const ms of [0, strip.frameMs, 3200, 60_000]) {
+        const { cells, inks } = stripOf(name, columns, ms)
+
+        sound(cells, inks, `${name}'s strip, ${columns} wide at ${ms}`)
+        assert.deepEqual(inside(cells, columns, strip.rows), cells, `${name}'s strip, ${columns} wide at ${ms}, leaves its room`)
+        assert.deepEqual(stripOf(name, columns, ms).cells, cells, `${name}'s strip: not the same twice`)
+      }
+      assert.deepEqual(strip.cells(columns, 60_000, true), strip.cells(columns, 0, true), `${name}'s strip moves when held still`)
+    }
+  }
+})
+
+test('every scene shows in a status line, no wider than the terminal', () => {
+  for (const name of NAMES) {
+    const { amounts, doing, row, strip } = SCENES[name]
+    for (const fall of FALLS) {
+      for (const isDark of [true, false]) {
+        if (row) {
+          const drawn = row(COLUMNS, 4000, amounts[fall], isDark)
+          sound(drawn.cells, drawn.inks, `${name}'s row for a status line`)
+        }
+        for (const isWorking of [true, false]) {
+          const said = statusOf({ showing: { scene: name, fall }, columns: COLUMNS, ms: 4000, isDark, isWorking, conversation: 'c' })
+          const lines = said === '' ? [] : said.split('\n').map(line => line.replace(/\x1b\[[0-9;]*m/g, ''))
+
+          assert.ok(lines.length <= Math.max(1, strip?.rows ?? 0), `${name}: ${lines.length} lines`)
+          assert.ok(lines.every(line => [...line].length <= COLUMNS), `${name}: a line wider than the terminal`)
+          if (isWorking && doing.length > 0) {
+            assert.ok(doing.some(word => said.includes(word)), `${name}: none of its words while a turn runs`)
+          }
+        }
+      }
+    }
+  }
+})

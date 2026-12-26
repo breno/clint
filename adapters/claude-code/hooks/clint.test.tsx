@@ -186,6 +186,48 @@ test('a shortcut turns its own scene on or off and leaves another alone', async 
   expect((await $.command.run(typed('xmas', 'tree'))).text).toBe('Usage: /xmas [on|off]')
 })
 
+test('every scene in the list has its shortcut, its backdrop and, where it has one, its strip', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  // No scene is named here: one that is added to the list is held to this as it stands.
+  for (const name of NAMES) {
+    expect((await $.command.run(typed(name, 'on'))).text).toBe(`Scene: ${name}. Fall: normal.`)
+    const backdrop = await $.ui.mount(UNDERLAY)
+    expect((await backdrop.find({ type: 'Client' }))?.props.key).toBe(name)
+    await backdrop.resize({ ...WINDOW, in: name })
+    const drawn = (await backdrop.drawn({ in: name })) as { children?: unknown[] }
+    expect(drawn.children).toHaveLength(WINDOW.rows)
+    await backdrop.unmount()
+
+    const band = await $.ui.mount(BAND)
+    const strip = await band.find({ type: 'Client' })
+    expect(strip?.props.height).toBe(SCENES[name].strip?.rows)
+    if (strip) {
+      await band.resize({ columns: BAND.props.bodyColumns, rows: SCENES[name].strip?.rows ?? 0, in: name })
+      expect(textOf(await band.drawn({ in: name })).trim()).not.toBe('')
+    }
+    await band.unmount()
+  }
+})
+
+test('a scene that is switched to starts from its own beginning', async ($, on) => {
+  engine(on, { scene: 'xmas' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'xmas' })
+  await ui.advance(150_000)
+
+  // Two and a half minutes in, winter is in its first rain. It opens on snow all the same,
+  // however long the scene before it ran: each scene keeps a clock of its own.
+  await $.command.run(typed('winter'))
+  await ui.resize({ ...WINDOW, in: 'winter' })
+  expect(JSON.stringify(await ui.drawn({ in: 'winter' }))).not.toMatch(DROP)
+  await ui.advance(150_000)
+  expect(JSON.stringify(await ui.drawn({ in: 'winter' }))).toMatch(DROP)
+  await ui.unmount()
+})
+
 test('xmas hangs its lights above the prompt, and they twinkle', async ($, on) => {
   engine(on, { scene: 'xmas' })
   await $.session.start(START)
