@@ -100,6 +100,45 @@ their own.
 
 `light`, `normal` and `heavy` set how thick it falls. It starts at `normal`.
 
+### The whole screen while you are away
+
+```
+clint idle 5                             after 5 minutes, off, or nothing to ask
+```
+
+After that long with no key typed and no output from the program, the scene
+takes the whole window: the backdrop, and the strip at the foot. A wrapper that
+is running sees the setting within about a second. It needs a scene; with none,
+nothing happens.
+
+- **A key brings the work back, and only that.** It is not passed on to Codex,
+  so a first Ctrl-C only wakes it.
+  Nor is what belongs to it: the rest of a paste, a click, what comes within a
+  twentieth of a second. The next key is Codex's again.
+- **Output from Codex brings it back too**: first the screen, then the output.
+  So does the window changing its size or going to the background, and Codex
+  or the wrapper being ended.
+- **It moves for five minutes, then holds still** until the key, and costs
+  nothing.
+- **On the main screen** (`codex --no-alt-screen`, a shell) the scene goes to
+  the terminal's second screen, and the terminal itself keeps the first. The
+  wrapper tries at the start whether the terminal has one, so a program that
+  was already running when you first set `clint idle` needs a new start for
+  this. It stays off where there is none, as in `screen` unless it is set up
+  with `altscreen on`, and where the program keeps the terminal's saved cursor
+  for itself.
+- **On the second screen** (Codex as it starts, `vim`, `less`) there is no
+  other to go to, so the wrapper writes the program's screen again, cell for
+  cell. It does that only where it is sure of every cell. After a link, a wavy
+  or colored underline, a picture, an emoji made of several characters or
+  newer than 2016, or a row that runs on into the next, the screen is not
+  taken until the program has cleared it.
+- **Not while something keeps writing.** A program with a clock or a spinner is
+  never quiet. clint's own footer in Codex changes once a second, and so do
+  some status lines: with one of those the time never comes.
+- **Not kept:** a selection, and a place scrolled back to in the terminal's
+  history.
+
 ### Colors
 
 The wrapper asks the terminal for its background color as it starts, and
@@ -114,7 +153,8 @@ drawn faint, in the terminal's own color.
 ## What the wrapper does, and does not do
 
 - What Codex writes reaches the terminal byte for byte, and what you type
-  reaches Codex the same: keys, the mouse, a paste. The wrapper only adds.
+  reaches Codex the same: keys, the mouse, a paste. The wrapper only adds. The
+  one exception is the key that ends `clint idle`'s full screen.
 - A drop lands only in a cell that is blank and plain, with nothing written
   beside it, and never under the cursor.
 - Before anything that can move what is on the screen (a scroll, a clear, a
@@ -178,7 +218,8 @@ drawn faint, in the terminal's own color.
   clear the screen. An answer that comes later than that, as over a slow
   connection, is dropped too: the first answer to each question is the
   wrapper's, and any after it goes to the program, which may have asked the
-  same.
+  same. With `clint idle` set there is one more: the wrapper goes to the
+  terminal's second screen and back, and asks where the cursor is.
 - **A slow line.** A scene is 3 to 24 kilobytes a second of drawing in a
   window of 120 by 40, by the scene and how thick it falls. Over a slow
   connection, pick `light`.
@@ -236,6 +277,9 @@ rest only when there is a terminal to paint on.
   is between sequences, what can move the screen, what must be put back.
 - `shadow.ts` keeps a terminal emulator fed with that output, to know which
   cells are blank, and which rows it cannot vouch for.
+- `wake.ts` keeps the key that ends `clint idle`'s full screen from the program,
+  with the rest of its paste or its release. `width.ts` has the characters every
+  terminal gives the same width.
 - `stage.ts` stands between the two: it holds a frame cut in two by the pipe,
   erases before the screen moves, and paints what `adapters/opencode/paint.ts`
   picks from the cells the scenes in `adapters/claude-code/hooks/` make.

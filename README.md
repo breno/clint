@@ -175,6 +175,22 @@ It shows the backdrop, the strip above a prompt, and the scene's words in turn.
 Any key ends it. With no scene named it plays the one that is showing, and it
 never changes which one that is.
 
+The scene can also take the whole screen while nobody is at work, like a
+screensaver:
+
+```
+clint idle 5
+```
+
+Under `clint wrap`, after five minutes with no key typed and no output from the
+program, the scene fills the window. A key brings the work back as it was, and
+output from the program does too. That key is not passed on to the program, and
+neither is a paste. `clint idle off` stops it, which is how it starts, and
+`clint idle` says what is set. The scene moves for five minutes, then holds
+still, which costs nothing. It takes the screen only where it can give it back
+exactly; more on that in
+[`adapters/codex/README.md`](adapters/codex/README.md).
+
 When a scene does not show, start with:
 
 ```
