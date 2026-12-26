@@ -16,7 +16,7 @@ const SCENE = USAGE.replace('/clint', 'clint')
 
 const HELP = `clint: scenes for the terminal.
 
-  clint scene [xmas|winter|chatsubo|off] [light|normal|heavy]
+  ${SCENE.replace('Usage: ', '')}
                                   pick the scene and how thick it falls;
                                   with no words, say what is showing
   clint wrap <command> [args...]  run a program with the scene falling around it

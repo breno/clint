@@ -1,10 +1,9 @@
 import { FALLS, NAMES, SCENES, isFall, isScene } from '../scenes.ts'
-import type { Fall, Scene, SceneName } from '../../types'
-import type { Cell } from './cells.ts'
-import { LIGHTS_FRAME_MS, LIGHTS_INKS, lights } from './lights.ts'
-import { NEON_FRAME_MS, NEON_INKS, neon } from './neon.ts'
-import { STREET_INKS, dropsIn, street } from './street.ts'
-import { flakesIn, weather } from './weather.ts'
+import type { Scene, SceneName } from '../scenes.ts'
+import type { Fall } from '../../types'
+import type { Drawing } from './spec.ts'
+
+export { SNOW_INKS } from './weather.ts'
 
 /**
  * What is showing, and the cells to draw for it: all a host needs that draws
@@ -18,12 +17,6 @@ export const NOTHING: Showing = { scene: 'off', fall: 'normal' }
 
 /** How often a scene moves on. */
 export const FRAME_MS = 100
-
-/** Far to near, for a dark and for a light theme: the far flakes are the faint ones. */
-export const SNOW_INKS = {
-  dark: ['#4a5261', '#8791a3', '#e8ecf3'],
-  light: ['#c3c9d4', '#8b94a5', '#3f4654'],
-} as const
 
 export const USAGE = `Usage: /clint scene [${[...NAMES, 'off'].join('|')}] [${FALLS.join('|')}]`
 
@@ -47,49 +40,26 @@ export function backdropOf(
   rows: number,
   ms: number,
   isDark: boolean,
-): { cells: Cell[]; inks: readonly string[] } {
-  const amount = SCENES[showing.scene].amounts[showing.fall]
-  if (showing.scene === 'chatsubo') {
-    return {
-      cells: street(columns, rows, ms, dropsIn(columns, rows, amount), amount),
-      inks: STREET_INKS,
-    }
-  }
+): Drawing {
+  const { amounts, backdrop } = SCENES[showing.scene]
+  const amount = amounts[showing.fall]
 
   return {
-    cells: weather(
-      columns,
-      rows,
-      ms,
-      flakesIn(columns, rows, amount),
-      showing.scene === 'winter',
-    ),
-    inks: isDark ? SNOW_INKS.dark : SNOW_INKS.light,
+    cells: backdrop.cells(columns, rows, ms, backdrop.count(columns, rows, amount), amount),
+    inks: isDark ? backdrop.inks : (backdrop.lightInks ?? backdrop.inks),
   }
 }
 
 /** The rows a scene's strip takes; none for a scene without one, or for no scene. */
 export function stripRowsOf(scene: Scene): number {
-  return scene === 'off' ? 0 : SCENES[scene].bandRows
+  return scene === 'off' ? 0 : (SCENES[scene].strip?.rows ?? 0)
 }
 
 /** A scene's strip after `ms`, across `columns`, and the colors of its inks. */
-export function stripOf(
-  scene: SceneName,
-  columns: number,
-  ms: number,
-): { cells: Cell[]; inks: readonly string[] } {
-  if (scene === 'chatsubo') {
-    return {
-      cells: neon(columns, Math.floor(ms / NEON_FRAME_MS)),
-      inks: NEON_INKS,
-    }
-  }
-  if (scene === 'xmas') {
-    return { cells: lights(columns, ms / LIGHTS_FRAME_MS), inks: LIGHTS_INKS }
-  }
+export function stripOf(scene: SceneName, columns: number, ms: number): Drawing {
+  const { strip } = SCENES[scene]
 
-  return { cells: [], inks: [] }
+  return strip ? { cells: strip.cells(columns, ms), inks: strip.inks } : { cells: [], inks: [] }
 }
 
 /** One line on what is showing. */

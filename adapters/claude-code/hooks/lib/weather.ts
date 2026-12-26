@@ -2,8 +2,15 @@ import { TICK_MS, noise } from './cells.ts'
 import type { Cell } from './cells.ts'
 import { CELLS_A_DROP, rainfall } from './rain.ts'
 import { CELLS_A_FLAKE, snowfall } from './snow.ts'
+import type { Backdrop } from './spec.ts'
 
 const SEED = 0x3e47
+
+/** Far to near, for a dark and for a light theme: the far flakes are the faint ones. */
+export const SNOW_INKS = {
+  dark: ['#4a5261', '#8791a3', '#e8ecf3'],
+  light: ['#c3c9d4', '#8b94a5', '#3f4654'],
+} as const
 
 /** How long one spell of weather lasts, the turn into the next one included. */
 export const SPELL_MS = 120_000
@@ -58,4 +65,18 @@ export function weather(
     ...snowfall(columns, rows, tick, flakes),
     ...rainfall(columns, rows, tick, drops),
   ]
+}
+
+/**
+ * Snow as a scene's backdrop. With `isChanging` it is the kind that turns to
+ * rain now and then. In Claude Code it takes the theme's own greys.
+ */
+export function snowing(isChanging: boolean): Backdrop {
+  return {
+    count: flakesIn,
+    cells: (columns, rows, ms, count) => weather(columns, rows, ms, count, isChanging),
+    inks: SNOW_INKS.dark,
+    lightInks: SNOW_INKS.light,
+    themeInks: ['subtle', 'inactive', 'text'],
+  }
 }

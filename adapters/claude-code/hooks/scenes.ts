@@ -1,78 +1,21 @@
-import type { Fall, Scene, SceneName } from '../types'
+import type { Fall } from '../types'
+import type { SceneSpec } from './lib/spec.ts'
+import { chatsubo } from './scenes/chatsubo/scene.ts'
+import { winter } from './scenes/winter/scene.ts'
+import { xmas } from './scenes/xmas/scene.ts'
+
+export type { SceneSpec } from './lib/spec.ts'
 
 /**
- * What a scene is made of, beside the two drawings `register.tsx` names for it
- * (a surface module's path has to be spelled there, as a literal).
+ * Every scene there is, in the order they are offered. A scene is its folder
+ * under `scenes/` and its line here: its name is the one it has in this list.
  */
-export type SceneSpec = {
-  /** The one line `/clint` says of it. */
-  about: string
-  /** The share of the window's cells its backdrop fills, for each fall. */
-  amounts: Record<Fall, number>
-  /** The rows its strip above the prompt takes; 0 for a scene with none. */
-  bandRows: number
-  /** What the spinner says in place of its own word; empty to leave it. */
-  doing: readonly string[]
-  /** What a finished turn says in place of its own word; empty to leave it. */
-  done: readonly string[]
-}
+export const SCENES = { xmas, winter, chatsubo } satisfies Record<string, SceneSpec>
 
-export const SCENES: Record<SceneName, SceneSpec> = {
-  xmas: {
-    about: 'snow, lights above the prompt, festive words',
-    amounts: { light: 0.15, normal: 0.28, heavy: 0.5 },
-    bandRows: 2,
-    doing: [
-      'Decking the halls',
-      'Jingling',
-      'Checking the list twice',
-      'Wrapping presents',
-      'Hanging stockings',
-      'Feeding the reindeer',
-      'Roasting chestnuts',
-      'Untangling the lights',
-      'Icing gingerbread',
-      'Dashing through the snow',
-    ],
-    done: ['Sleighed', 'Jingled', 'Unwrapped', 'Caroled', 'Mulled', 'Merrymade'],
-  },
-  winter: {
-    about: 'snow that turns to rain now and then, wintry words',
-    amounts: { light: 0.15, normal: 0.28, heavy: 0.5 },
-    bandRows: 0,
-    doing: [
-      'Shoveling the drive',
-      'Stoking the fire',
-      'Salting the steps',
-      'Scraping the windshield',
-      'Waxing the skis',
-      'Layering up',
-      'Brewing cocoa',
-      'Watching it come down',
-    ],
-    done: ['Thawed', 'Shoveled', 'Hibernated', 'Frosted', 'Snowed in', 'Bundled up'],
-  },
-  chatsubo: {
-    about: 'neon rain, a bar sign above the prompt, console-cowboy words',
-    amounts: { light: 0.15, normal: 0.3, heavy: 0.55 },
-    bandRows: 2,
-    doing: [
-      'Jacking in',
-      'Cutting ice',
-      'Riding the grid',
-      'Fencing hot RAM',
-      'Splicing the feed',
-      'Ghosting the trace',
-      'Tuning the dead channel',
-      'Pouring a draft',
-      'Wiping down the bar',
-      'Bribing the bartender',
-      'Dodging black ice',
-      'Burning chrome',
-    ],
-    done: ['Jacked in', 'Flatlined', 'Iced', 'Decked', 'Spliced', 'Ghosted'],
-  },
-}
+/** A scene the person can switch to. */
+export type SceneName = keyof typeof SCENES
+/** What is showing: one scene at a time, or none. */
+export type Scene = SceneName | 'off'
 
 export const NAMES = Object.keys(SCENES) as SceneName[]
 export const FALLS: readonly Fall[] = ['light', 'normal', 'heavy']

@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { SCENES } from './scenes'
+import { NAMES, SCENES } from './scenes'
+import type { SceneName } from './scenes'
 
 const UNDERLAY = {
   plugin: 'clint',
@@ -60,7 +61,7 @@ function engine(on: On, stored?: Record<string, unknown>) {
 
 /** `/<command> <args>` as the person typing it. */
 function typed(
-  command: 'clint' | 'xmas' | 'winter' | 'chatsubo',
+  command: 'clint' | SceneName,
   args = '',
   isFullscreen = true,
 ) {
@@ -113,8 +114,11 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
     'Scene: chatsubo. Fall: heavy.',
   )
   const rain = await $.ui.mount(UNDERLAY)
-  expect((await rain.find({ type: 'Client' }))?.props.key).toBe('rain')
-  expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({ amount: 0.55 })
+  expect((await rain.find({ type: 'Client' }))?.props.key).toBe('chatsubo')
+  expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({
+    scene: 'chatsubo',
+    amount: 0.55,
+  })
   await rain.unmount()
 
   // A fall alone keeps the scene, and a scene alone keeps the fall.
@@ -124,8 +128,8 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas. Fall: light.')
   const snow = await $.ui.mount(UNDERLAY)
   expect((await snow.find({ type: 'Client' }))?.props.props).toEqual({
+    scene: 'xmas',
     amount: 0.15,
-    isChanging: false,
   })
   await snow.unmount()
 
@@ -157,10 +161,13 @@ test('a session opens on the scene and the fall the last one left', async ($, on
   await $.session.start(START)
 
   const rain = await $.ui.mount(UNDERLAY)
-  expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({ amount: 0.55 })
+  expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({
+    scene: 'chatsubo',
+    amount: 0.55,
+  })
   await rain.unmount()
   const sign = await $.ui.mount(BAND)
-  expect((await sign.find({ type: 'Client' }))?.props.key).toBe('neon')
+  expect((await sign.find({ type: 'Client' }))?.props.props).toEqual({ scene: 'chatsubo' })
   await sign.unmount()
 })
 
@@ -183,8 +190,8 @@ test('xmas hangs its lights above the prompt, and they twinkle', async ($, on) =
   engine(on, { scene: 'xmas' })
   await $.session.start(START)
   const ui = await $.ui.mount(BAND)
-  await ui.resize({ columns: 75, rows: 2, in: 'lights' })
-  const frame = async () => JSON.stringify(await ui.drawn({ in: 'lights' }))
+  await ui.resize({ columns: 75, rows: 2, in: 'xmas' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'xmas' }))
 
   const first = await frame()
   // One bulb for each whole sag of six columns.
@@ -203,14 +210,14 @@ test('xmas snows, rests in the background, and never turns to rain', async ($, o
   engine(on, { scene: 'xmas' })
   await $.session.start(START)
   const ui = await $.ui.mount(UNDERLAY)
-  await ui.resize({ ...WINDOW, in: 'weather' })
-  const frame = async () => JSON.stringify(await ui.drawn({ in: 'weather' }))
+  await ui.resize({ ...WINDOW, in: 'xmas' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'xmas' }))
 
   const first = await frame()
   expect(first).toMatch(FLAKE)
   expect(first).toMatch(/[\u2745\u2746]/)
   // One row of text a row of the window.
-  const rows = (await ui.drawn({ in: 'weather' })) as { children?: unknown[] }
+  const rows = (await ui.drawn({ in: 'xmas' })) as { children?: unknown[] }
   expect(rows.children).toHaveLength(24)
   await ui.advance(1000)
   expect(await frame()).not.toBe(first)
@@ -232,8 +239,8 @@ test('winter is snow that turns to rain and back, with no lights', async ($, on)
   engine(on, { scene: 'winter' })
   await $.session.start(START)
   const ui = await $.ui.mount(UNDERLAY)
-  await ui.resize({ ...WINDOW, in: 'weather' })
-  const frame = async () => JSON.stringify(await ui.drawn({ in: 'weather' }))
+  await ui.resize({ ...WINDOW, in: 'winter' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'winter' }))
 
   // It opens on snow.
   expect(await frame()).toMatch(/[\u2745\u2746]/)
@@ -257,13 +264,13 @@ test('chatsubo rains, with static rolling down as it tunes in', async ($, on) =>
   engine(on, { scene: 'chatsubo' })
   await $.session.start(START)
   const ui = await $.ui.mount(UNDERLAY)
-  await ui.resize({ ...WINDOW, in: 'rain' })
-  const frame = async () => JSON.stringify(await ui.drawn({ in: 'rain' }))
+  await ui.resize({ ...WINDOW, in: 'chatsubo' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'chatsubo' }))
 
   const first = await frame()
   expect(first).toMatch(DROP)
   expect(first).toMatch(STATIC)
-  const rows = (await ui.drawn({ in: 'rain' })) as { children?: unknown[] }
+  const rows = (await ui.drawn({ in: 'chatsubo' })) as { children?: unknown[] }
   expect(rows.children).toHaveLength(24)
 
   // The band has left the foot of the window, and the rain goes on.
@@ -285,9 +292,9 @@ test('light rain has no static', async ($, on) => {
   engine(on, { scene: 'chatsubo', fall: 'light' })
   await $.session.start(START)
   const ui = await $.ui.mount(UNDERLAY)
-  await ui.resize({ ...WINDOW, in: 'rain' })
+  await ui.resize({ ...WINDOW, in: 'chatsubo' })
 
-  const first = JSON.stringify(await ui.drawn({ in: 'rain' }))
+  const first = JSON.stringify(await ui.drawn({ in: 'chatsubo' }))
   expect(first).toMatch(DROP)
   expect(first).not.toMatch(STATIC)
   await ui.unmount()
@@ -297,16 +304,16 @@ test('a heavy fall in a very large window still fits one drawing', async ($, on)
   engine(on, { scene: 'chatsubo', fall: 'heavy' })
   await $.session.start(START)
   const rain = await $.ui.mount(UNDERLAY)
-  await rain.resize({ columns: 500, rows: 200, in: 'rain' })
-  const wet = JSON.stringify(await rain.drawn({ in: 'rain' }))
+  await rain.resize({ columns: 500, rows: 200, in: 'chatsubo' })
+  const wet = JSON.stringify(await rain.drawn({ in: 'chatsubo' }))
   expect(wet).toMatch(DROP)
   expect(wet.length).toBeLessThan(100_000)
   await rain.unmount()
 
   await $.command.run(typed('xmas'))
   const snow = await $.ui.mount(UNDERLAY)
-  await snow.resize({ columns: 500, rows: 200, in: 'weather' })
-  const white = JSON.stringify(await snow.drawn({ in: 'weather' }))
+  await snow.resize({ columns: 500, rows: 200, in: 'xmas' })
+  const white = JSON.stringify(await snow.drawn({ in: 'xmas' }))
   expect(white).toMatch(FLAKE)
   expect(white.length).toBeLessThan(100_000)
   await snow.unmount()
@@ -316,11 +323,11 @@ test('chatsubo lights its sign above the prompt, and the sign flickers', async (
   engine(on, { scene: 'chatsubo' })
   await $.session.start(START)
   const ui = await $.ui.mount(BAND)
-  await ui.resize({ columns: 75, rows: 2, in: 'neon' })
-  const frame = async () => JSON.stringify(await ui.drawn({ in: 'neon' }))
+  await ui.resize({ columns: 75, rows: 2, in: 'chatsubo' })
+  const frame = async () => JSON.stringify(await ui.drawn({ in: 'chatsubo' }))
 
   const first = await frame()
-  const words = textOf(await ui.drawn({ in: 'neon' }))
+  const words = textOf(await ui.drawn({ in: 'chatsubo' }))
   expect(words).toContain('C H A T S U B O')
   expect(words).toContain('B A R')
   expect(words).toContain('OPEN')
@@ -334,8 +341,8 @@ test('chatsubo lights its sign above the prompt, and the sign flickers', async (
   expect(await frame()).toBe(resting)
 
   // Too narrow for any word of it to read, it draws nothing.
-  await ui.resize({ columns: 8, rows: 2, in: 'neon' })
-  expect(textOf(await ui.drawn({ in: 'neon' }))).toBe('')
+  await ui.resize({ columns: 8, rows: 2, in: 'chatsubo' })
+  expect(textOf(await ui.drawn({ in: 'chatsubo' }))).toBe('')
   await ui.unmount()
 })
 

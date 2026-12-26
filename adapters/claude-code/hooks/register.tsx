@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
-import type { Fall, Scene, SceneName } from '../types'
-import { USAGE, asked, describe } from './lib/showing.ts'
+import { USAGE, asked, describe, stripRowsOf } from './lib/showing.ts'
 import { FALLS, NAMES, SCENES, isFall, isScene, pick } from './scenes'
+import type { Scene, SceneName } from './scenes'
 
 /** Kept in the store, so that the next session opens on the scene this one left. */
 const SCENE_KEY = 'scene'
@@ -15,6 +15,7 @@ const BACKDROP_HINT =
 /** A turn that runs long moves on to its scene's next word this often. */
 const WORD_MS = 30_000
 
+/** A word in the state, since the plugin's contract cannot name the scenes: read through `showing`. */
 const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
 const fall = atom({ plugin: 'clint', key: 'fall' } as const, 'normal')
 const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
@@ -22,19 +23,26 @@ const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
 type Dollar = Parameters<Hook<'command.run'>>[0]
 type Typed = Parameters<Hook<'command.run'>>[1]
 
+/** What is showing: nothing, where the state holds a word that is no scene's name. */
+async function showing($: Dollar): Promise<Scene> {
+  const kept = await read($, scene)
+
+  return isScene(kept) ? kept : 'off'
+}
+
 /** Shows `wanted` and keeps it for the next session. */
 async function show($: Dollar, wanted: Scene): Promise<void> {
   await update($, scene, () => wanted)
   await $.store.set(SCENE_KEY, wanted)
 }
 
-/** `/xmas`, `/winter`, `/chatsubo`: the scene of that name on or off, whatever was showing. */
+/** A scene's shortcut, `/xmas` for one: the scene of that name on or off, whatever was showing. */
 async function toggle($: Dollar, e: Typed, name: SceneName) {
   const word = e.args.trim().toLowerCase()
   if (word !== '' && word !== 'on' && word !== 'off') {
     return { text: `Usage: /${name} [on|off]`, isTextDisplayOnly: true } as const
   }
-  const now = await read($, scene)
+  const now = await showing($)
   const isOn = word === '' ? now !== name : word === 'on'
   // Turning one scene off leaves another that is showing where it is.
   if (isOn || now === name) {
@@ -43,7 +51,7 @@ async function toggle($: Dollar, e: Typed, name: SceneName) {
   const hint = isOn && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
 
   return {
-    text: `${describe({ scene: await read($, scene), fall: await read($, fall) })}${hint}`,
+    text: `${describe({ scene: await showing($), fall: await read($, fall) })}${hint}`,
     isTextDisplayOnly: true,
   } as const
 }
@@ -66,27 +74,15 @@ export const register: Register = on => {
     })
     // A shortcut whose name is taken is left out: `/clint scene` still reaches its scene.
     const refused = (error: unknown) => $.ui.log(`clint: a shortcut is left out: ${String(error)}`)
-    await $.command
-      .register({
-        name: 'xmas',
-        description: `The xmas scene: ${SCENES.xmas.about}`,
-        argumentHint: '[on|off]',
-      })
-      .catch(refused)
-    await $.command
-      .register({
-        name: 'winter',
-        description: `The winter scene: ${SCENES.winter.about}`,
-        argumentHint: '[on|off]',
-      })
-      .catch(refused)
-    await $.command
-      .register({
-        name: 'chatsubo',
-        description: `The chatsubo scene: ${SCENES.chatsubo.about}`,
-        argumentHint: '[on|off]',
-      })
-      .catch(refused)
+    for (const name of NAMES) {
+      await $.command
+        .register({
+          name,
+          description: `The ${name} scene: ${SCENES[name].about}`,
+          argumentHint: '[on|off]',
+        })
+        .catch(refused)
+    }
     // Started here, as work that outlives this dispatch. With no scene showing it writes nothing.
     $.clock.every(WORD_MS, () => {
       void read($, scene).then(now =>
@@ -99,7 +95,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'clint' }, async ($, e) => {
     const words = e.args.toLowerCase()
-    const now = { scene: await read($, scene), fall: await read($, fall) }
+    const now = { scene: await showing($), fall: await read($, fall) }
     // The same words as on every other host: `scene` may be left out.
     const wanted = asked(words, now)
     if (wanted === 'usage') {
@@ -125,37 +121,28 @@ export const register: Register = on => {
     return { text: `${describe(wanted)}${kept}${hint}`, isTextDisplayOnly: true }
   })
 
-  on('command.run', { command: 'xmas' }, ($, e) => toggle($, e, 'xmas'))
-  on('command.run', { command: 'winter' }, ($, e) => toggle($, e, 'winter'))
-  on('command.run', { command: 'chatsubo' }, ($, e) => toggle($, e, 'chatsubo'))
+  for (const name of NAMES) {
+    on('command.run', { command: name }, ($, e) => toggle($, e, name))
+  }
 
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
-    const now = await read($, scene)
+    const now = await showing($)
     if (now === 'off' || e.surface !== 'terminal') {
       return next(e)
     }
     const amount = SCENES[now].amounts[await read($, fall)]
     const { Box, Client } = $.ui.resolve(e)
 
+    // Keyed by the scene, so that each one starts its own clock.
     return (
       <Box>
-        {now === 'chatsubo' ? (
-          <Client
-            key="rain"
-            module="./chatsubo/rain-client.ts"
-            props={{ amount }}
-            width="100%"
-            height="100%"
-          />
-        ) : (
-          <Client
-            key="weather"
-            module="./winter/weather-client.ts"
-            props={{ amount, isChanging: now === 'winter' }}
-            width="100%"
-            height="100%"
-          />
-        )}
+        <Client
+          key={now}
+          module="./backdrop-client.ts"
+          props={{ scene: now, amount }}
+          width="100%"
+          height="100%"
+        />
       </Box>
     )
   })
@@ -164,8 +151,8 @@ export const register: Register = on => {
     if (e.surface !== 'terminal' || e.props.hasSurvey) {
       return next(e)
     }
-    const now = await read($, scene)
-    const rows = now === 'off' ? 0 : SCENES[now].bandRows
+    const now = await showing($)
+    const rows = stripRowsOf(now)
     if (rows === 0 || e.props.maxRows < rows) {
       return next(e)
     }
@@ -173,29 +160,19 @@ export const register: Register = on => {
 
     return (
       <Box>
-        {now === 'chatsubo' ? (
-          <Client
-            key="neon"
-            module="./chatsubo/neon-client.ts"
-            props={null}
-            width={e.props.bodyColumns}
-            height={rows}
-          />
-        ) : (
-          <Client
-            key="lights"
-            module="./xmas/lights-client.ts"
-            props={null}
-            width={e.props.bodyColumns}
-            height={rows}
-          />
-        )}
+        <Client
+          key={now}
+          module="./strip-client.ts"
+          props={{ scene: now }}
+          width={e.props.bodyColumns}
+          height={rows}
+        />
       </Box>
     )
   })
 
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    const now = await read($, scene)
+    const now = await showing($)
     const words = now === 'off' ? [] : SCENES[now].doing
     if (e.surface !== 'terminal' || words.length === 0) {
       return next(e)
@@ -206,7 +183,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
-    const now = await read($, scene)
+    const now = await showing($)
     const words = now === 'off' ? [] : SCENES[now].done
     if (words.length === 0) {
       return next(e)

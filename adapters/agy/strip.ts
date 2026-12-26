@@ -1,16 +1,15 @@
 import { SCENES, pick } from '../claude-code/hooks/scenes.ts'
-import type { Fall } from '../claude-code/types'
 import type { Cell } from '../claude-code/hooks/lib/cells.ts'
-import { SNOW_INKS, stripOf, stripRowsOf } from '../claude-code/hooks/lib/showing.ts'
+import { stripOf } from '../claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
-import { weather } from '../claude-code/hooks/lib/weather.ts'
 import { penOf } from '../../cli/ink.ts'
 import type { Depth } from '../../cli/ink.ts'
 
 /**
  * A scene as agy's status line shows it: a few lines of text, each cell in its
- * ink's color. The status line is the one place agy lets a scene draw, so
- * `winter`, which has no strip anywhere else, gets a row of its flakes here.
+ * ink's color. The status line is the one place agy lets a scene draw, so a
+ * scene with no strip, as `winter` is, shows here the one row it keeps for a
+ * status line.
  */
 
 /** What the status line is drawn for. */
@@ -31,11 +30,6 @@ export type Moment = {
 
 /** Every line ends on this: no color runs on past it, and a row with nothing on it is still sent as a row. */
 const RESET = '\x1b[0m'
-
-/** The flakes in winter's row for each column of it, when the whole of the fall's share does. */
-const FLAKES_A_COLUMN = 0.5
-/** They fall this many times slower than the backdrop's: a line run a few times a second still shows each one sink. */
-const DRIFT_SLOW = 4
 
 /** A turn that runs long moves on to its scene's next word this often. */
 const WORD_MS = 30_000
@@ -95,21 +89,11 @@ export function painted(
   })
 }
 
-/** Winter's one row: the flakes of its backdrop, and its rain in the spells that it rains. */
-function drift(fall: Fall, columns: number, ms: number, isDark: boolean): Strip {
-  const count = Math.round(columns * FLAKES_A_COLUMN * SCENES.winter.amounts[fall])
-
-  return {
-    cells: weather(columns, 1, ms / DRIFT_SLOW, count, true),
-    inks: isDark ? SNOW_INKS.dark : SNOW_INKS.light,
-    rows: 1,
-  }
-}
-
 /**
  * What the status line says at this moment: the scene's strip and, beside it
  * while a turn runs, the scene's word. Nothing for no scene, and nothing where
- * the terminal is too narrow for any of the strip.
+ * the terminal is too narrow for any of the strip. A scene with neither a
+ * strip nor a row for a status line says its word alone.
  */
 export function statusOf(moment: Moment): string {
   const { columns, ms, isDark } = moment
@@ -117,13 +101,22 @@ export function statusOf(moment: Moment): string {
   if (scene === 'off') {
     return ''
   }
+  const { amounts, doing, row, strip: band } = SCENES[scene]
+  // The row a scene keeps for a status line stands in for the strip it does not have.
+  const own = band ? undefined : row
   const strip = (width: number): Strip =>
-    scene === 'winter'
-      ? drift(fall, width, ms, isDark)
-      : { ...stripOf(scene, width, ms), rows: stripRowsOf(scene) }
-  const word = moment.isWorking
-    ? `${pick(SCENES[scene].doing, moment.conversation, Math.floor(ms / WORD_MS))}\u2026`
-    : ''
+    own
+      ? { ...own(width, ms, amounts[fall], isDark), rows: 1 }
+      : { ...stripOf(scene, width, ms), rows: band?.rows ?? 0 }
+  const word =
+    moment.isWorking && doing.length > 0
+      ? `${pick(doing, moment.conversation, Math.floor(ms / WORD_MS))}\u2026`
+      : ''
+  if (!band && !own) {
+    const letters = [...word].map((glyph, x) => ({ x, y: 0, glyph, ink: 0 }))
+
+    return word === '' ? '' : painted(letters, [WORD_INK], columns, 1, moment.depth).join('\n')
+  }
   const room = columns - GAP - word.length
   if (word === '' || room < FEWEST_BESIDE_WORD) {
     const { cells, inks, rows } = strip(columns)
@@ -132,11 +125,10 @@ export function statusOf(moment: Moment): string {
   }
 
   const { cells, inks, rows } = strip(room)
-  // Winter's row is as wide as it is given; a sign or a wire ends where its last cell does.
-  const end =
-    scene === 'winter'
-      ? room
-      : Math.max(0, ...cells.filter(({ y }) => y === 0).map(({ x }) => x + 1))
+  // A scene's own row is as wide as it is given; a sign or a wire ends where its last cell does.
+  const end = own
+    ? room
+    : Math.max(0, ...cells.filter(({ y }) => y === 0).map(({ x }) => x + 1))
   const letters = [...word].map((glyph, index) => ({
     x: end + GAP + index,
     y: 0,

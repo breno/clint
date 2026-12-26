@@ -1,5 +1,5 @@
-import { noise } from './cells.ts'
-import type { Cell } from './cells.ts'
+import { noise } from '../../lib/cells.ts'
+import type { Cell } from '../../lib/cells.ts'
 
 export const NEON_FRAME_MS = 150
 /** The sign, and under it what the wet ground gives back. */

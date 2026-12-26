@@ -12,8 +12,8 @@ import { readState } from '../../cli/state.ts'
  * by running this. It turns what was typed into the words `clint scene` takes,
  * and leaves the switching, and what to say of it, to that command.
  *
- *   node switch.ts [scene] [xmas|winter|chatsubo|off] [light|normal|heavy]
- *   node switch.ts toggle <xmas|winter|chatsubo>
+ *   node switch.ts [scene] [<a scene's name>|off] [light|normal|heavy]
+ *   node switch.ts toggle <a scene's name>
  */
 
 /** The `clint` command line, which keeps the scene for every program that reads it. */
