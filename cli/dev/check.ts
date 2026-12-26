@@ -170,6 +170,12 @@ async function fallsAround(own: Own, run: Run, showing: Showing, name: string): 
     await sleep(100)
     first = await look()
   }
+  // A drop beside text the program has only just written goes with the wrapper's next frames.
+  const soon = performance.now() + CLEAR_MS
+  while (first.verdict.touching.length > 0 && performance.now() < soon) {
+    await sleep(100)
+    first = await look()
+  }
   await sleep(MOVE_MS)
   const second = await look()
   for (const [index, { capture, verdict }] of [first, second].entries()) {
