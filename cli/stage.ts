@@ -48,6 +48,8 @@ export class Stage {
   private readonly options: StageOptions
   private showing: Showing = NOTHING
   private readonly painted = new Map<number, Drop>()
+  /** What each ink is drawn in: the scenes have a handful between them. */
+  private readonly pens = new Map<string, string>()
   /** The program wrote since the last frame: what is painted may have been written over. */
   private isUnsure = false
   /** What goes around a drawing to leave the cursor and colors as the program has them now. */
@@ -318,7 +320,13 @@ export class Stage {
 
   /** What an ink is drawn in. With no color to draw in, faint: a backdrop is to stay behind what is read. */
   private inkOf(hex: string): string {
-    return penOf(hex, this.options.depth) || '2'
+    let pen = this.pens.get(hex)
+    if (pen === undefined) {
+      pen = penOf(hex, this.options.depth) || '2'
+      this.pens.set(hex, pen)
+    }
+
+    return pen
   }
 
   /** The scene to show from now on. Turning it off takes the paint away at once. */
