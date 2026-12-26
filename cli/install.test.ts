@@ -303,6 +303,26 @@ test('a Node that is too old stops it before anything is fetched', () => {
   assert.ok(!existsSync(clone))
 })
 
+test('as root in somebody else’s home it stops before anything is written', { skip: process.getuid?.() === 0 }, () => {
+  const { home, clone, link, calls, run } = place('root')
+  // Being root is said by a stand-in. /usr is root's, so to this test it is somebody else's.
+  const root = join(home, 'root')
+  mkdirSync(root)
+  writeFileSync(join(root, 'id'), '#!/bin/sh\necho 0\n')
+  chmodSync(join(root, 'id'), 0o755)
+  const PATH = `${root}:${join(home, '..', 'tools')}:/usr/bin:/bin`
+  const { status, stderr } = run({ PATH, HOME: '/usr', CLINT_HOME: clone, CLINT_BIN: join(home, '.local', 'bin') })
+
+  assert.equal(status, 1)
+  assert.match(stderr, /this is root, and \/usr is somebody else's home\. Run it as yourself, without sudo/)
+  assert.ok(!existsSync(clone) && !existsSync(link))
+  assert.deepEqual(calls(), [])
+
+  // Root in a home of its own, as in a container, is no different from anybody else.
+  assert.equal(run({ PATH }).status, 0)
+  assert.ok(lstatSync(link).isSymbolicLink())
+})
+
 test('it fetches from this repository and nowhere else', () => {
   const places = readFileSync(INSTALLER, 'utf8').match(/[a-z]+:\/\/[^\s"'`)}]+/g) ?? []
 

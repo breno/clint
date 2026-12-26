@@ -14,9 +14,10 @@
 #      Code's own command.
 #   5. Says what is left to do by hand for each other program it finds.
 #
-# It asks for no password, runs nothing as root, and edits no settings file
-# itself. CLINT_HOME names another folder for the clone, and CLINT_BIN another
-# for the link.
+# It asks for no password, needs no root, and edits no settings file itself. Run
+# as root in somebody else's home, as sudo can have it, it stops at once.
+# CLINT_HOME names another folder for the clone, and CLINT_BIN another for the
+# link.
 
 set -eu
 
@@ -97,6 +98,12 @@ FRAMES
 # All of it is in one function, called on the last line: a download that was
 # cut short then runs nothing.
 main() {
+  # sudo can leave HOME as it was. The files would then be root's in a person's own folders, where
+  # that person could not change them, and the git, npm and claude found on the PATH would run as root.
+  if [ "$(id -u)" = 0 ] && [ ! -O "$HOME" ]; then
+    fail "this is root, and $HOME is somebody else's home. Run it as yourself, without sudo."
+  fi
+
   home="${CLINT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/clint}"
   bin="${CLINT_BIN:-$HOME/.local/bin}"
 
