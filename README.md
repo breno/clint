@@ -63,7 +63,7 @@ backdrop, `clint wrap` draws it from outside:
 | OpenCode | ✅ | ✅ above the prompt, or at the window's foot | ❌ | `/clint` |
 | Antigravity CLI | ✅ with `clint wrap agy` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
 | Cursor/Grok Build | ✅ with `clint wrap grok` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
-| Codex | ✅ with `clint wrap codex` | ❌ | ❌ | `!clint scene ...` |
+| Codex | ✅ with `clint wrap codex` | ✅ in the footer | ✅ in the footer | `!clint scene ...` |
 | Any other terminal program | ✅ with `clint wrap <command>` | ❌ | ❌ | `clint scene ...` in another terminal |
 
 ## Install
@@ -176,10 +176,18 @@ clint wrap codex
 ```
 
 `alias codex='clint wrap codex'` in your shell's profile does it every time.
-Since 0.178.0 (December 2026) Codex can show a custom footer from an MCP
-server, picked with `/statusline`. clint does not draw there yet, so Codex
-shows the backdrop only. More in
-[`adapters/codex/README.md`](adapters/codex/README.md).
+
+For the strip and the words, Codex 0.178.0 or later (December 2026) can show a
+footer that an MCP server gives it. Add clint's, by the path of your clone:
+
+```
+codex mcp add clint -- node ~/.local/share/clint/adapters/codex/footer.ts
+```
+
+Then start Codex again, type `/statusline`, choose "Choose a status line
+provider", and pick `clint`. It takes the place of the line where Codex shows
+the model and the folder; "Default status line", in the same list, brings that
+back. More in [`adapters/codex/README.md`](adapters/codex/README.md).
 
 ### Antigravity CLI
 
@@ -292,7 +300,7 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
 - A program running under `clint wrap` shows the change within about a second.
 - A status line shows it when its program next draws the line. Antigravity
   CLI does that only while something happens in it, so the strip of an idle
-  one stands still.
+  one stands still. Codex draws its footer about once a second.
 - Under `clint wrap`, a scene can rest in the background only where the program
   has the terminal report the window's focus, as Codex does.
 - If `clint wrap` itself is killed with `kill -9`, it cannot put the terminal
@@ -313,6 +321,8 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   `agy plugin uninstall clint`.
 - Cursor/Grok Build: take the `[ui.status_line]` section out of
   `~/.grok/config.toml`, then `grok plugin uninstall clint`.
+- Codex: pick "Default status line" in `/statusline`, then
+  `codex mcp remove clint`.
 - The `clint` command: delete the link in `~/.local/bin`, the clone
   (`~/.local/share/clint` where the installer made it) and `~/.config/clint`,
   and take the `codex` alias out of your shell's profile if you added it.
@@ -335,6 +345,11 @@ Everything else stays out of that path:
 - **The status lines** in Antigravity CLI and Cursor/Grok Build are a small
   command that the program runs, and whose one line it shows. It never sees
   what you type either.
+- **The footer** in Codex is a small server that Codex runs on your machine and
+  asks for the footer. Codex tells it about the session each time: the folder,
+  the model, the usage, and the session's name, which can be the first prompt
+  you typed. It uses only the session's id and whether a turn is running, and
+  keeps nothing.
 
 So that nothing passing through the wrapper has anywhere to go, clint is kept
 small and closed:
@@ -375,7 +390,7 @@ then: in September 2026, OpenCode 2 stopped every plugin written for version 1.
 | OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.6 and 2.6.7 |
 | Antigravity CLI | 1.3.3 or later (October 2026) | 1.6.4 |
 | Cursor/Grok Build | 1.0.7 or later (August 2026); the words need 1.0.52 (October 2026) | `grok` 2.0.25 |
-| Codex | Any: `clint wrap codex` wraps it | 0.180.0 |
+| Codex | Any for `clint wrap codex`; the footer needs 0.178.0 (December 2026) | 0.180.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
 came out. For Antigravity CLI and Cursor/Grok Build, that version and the one
@@ -388,6 +403,9 @@ nothing of the program it runs, only what that program writes to the terminal.
 - By hand, on macOS: each program above (OpenCode 1 at 1.19.4 and Codex at
   0.166.0), the last three without signing in, and the installer, in a home
   folder of its own.
+- By hand, on macOS: the footer in Codex 0.180.0, not signed in, on an emulated
+  terminal, for every scene and with none. A command run with `!` and a turn
+  answered by a stand-in for the model both brought the word up.
 - On every push, on Linux (Ubuntu) and macOS, a second workflow runs the
   programs themselves, in the versions above, not signed in, on an emulated
   terminal. At the first screen of Codex, Claude Code, Antigravity CLI and
@@ -398,11 +416,12 @@ nothing of the program it runs, only what that program writes to the terminal.
 - Once a week, the same workflow runs on the newest version of each program, so
   that a version that breaks clint shows.
 
-Not checked: the wrapper and the status lines by eye on a real terminal, since
-they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
-session, so no slash command there has been run through a model; OpenCode and
-Cursor/Grok Build on Linux, past their first screens. The wrapper does not
-support Windows, and nothing else was checked there.
+Not checked: the wrapper, the status lines and Codex's footer by eye on a real
+terminal, since they were checked on emulated ones; a signed-in Codex,
+Antigravity or Grok session, so no slash command there has been run through a
+model; Codex's footer on Linux; OpenCode and Cursor/Grok Build on Linux, past
+their first screens. The wrapper does not support Windows, and nothing else was
+checked there.
 [`adapters/codex/README.md`](adapters/codex/README.md),
 [`adapters/agy/README.md`](adapters/agy/README.md) and
 [`adapters/grok/README.md`](adapters/grok/README.md) say more.
@@ -474,6 +493,13 @@ what Grok does its own way.
 
 ```
 node --test adapters/grok/*.test.ts               from the repository's root
+```
+
+Codex's footer is `adapters/codex/footer.ts`, and draws with that `strip.ts`
+too.
+
+```
+node --test adapters/codex/*.test.ts              from the repository's root
 ```
 
 ## License

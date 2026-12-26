@@ -3,16 +3,16 @@
 Scenes in `codex`, OpenAI's terminal coding agent. Codex gives a plugin no
 place for a backdrop, so the scene is drawn from outside: `clint wrap codex`
 runs Codex in a wrapper that paints the scene's backdrop into the cells Codex
-leaves blank.
+leaves blank. The strip and the words go in Codex's footer, which Codex draws
+itself. Either works without the other.
 
-| Scene | Backdrop |
-| --- | --- |
-| `xmas` | Steady snow |
-| `winter` | Snow that turns to rain in spells, and back |
-| `chatsubo` | Neon rain, with a band of static rolling down now and then |
+| Scene | Backdrop | Footer |
+| --- | --- | --- |
+| `xmas` | Steady snow | A strand of twinkling lights |
+| `winter` | Snow that turns to rain in spells, and back | One row of the same snow and rain |
+| `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection |
 
-Only the backdrop shows. The strip above the prompt and the words on the
-spinner are not drawn in Codex: see "What does not work".
+While a turn runs, the scene's word shows beside the strip.
 
 ## Install
 
@@ -38,6 +38,28 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
 
 To remove it, delete that link, the clone and `~/.config/clint`, and take the
 alias below out of your shell's profile if you added it.
+
+### The footer
+
+It needs Codex 0.178.0 or later (December 2026), and none of the packages above.
+Add clint's server by its full path in your clone; the installer's clone is
+`~/.local/share/clint`:
+
+```
+codex mcp add clint -- node ~/.local/share/clint/adapters/codex/footer.ts
+```
+
+Start Codex again, type `/statusline`, choose "Choose a status line provider",
+pick `clint`, and press Esc to close the menu. Codex keeps the choice.
+
+- It takes the place of the line where Codex shows the model and the folder.
+  To have that back, pick "Default status line" in the same list. With no scene
+  on, the footer is empty.
+- Codex passes on few of your environment variables. If you set
+  `XDG_CONFIG_HOME`, or `CLINT_THEME` for a light terminal, say so when you add
+  it: `codex mcp add clint --env CLINT_THEME=light -- node ...`.
+- To remove it, pick "Default status line", then `codex mcp remove clint`. The
+  other way round, Codex says "Status line unavailable" until you pick.
 
 ## Use
 
@@ -68,10 +90,11 @@ To switch while Codex runs:
   `--sandbox read-only`.
 - Or run `clint scene winter heavy` in another terminal.
 
-Either way the wrapper sees it within about a second, with no restart. The
-scene is kept in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME` where
-that is set), which the wrapper and the Antigravity status line read. Claude
-Code and OpenCode each keep their own.
+Either way the wrapper and the footer see it within about a second, with no
+restart. The scene is kept in `~/.config/clint/state.json` (under
+`$XDG_CONFIG_HOME` where that is set), which they and the status lines of the
+Antigravity CLI and Cursor/Grok Build read. Claude Code and OpenCode each keep
+their own.
 
 `light`, `normal` and `heavy` set how thick it falls. It starts at `normal`.
 
@@ -110,13 +133,25 @@ drawn faint, in the terminal's own color.
 - It exits with Codex's exit code. Run with its output piped, or from inside
   another `clint wrap`, it just runs the command.
 
+## What the footer does, and does not do
+
+- Codex runs `footer.ts` as an MCP server and asks it for the footer once a
+  second, so the lights change once a second. It opens no connection: it reads
+  the kept scene, and answers on its standard output.
+- Codex does not say how wide the footer is. The strip is 76 columns, which
+  fits a terminal of 80: on a wider one it ends there, and on a narrower one
+  Codex cuts it off with "…".
+- Codex shows one line of it, and not two, in a short window (14 rows did, 17
+  did not) and in the inline layout (`--no-alt-screen`): the wire without its
+  bulbs, or the sign without its reflection.
+- It costs no tokens. Its one tool is marked as not for the model, and what
+  Codex 0.180.0 sent with a prompt was as long with the footer as without.
+- It is a Node process that runs as long as Codex keeps the session, and took
+  50 to 90 MB of memory.
+- The words are in the footer only. Codex's own "Working" stays as it is.
+
 ## What does not work
 
-- **The strip and the words.** There is no strip of lights, no bar sign, no
-  word on the spinner. The wrapper could keep rows for a strip only by
-  rewriting where Codex draws, which it never does. Since 0.178.0 (December
-  2026) Codex can show a custom footer from an MCP server, picked with
-  `/statusline`; clint does not draw there yet.
 - **A window that changes size.** The terminal moves what is on it before the
   wrapper hears, drops included, and the wrapper cannot say where to. It
   paints nothing more until the program has cleared the screen. Codex, `vim`
@@ -165,14 +200,28 @@ On Linux (Ubuntu) and macOS, a workflow runs Codex 0.180.0 at its sign-in
 screen, alone and under the wrapper: with no scene the two screens match cell
 for cell, and with one only blank cells change, none within two cells of text.
 
-Not checked: by eye on a real terminal, where a terminal without synchronized
+The footer was checked on macOS with Codex 0.180.0, not signed in, on an
+emulated terminal:
+
+- Added and picked as above, it shows each scene in its colors, in 24-bit color
+  and in 256, and changes to another scene, or to none, while Codex runs.
+- The word shows during a command run with `!`, and during a turn answered by a
+  stand-in for the model on the same machine. It goes when the turn ends.
+- Under `clint wrap codex` it shows with the backdrop, which keeps falling.
+
+Not checked: the footer in a signed-in session, on Linux, or in a Codex older
+than 0.180.0; by eye on a real terminal, where a terminal without synchronized
 output may show the drawing in pieces; a signed-in session with a model
 answering; pictures and selections, which are as described above by design
 only. Windows is not supported.
 
 ## Develop
 
-Everything is in `cli/`. `clint.ts` is the command line, and `scene` and
+The footer is `footer.ts` here, and draws with the Antigravity adapter's
+`strip.ts`. `node --test adapters/codex/*.test.ts` from the repository's root
+runs the server and holds what it answers to Codex's limits.
+
+Everything else is in `cli/`. `clint.ts` is the command line, and `scene` and
 `help` run with nothing installed. `wrap.ts` finds the command and loads the
 rest only when there is a terminal to paint on.
 
