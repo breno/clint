@@ -14,6 +14,8 @@ const BACKDROP_HINT =
   ' Its backdrop shows in the fullscreen layout only: /tui fullscreen.'
 /** A turn that runs long moves on to its scene's next word this often. */
 const WORD_MS = 30_000
+/** What a shortcut takes after its name. */
+const ON_OFF = '[on|off]'
 
 /** A word in the state, since the plugin's contract cannot name the scenes: read through `showing`. */
 const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
@@ -34,6 +36,11 @@ async function showing($: Dollar): Promise<Scene> {
 async function show($: Dollar, wanted: Scene): Promise<void> {
   await update($, scene, () => wanted)
   await $.store.set(SCENE_KEY, wanted)
+}
+
+/** What the slash menu says of a scene's shortcut. */
+function saidOf(name: SceneName): string {
+  return `The ${name} scene: ${SCENES[name].about}`
 }
 
 /** A scene's shortcut, `/xmas` for one: the scene of that name on or off, whatever was showing. */
@@ -74,15 +81,11 @@ export const register: Register = on => {
     })
     // A shortcut whose name is taken is left out: `/clint scene` still reaches its scene.
     const refused = (error: unknown) => $.ui.log(`clint: a shortcut is left out: ${String(error)}`)
-    for (const name of NAMES) {
-      await $.command
-        .register({
-          name,
-          description: `The ${name} scene: ${SCENES[name].about}`,
-          argumentHint: '[on|off]',
-        })
-        .catch(refused)
-    }
+    // Each shortcut is spelled out, here and where it is answered below, so that Claude Code
+    // can read off this file which commands the plugin takes. A new scene adds a line to each.
+    await $.command.register({ name: 'xmas', description: saidOf('xmas'), argumentHint: ON_OFF }).catch(refused)
+    await $.command.register({ name: 'winter', description: saidOf('winter'), argumentHint: ON_OFF }).catch(refused)
+    await $.command.register({ name: 'chatsubo', description: saidOf('chatsubo'), argumentHint: ON_OFF }).catch(refused)
     // Started here, as work that outlives this dispatch. With no scene showing it writes nothing.
     $.clock.every(WORD_MS, () => {
       void read($, scene).then(now =>
@@ -121,9 +124,9 @@ export const register: Register = on => {
     return { text: `${describe(wanted)}${kept}${hint}`, isTextDisplayOnly: true }
   })
 
-  for (const name of NAMES) {
-    on('command.run', { command: name }, ($, e) => toggle($, e, name))
-  }
+  on('command.run', { command: 'xmas' }, ($, e) => toggle($, e, 'xmas'))
+  on('command.run', { command: 'winter' }, ($, e) => toggle($, e, 'winter'))
+  on('command.run', { command: 'chatsubo' }, ($, e) => toggle($, e, 'chatsubo'))
 
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     const now = await showing($)

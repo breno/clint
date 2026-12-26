@@ -43,11 +43,18 @@ const FLAKE = /['\u00b7.*\u2745\u2746\u273b]/
 const DROP = /[\u2575\u2577\u2502]/
 const STATIC = /[\u00b7\u2591]/
 
-/** Each hook here stands for the engine beneath the mod. It answers with the clock it keeps. */
-function engine(on: On, stored?: Record<string, unknown>) {
+/**
+ * Each hook here stands for the engine beneath the mod. It answers with the
+ * clock it keeps, and notes each command the mod registers in `registered`.
+ */
+function engine(on: On, stored?: Record<string, unknown>, registered: string[] = []) {
   const clock = mock.clock(on)
   mock.store(on, stored)
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('command.register', (_, e) => {
+    registered.push(e.name)
+
+    return { value: { command: e.name } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
@@ -186,13 +193,33 @@ test('a shortcut turns its own scene on or off and leaves another alone', async 
   expect((await $.command.run(typed('xmas', 'tree'))).text).toBe('Usage: /xmas [on|off]')
 })
 
-test('every scene in the list has its shortcut, its backdrop and, where it has one, its strip', async ($, on) => {
+test('every scene in the list has its shortcut, spelled in register.tsx', async ($, on) => {
+  const registered: string[] = []
+  engine(on, undefined, registered)
+  await $.session.start(START)
+
+  // A scene named here has no `$.command.register({ name: '<scene>', ... })` in register.tsx.
+  expect(NAMES.filter(name => !registered.includes(name))).toEqual([])
+  // And one named here has no `on('command.run', { command: '<scene>' }, ...)` there.
+  const unanswered: string[] = []
+  for (const name of NAMES) {
+    const answer = await $.command.run(typed(name, 'on')).catch(() => undefined)
+    if (answer?.text !== `Scene: ${name}. Fall: normal.`) {
+      unanswered.push(name)
+    }
+  }
+  expect(unanswered).toEqual([])
+  // No shortcut is left over from a scene that is gone.
+  expect(registered.filter(name => name !== 'clint' && !NAMES.some(scene => scene === name))).toEqual([])
+})
+
+test('every scene in the list has its backdrop and, where it has one, its strip', async ($, on) => {
   engine(on)
   await $.session.start(START)
 
   // No scene is named here: one that is added to the list is held to this as it stands.
   for (const name of NAMES) {
-    expect((await $.command.run(typed(name, 'on'))).text).toBe(`Scene: ${name}. Fall: normal.`)
+    expect((await $.command.run(typed('clint', `scene ${name}`))).text).toBe(`Scene: ${name}. Fall: normal.`)
     const backdrop = await $.ui.mount(UNDERLAY)
     expect((await backdrop.find({ type: 'Client' }))?.props.key).toBe(name)
     await backdrop.resize({ ...WINDOW, in: name })
@@ -403,7 +430,7 @@ test('each scene gives the spinner and the finished turn its own words', async (
   expect(await wordOf(DONE)).toBe('Baked')
   for (const name of NAMES) {
     const { doing, done } = SCENES[name]
-    await $.command.run(typed(name, 'on'))
+    await $.command.run(typed('clint', `scene ${name}`))
     // A scene with no words of its own leaves the engine's.
     expect(doing.length > 0 ? doing : ['Sauteing']).toContain(await wordOf(SPINNER))
     expect(done.length > 0 ? done : ['Baked']).toContain(await wordOf(DONE))
