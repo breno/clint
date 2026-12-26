@@ -280,7 +280,7 @@ test('it says when something is on the other screen that cannot be told from an 
   const alt = '\x1b[?1049h\x1b[H\x1b[2J'
   const isStrange = (text: string) => streamOf(alt, text).hasStrange
 
-  for (const plain of ['text \u2500 \u4e2d \u2705', '\x1b[1;4;31;48;5;24;53mred', '\x1b(0qqq\x1b(B', '\x1b[2;5r\x1b[2L\x1b[3S\x1bM\x1b[r', '\x1b]0;title\x07', '\x1b[?25l\x1b[2 q']) {
+  for (const plain of ['text \u2500 \u4e2d \u2705', '\x1b[1;4;31;48;5;24;53mred', '\x1b(0qqq\x1b(B', '\x1b[2;5r\x1b[2L\x1b[3S\x1bM\x1b[r', '\x1b]0;title\x07', '\x1b[?25l\x1b[2 q', '\x1bPzz\x1b\\\x1b[0%m']) {
     assert.equal(isStrange(plain), false, JSON.stringify(plain))
   }
   for (const strange of ['e\u0301', '\u{1fae0}', '\x1b[4:3m', '\x1b[6m', '\x1b[58;5;1m', '\x1b[11m', '\x1b]8;;x:y\x1b\\', '\x1b#6', '\x1b[5i', '\x1b[1"q', '\x1b(Ax', '\x1bN', '\x1b]66;s=2;big\x07', '\x1b[?69h', '\x1b[1;1;2;2$z', '\x1b[7m\x1b[K', '\x1b[4m\n', '\x1b[9m\x1b[2X']) {

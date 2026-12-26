@@ -555,7 +555,8 @@ export class Stream {
         break
       default:
         this.moves = true
-        this.hasStrange = true
+        // Vim sends `0%m`, and no terminal has a meaning for it.
+        this.hasStrange ||= tail !== '%m'
     }
   }
 
@@ -579,7 +580,8 @@ export class Stream {
       this.hasStrange = true
     } else if (!/^[$+][qp]$/.test(head)) {
       this.moves = true
-      this.hasStrange = true
+      // `z` means nothing: Vim sends one to see whether the terminal takes such strings in at all.
+      this.hasStrange ||= head !== 'z'
     }
     this.open(TEXT)
   }
