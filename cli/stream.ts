@@ -50,6 +50,14 @@ export class Stream {
   private otherKeys = false
   private moves = false
 
+  /**
+   * Since the last character printed there were only colors, titles, and modes
+   * that touch neither the screen nor the cursor. If that character filled a
+   * row, its cell is still as it was printed and the wrap it left is still
+   * owed. After an erase, say, terminals differ on both.
+   */
+  isJustPrinted = false
+
   /** The terminal is between sequences, outside any block the program holds open. */
   get isOpen(): boolean {
     return this.state === GROUND && this.owed === 0 && !this.isSynced
@@ -130,6 +138,8 @@ export class Stream {
   }
 
   private print(byte: number): void {
+    // A character printed in a link could not be printed again just like it.
+    this.isJustPrinted = !this.isLinked && byte !== 0x7f
     if (byte < 0x80) {
       this.owed = 0
     } else if (byte >= 0xc0) {
@@ -142,6 +152,8 @@ export class Stream {
   /** A control character: it acts wherever it falls, but for inside a string. */
   private control(byte: number): void {
     this.owed = 0
+    // Backspace, tab and the line ends move the cursor.
+    this.isJustPrinted &&= byte < 0x08 || byte > 0x0d
     switch (byte) {
       case 0x1b:
         this.state = ESCAPE
@@ -168,6 +180,8 @@ export class Stream {
     }
     this.state = GROUND
     const final = String.fromCharCode(byte)
+    // The start of a longer sequence, the end of a string, a character set.
+    this.isJustPrinted &&= /^[[\]\\()]/.test(`${this.intermediates}${final}`)
     if (this.intermediates !== '') {
       this.designate(this.intermediates, final)
 
@@ -271,6 +285,8 @@ export class Stream {
   }
 
   private csi(final: string): void {
+    // Which modes, `mode` says.
+    this.isJustPrinted &&= final === 'm' || (this.prefix === 0x3f && 'hl'.includes(final))
     if (this.isLong) {
       this.moves = true
 
@@ -318,6 +334,7 @@ export class Stream {
   }
 
   private mode(mode: number, isOn: boolean): void {
+    this.isJustPrinted &&= mode === 25 || mode === 2026 || RESTORED.has(mode)
     switch (mode) {
       case 2026:
         this.isSynced = isOn

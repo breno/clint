@@ -38,8 +38,9 @@ const CALM_MS = 2000
  *
  * What is painted is only ever on the screen while the terminal is in a state
  * this can put back exactly: between sequences, outside a synchronized block,
- * no wrap pending. Output that would end that, or move what is on the screen,
- * is held back just long enough for the paint to be erased ahead of it.
+ * and any wrap owed at the right edge one it can bring about again. Output
+ * that would end that, or move what is on the screen, is held back just long
+ * enough for the paint to be erased ahead of it.
  */
 export class Stage {
   readonly stream = new Stream()
@@ -56,6 +57,8 @@ export class Stage {
   private heldMoves = false
   private restsUntil = 0
   private stirredAt = -Infinity
+  /** When the program's output last went through. */
+  private passedAt = -Infinity
   private isFocused = true
   /** Something failed in here: from then on the program's output only passes through. */
   private isBroken = false
@@ -117,6 +120,7 @@ export class Stage {
     let moves = this.heldMoves
     this.held = []
     this.heldMoves = false
+    this.passedAt = now
     try {
       moves = this.shadow.write(bytes) || moves
       const stays = !moves && this.isSettled
@@ -166,7 +170,10 @@ export class Stage {
     const { stream, shadow } = this
     const isPlain = stream.isOpen && stream.isCharsetPlain && !stream.isLinked && !stream.hasMargins
     // Where the terminal's own save and restore will not do, putting things back leans on the emulator.
-    const canRestore = stream.sgr.isSure && (!this.leans || shadow.isCursorKnown)
+    const canRestore =
+      stream.sgr.isSure &&
+      (!this.leans || shadow.isCursorKnown) &&
+      (!shadow.owesWrap || (stream.isJustPrinted && shadow.lastCell !== undefined))
 
     return isPlain && shadow.isSettled && canRestore
   }
@@ -189,10 +196,10 @@ export class Stage {
 
   /**
    * The terminal's save and restore of the cursor cannot be used: the slot is
-   * the program's, or an underline is set that some terminals would not bring back.
+   * the program's, or an underline is set or a wrap owed that some terminals would not bring back.
    */
   private get leans(): boolean {
-    return this.stream.holdsSlot || this.stream.sgr.hasUnderline
+    return this.stream.holdsSlot || this.stream.sgr.hasUnderline || this.shadow.owesWrap
   }
 
   /** Notes what must go around a drawing made now. */
@@ -207,7 +214,8 @@ export class Stage {
       return
     }
     const { x, y } = shadow.cursor
-    this.around = { before: hide, after: `\x1b[${y + 1};${x + 1}H${stream.sgr.replay()}${show}` }
+    const place = shadow.owesWrap ? `${shadow.columns}H${shadow.lastCell}` : `${x + 1}H`
+    this.around = { before: hide, after: `\x1b[${y + 1};${place}${stream.sgr.replay()}${show}` }
   }
 
   /** A frame is due: paint what changed since the last one, if the terminal is free. */
@@ -253,6 +261,8 @@ export class Stage {
   private isFree(now: number): boolean {
     return (
       now >= this.restsUntil &&
+      // A row that is full is most often one of many on their way, and the next would move the screen.
+      (!this.shadow.owesWrap || now >= this.passedAt + REST_MS) &&
       this.isFocused &&
       this.isSettled &&
       this.shadow.isCursorKnown &&

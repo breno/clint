@@ -116,14 +116,38 @@ export class Shadow {
   }
 
   /**
-   * Nothing is pending that a drawing would lose: no wrap owed at the right
-   * edge, no origin mode that bends where rows are counted from, no insert
-   * mode that would push a row along.
+   * No mode is on that bends where a drawing lands: no origin mode, which
+   * changes where rows are counted from, no insert mode, which would push a
+   * row along.
    */
   get isSettled(): boolean {
-    const { modes, buffer, cols } = this.terminal
+    const { modes } = this.terminal
 
-    return buffer.active.cursorX < cols && !modes.originMode && !modes.insertMode
+    return !modes.originMode && !modes.insertMode
+  }
+
+  /** The row is full and the cursor hangs off its end: the next character goes to the row below. */
+  get owesWrap(): boolean {
+    return this.cursor.x >= this.columns
+  }
+
+  /**
+   * What prints the last cell of the cursor's row again, just as it is, which
+   * is how a wrap comes to be owed. Nothing where that cannot be told: a wide
+   * character or what is left of one beside it, one of several parts, an
+   * underline, whose style is not known.
+   */
+  get lastCell(): string | undefined {
+    const buffer = this.terminal.buffer.active
+    const line = buffer.getLine(buffer.baseY + buffer.cursorY)
+    const isBesideWide = line?.getCell(this.columns - 2, this.cell)?.getWidth() === 2
+    const cell = line?.getCell(this.columns - 1, this.cell)
+    if (!cell || isBesideWide || cell.getWidth() !== 1 || cell.isUnderline() || [...cell.getChars()].length !== 1) {
+      return undefined
+    }
+    const lines = `${cell.isInverse() ? ';7' : ''}${cell.isStrikethrough() ? ';9' : ''}${cell.isOverline() ? ';53' : ''}`
+
+    return `\x1b[0${lines};${penOf(cell)}m${cell.getChars()}`
   }
 
   private get screen(): 'normal' | 'alt' {
@@ -197,8 +221,9 @@ export class Shadow {
         }
       }
     }
-    if (avoidsCursor && buffer.cursorX < width) {
-      char[buffer.cursorY * width + buffer.cursorX] = WRITTEN
+    // A cursor off the end of its row shows on the last cell, which is printed again after a drawing.
+    if (avoidsCursor || this.owesWrap) {
+      char[buffer.cursorY * width + Math.min(buffer.cursorX, width - 1)] = WRITTEN
     }
     this.avoidsCursor = avoidsCursor
     this.sheetNow = { width, height, buffers: { char, bg } }

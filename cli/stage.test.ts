@@ -288,17 +288,60 @@ test('a program that keeps the cursor\u2019s save slot gets it back untouched', 
   assert.deepEqual(picture(rig.real), picture(rig.bare))
 })
 
-test('with a wrap pending at the right edge, the scene waits', () => {
+test('a wrap owed at the right edge is still owed after a drawing', () => {
+  // What fills the row last: a letter, the background, the corner of a frame in its colors.
+  for (const last of ['x', '\x1b[48;2;20;20;20m ', '\x1b[1;7;38;5;208m\u256f']) {
+    const rig = new Rig({ columns: 20, rows: 6 })
+    // Colors, the cursor and a block's end after it change nothing of that.
+    rig.feed(`${ALT}${BEGIN}\x1b[2;1H${'x'.repeat(19)}${last}\x1b[0m\x1b[35m\x1b[?25l${END}`)
+
+    // Not at once: the next row may be on its way.
+    rig.tick()
+    assert.equal(rig.ours(), '')
+    rig.settle()
+    rig.tick(400)
+    assert.ok(rig.stage.count > 0)
+    assert.equal(picture(rig.real).at(-1), picture(rig.bare).at(-1))
+    assert.ok(!rig.ours().includes('\x1b7'), 'it was left to the terminal, and not all of them keep it')
+
+    rig.feed('y')
+    rig.stage.clear()
+    assert.equal(screen(rig.real)[2]?.charAt(0), 'y')
+    assert.deepEqual(picture(rig.real), picture(rig.bare))
+  }
+})
+
+test('at the foot of the screen too, where the next character scrolls it', () => {
   const rig = new Rig({ columns: 20, rows: 6 })
-  rig.feed(`${ALT}\x1b[2;1H${'x'.repeat(20)}`)
-
+  rig.feed(`\x1b[H\x1b[2J\x1b[6;1H${'x'.repeat(20)}`)
   rig.settle()
-  assert.equal(rig.ours(), '')
-  rig.feed('y')
-  rig.settle()
-
   assert.ok(rig.stage.count > 0)
-  assert.equal(screen(rig.real)[2]?.charAt(0), 'y')
+
+  rig.feed('y')
+
+  assert.equal(rig.stage.count, 0)
+  assert.equal(rig.real.buffer.active.baseY, 1)
+  assert.deepEqual(picture(rig.real), picture(rig.bare))
+})
+
+test('where a wrap owed could not be brought about again just the same, the scene waits', () => {
+  const row = 'x'.repeat(20)
+  const ends = {
+    'an erase, which some terminals start at the last cell': `${row}\x1b[K`,
+    'an underline, whose style is not known': `${'x'.repeat(19)}\x1b[4mx\x1b[0m`,
+    'a link': `${'x'.repeat(19)}\x1b]8;;http://example.com\x1b\\x\x1b]8;;\x1b\\`,
+    'a wide character': `${'x'.repeat(18)}\u4e2d`,
+  }
+  for (const [what, end] of Object.entries(ends)) {
+    const rig = new Rig({ columns: 20, rows: 6 })
+    rig.feed(`${ALT}\x1b[2;1H${end}`)
+
+    rig.settle()
+    assert.equal(rig.ours(), '', what)
+    rig.feed('y')
+    rig.settle()
+    assert.ok(rig.stage.count > 0, what)
+  }
 })
 
 test('a drop keeps off a cell that is blank but styled, and off the cursor', () => {

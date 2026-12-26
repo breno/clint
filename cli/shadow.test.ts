@@ -159,8 +159,9 @@ test('a cursor restored after rows have left the screen, or never saved, is nowh
 
 test('it says when a wrap is owed, or a mode bends where things land', () => {
   const shadow = shadowOf('x'.repeat(20))
-  assert.equal(shadow.isSettled, false)
+  assert.equal(shadow.owesWrap, true)
   shadow.write(Buffer.from('\r'))
+  assert.equal(shadow.owesWrap, false)
   assert.equal(shadow.isSettled, true)
 
   shadow.write(Buffer.from('\x1b[4h'))
@@ -169,6 +170,19 @@ test('it says when a wrap is owed, or a mode bends where things land', () => {
   assert.equal(shadow.isSettled, false)
   shadow.write(Buffer.from('\x1b[?6l'))
   assert.equal(shadow.isSettled, true)
+})
+
+test('it says how to print the last cell of a row again, where it can be just the same', () => {
+  const last = (cell: string) => shadowOf(`${'x'.repeat(19)}${cell}`).lastCell
+
+  assert.equal(last('x'), '\x1b[0;49mx')
+  assert.equal(last('\x1b[48;2;1;2;3m \x1b[0m'), '\x1b[0;48;2;1;2;3m ')
+  assert.equal(last('\x1b[1;7;9;53;31m\u256f'), '\x1b[0;7;9;53;1;31;49m\u256f')
+  assert.equal(last('\x1b[4mx'), undefined)
+  assert.equal(last('e\u0301'), undefined)
+  assert.equal(shadowOf(`${'x'.repeat(18)}\u4e2d`).lastCell, undefined)
+  // Written over the end of a wide character, with no wrap to go by.
+  assert.equal(shadowOf(`\x1b[?7l${'x'.repeat(18)}\u4e2dx`).lastCell, undefined)
 })
 
 test('the one erase the emulator falls over on is taken in without a fall', () => {

@@ -258,3 +258,20 @@ test('what a program that died left on is turned off', () => {
 
   assert.equal(streamOf('just text\r\n').leftovers(), '\x1b[0m')
 })
+
+test('it says whether the last cell printed is still as it was, with nothing but colors and modes since', () => {
+  const after = (text: string): boolean => {
+    const stream = new Stream()
+    stream.scan(Buffer.from(`x${text}`))
+
+    return stream.isJustPrinted
+  }
+
+  for (const quiet of ['', '\x1b[39m\x1b[0m\x1b[?2026l', '\x1b[?25l\x1b[?1000;1006h', '\x1b(B\x1b[m', '\x1b]0;title\x07', '\x1b[Ky']) {
+    assert.equal(after(quiet), true, JSON.stringify(quiet))
+  }
+  for (const loud of ['\x1b[K', '\x1b[J', '\x1b[H', '\x1b[C', '\x1b7', '\x1b8', '\x1b[?1049h', '\x1b[?7l', '\x1b[4h', '\x1b#8', '\x1bc', '\r', '\n', '\t', '\b', '\x1b[K\x7f']) {
+    assert.equal(after(loud), false, JSON.stringify(loud))
+  }
+  assert.equal(after('\x1b]8;;http://example.com\x07y\x1b]8;;\x07'), false, 'printed in a link')
+})
