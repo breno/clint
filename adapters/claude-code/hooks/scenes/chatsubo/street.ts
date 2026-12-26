@@ -18,6 +18,14 @@ export const STREET_INKS = [
   '#8f2c7c',
   '#ff4fd8',
 ] as const
+/** The same on a light theme, where the faint ones are the pale ones. */
+export const STREET_LIGHT_INKS = [
+  '#bccad6',
+  '#6fa9b8',
+  '#0f7d92',
+  '#cf9cc4',
+  '#b0269a',
+] as const
 
 /** How many drops fall in a window when `amount` of its share does. */
 export function dropsIn(columns: number, rows: number, amount: number): number {

@@ -1,7 +1,7 @@
 import { FALLS, NAMES, SCENES, isFall, isScene } from '../scenes.ts'
 import type { Scene, SceneName } from '../scenes.ts'
 import type { Fall } from '../../types'
-import type { Drawing } from './spec.ts'
+import type { Backdrop, Drawing } from './spec.ts'
 
 /**
  * What is showing, and the cells to draw for it: all a host needs that draws
@@ -31,6 +31,11 @@ export function showingOf(kept: unknown): Showing {
   }
 }
 
+/** The colors of a backdrop's inks, on a dark or on a light theme. */
+export function inksOf({ inks, lightInks }: Backdrop, isDark: boolean): readonly string[] {
+  return isDark ? inks : (lightInks ?? inks)
+}
+
 /** A scene's backdrop after `ms`, for a window of this size, and the colors of its inks. */
 export function backdropOf(
   showing: { scene: SceneName; fall: Fall },
@@ -44,7 +49,7 @@ export function backdropOf(
 
   return {
     cells: backdrop.cells(columns, rows, ms, backdrop.count(columns, rows, amount), amount),
-    inks: isDark ? backdrop.inks : (backdrop.lightInks ?? backdrop.inks),
+    inks: inksOf(backdrop, isDark),
   }
 }
 

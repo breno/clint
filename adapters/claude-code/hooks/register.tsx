@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
 import { USAGE, asked, describe, stripRowsOf } from './lib/showing.ts'
+import { isDarkBy, isDarkTheme } from './lib/theme.ts'
 import { FALLS, NAMES, SCENES, isFall, isScene, pick } from './scenes.ts'
 import type { Scene, SceneName } from './scenes.ts'
 
@@ -21,6 +22,7 @@ const ON_OFF = '[on|off]'
 const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
 const fall = atom({ plugin: 'clint', key: 'fall' } as const, 'normal')
 const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
+const isDark = atom({ plugin: 'clint', key: 'isDark' } as const, true)
 
 type Dollar = Parameters<Hook<'command.run'>>[0]
 type Typed = Parameters<Hook<'command.run'>>[1]
@@ -36,6 +38,17 @@ async function showing($: Dollar): Promise<Scene> {
 async function show($: Dollar, wanted: Scene): Promise<void> {
   await update($, scene, () => wanted)
   await $.store.set(SCENE_KEY, wanted)
+}
+
+/** The name of the person's theme, off its row in `/config`; nothing where it has none. */
+async function themeOf($: Dollar): Promise<unknown> {
+  return (await $.config.list()).find(row => row.key === 'theme')?.value
+}
+
+/** Takes the scenes' colors for a dark or a light theme, by the theme of this name. */
+async function suit($: Dollar, theme: unknown): Promise<void> {
+  const env = { CLINT_THEME: await $.env.get('CLINT_THEME'), COLORFGBG: await $.env.get('COLORFGBG') }
+  await update($, isDark, () => isDarkBy(env, isDarkTheme(theme)))
 }
 
 /** What the slash menu says of a scene's shortcut. */
@@ -74,6 +87,8 @@ export const register: Register = on => {
     if (isFall(keptFall)) {
       await update($, fall, () => keptFall)
     }
+    // A Claude Code that does not tell its theme leaves it to the environment, and that failing to dark.
+    await suit($, await themeOf($).catch(() => undefined)).catch(() => undefined)
     await $.command.register({
       name: COMMAND,
       description: `Scenes for the terminal: ${NAMES.join(', ')}`,
@@ -94,6 +109,16 @@ export const register: Register = on => {
     })
 
     return next(e)
+  })
+
+  // The person picked another theme, in `/theme` or `/config`: the scene follows it, once it is set.
+  on('config.set', { key: 'theme' }, async ($, e, next) => {
+    const set = await next(e)
+    if (set.deny === undefined) {
+      await suit($, set.value)
+    }
+
+    return set
   })
 
   on('command.run', { command: 'clint' }, async ($, e) => {
@@ -142,7 +167,7 @@ export const register: Register = on => {
         <Client
           key={now}
           module="./backdrop-client.ts"
-          props={{ scene: now, amount }}
+          props={{ scene: now, amount, isDark: await read($, isDark) }}
           width="100%"
           height="100%"
         />

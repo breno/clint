@@ -47,9 +47,15 @@ const STATIC = /[\u00b7\u2591]/
  * Each hook here stands for the engine beneath the mod. It answers with the
  * clock it keeps, and notes each command the mod registers in `registered`.
  */
-function engine(on: On, stored?: Record<string, unknown>, registered: string[] = []) {
+function engine(
+  on: On,
+  stored?: Record<string, unknown>,
+  registered: string[] = [],
+  env: Record<string, string> = {},
+) {
   const clock = mock.clock(on)
   mock.store(on, stored)
+  mock.env(on, env)
   on('command.register', (_, e) => {
     registered.push(e.name)
 
@@ -95,6 +101,43 @@ function textOf(node: unknown): string {
   return ''
 }
 
+/** Claude Code's `/config`, with this theme set in it; what the person then picks there is kept. */
+function themed(on: On, theme: string) {
+  on('config.list', () => ({
+    value: [
+      {
+        key: 'theme',
+        label: 'Theme',
+        kind: 'choice',
+        value: theme,
+        provider: { plugin: 'engine', tier: 'core' },
+        isLocked: false,
+      },
+    ],
+  }))
+  on('config.set', (_, e) => {
+    theme = String(e.value)
+
+    return { value: e.value }
+  })
+}
+
+/** The person picking a theme in `/config`. */
+function picked(value: string) {
+  return {
+    key: 'theme',
+    value,
+    previous: 'dark',
+    provider: { plugin: 'engine', tier: 'core' },
+    origin: { kind: 'composer' },
+  } as const
+}
+
+/** Every color a drawing names. */
+function colorsIn(node: unknown): Set<string> {
+  return new Set([...JSON.stringify(node).matchAll(/"color":"([^"]+)"/g)].map(([, color]) => color ?? ''))
+}
+
 test('/clint says what is showing and what there is', async ($, on) => {
   engine(on)
   await $.session.start(START)
@@ -125,6 +168,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'chatsubo',
     amount: 0.55,
+    isDark: true,
   })
   await rain.unmount()
 
@@ -137,6 +181,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   expect((await snow.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'xmas',
     amount: 0.15,
+    isDark: true,
   })
   await snow.unmount()
 
@@ -171,6 +216,7 @@ test('a session opens on the scene and the fall the last one left', async ($, on
   expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'chatsubo',
     amount: 0.55,
+    isDark: true,
   })
   await rain.unmount()
   const sign = await $.ui.mount(BAND)
@@ -251,6 +297,62 @@ test('every scene in the list has its backdrop and, where it has one, its strip'
     }
     await band.unmount()
   }
+})
+
+test('on a light theme every scene is drawn in its colors for one', async ($, on) => {
+  engine(on)
+  themed(on, 'light')
+  await $.session.start(START)
+
+  for (const name of NAMES) {
+    const { inks, lightInks, themeInks } = SCENES[name].backdrop
+    await $.command.run(typed('clint', `scene ${name}`))
+    const ui = await $.ui.mount(UNDERLAY)
+    await ui.resize({ ...WINDOW, in: name })
+    // A scene that takes the theme's own names for its colors follows it with those.
+    const wanted = new Set(themeInks ?? lightInks ?? inks)
+    const drawn = colorsIn(await ui.drawn({ in: name }))
+    expect(drawn.size).toBeGreaterThan(1)
+    expect([...drawn].filter(color => !wanted.has(color))).toEqual([])
+    await ui.unmount()
+  }
+})
+
+test('the scene follows a theme picked while it shows', async ($, on) => {
+  engine(on, { scene: 'chatsubo' })
+  themed(on, 'dark-daltonized')
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'chatsubo' })
+  const { inks, lightInks = [] } = SCENES.chatsubo.backdrop
+  const isDrawnIn = async (colors: readonly string[]) =>
+    [...colorsIn(await ui.drawn({ in: 'chatsubo' }))].every(color => colors.includes(color))
+
+  expect(await isDrawnIn(inks)).toBe(true)
+  await $.config.set(picked('light-ansi'))
+  expect(await isDrawnIn(lightInks)).toBe(true)
+  await $.config.set(picked('dark'))
+  expect(await isDrawnIn(inks)).toBe(true)
+  await ui.unmount()
+})
+
+test('where Claude Code follows the terminal, the environment says what that is', async ($, on) => {
+  engine(on, { scene: 'chatsubo' }, [], { COLORFGBG: '0;15' })
+  themed(on, 'auto')
+  await $.session.start(START)
+  const isDark = async () => {
+    const ui = await $.ui.mount(UNDERLAY)
+    const props = (await ui.find({ type: 'Client' }))?.props.props as { isDark: boolean }
+    await ui.unmount()
+
+    return props.isDark
+  }
+
+  expect(await isDark()).toBe(false)
+  await $.config.set(picked('dark'))
+  expect(await isDark()).toBe(true)
+  await $.config.set(picked('auto'))
+  expect(await isDark()).toBe(false)
 })
 
 test('under reduced motion no scene moves: its backdrop is not drawn, and its strip is held still', async ($, on) => {

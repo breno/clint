@@ -1,6 +1,6 @@
 import type { SceneSpec } from '../../lib/spec.ts'
 import { NEON_FRAME_MS, NEON_INKS, NEON_ROWS, neon } from './neon.ts'
-import { STREET_INKS, dropsIn, street } from './street.ts'
+import { STREET_INKS, STREET_LIGHT_INKS, dropsIn, street } from './street.ts'
 
 /** Rain over a street of signs, a bar's sign above the prompt, and console-cowboy words. */
 export const chatsubo: SceneSpec = {
@@ -8,7 +8,7 @@ export const chatsubo: SceneSpec = {
   aboutDrawings: 'neon rain and a bar sign',
   aboutStatusLine: 'a flickering neon bar sign and its reflection',
   amounts: { light: 0.15, normal: 0.3, heavy: 0.55 },
-  backdrop: { count: dropsIn, cells: street, inks: STREET_INKS },
+  backdrop: { count: dropsIn, cells: street, inks: STREET_INKS, lightInks: STREET_LIGHT_INKS },
   strip: {
     rows: NEON_ROWS,
     frameMs: NEON_FRAME_MS,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { isDarkTheme } from '../adapters/claude-code/hooks/lib/theme.ts'
 import { answersIn, isDarkBy, withoutLate } from './probe.ts'
 
 test('a terminal’s answers say where the cursor is and whether its background is dark', () => {
@@ -75,4 +76,10 @@ test('dark or light: what is asked for, then what the terminal said, then what i
   assert.equal(isDarkBy({ COLORFGBG: '15;0' }, undefined), true)
   assert.equal(isDarkBy({ COLORFGBG: '0;default;15' }, true), true)
   assert.equal(isDarkBy({}, undefined), true)
+})
+
+test('a Claude Code theme is dark or light by its name, and one that does not say is neither', () => {
+  assert.deepEqual(['dark', 'dark-daltonized', 'dark-ansi'].map(isDarkTheme), [true, true, true])
+  assert.deepEqual(['light', 'light-daltonized', 'light-ansi'].map(isDarkTheme), [false, false, false])
+  assert.deepEqual(['auto', 'custom:light', 'lighthouse', undefined].map(isDarkTheme), [undefined, undefined, undefined, undefined])
 })

@@ -12,6 +12,8 @@ declare module 'claude-code' {
       fall: Fall
       /** Counts up while a scene shows: each count moves the spinner on a word. */
       beat: number
+      /** Whether the scenes take their colors for a dark theme, or for a light one. */
+      isDark: boolean
     }
   }
 }

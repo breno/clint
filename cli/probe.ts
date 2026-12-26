@@ -1,5 +1,8 @@
 import type { ReadStream, WriteStream } from 'node:tty'
 
+/** How every program settles on dark or light; the wrapper adds what the terminal answered. */
+export { isDarkBy } from '../adapters/claude-code/hooks/lib/theme.ts'
+
 /** What a terminal said of itself before the program started. */
 export type Probed = {
   /** Where the cursor stands, counted from 0. */
@@ -100,18 +103,4 @@ export function probe(input: ReadStream, output: WriteStream, ms: number): Promi
     input.resume()
     output.write('\x1b]11;?\x1b\\\x1b[6n')
   })
-}
-
-/** Dark or light, from what the environment says where the terminal did not. */
-export function isDarkBy(env: NodeJS.ProcessEnv, probed: boolean | undefined): boolean {
-  if (env.CLINT_THEME === 'light' || env.CLINT_THEME === 'dark') {
-    return env.CLINT_THEME === 'dark'
-  }
-  if (probed !== undefined) {
-    return probed
-  }
-  // Set by some terminals as `foreground;background`, each one of the sixteen colors.
-  const background = Number(env.COLORFGBG?.split(';').pop() ?? Number.NaN)
-
-  return !(background === 7 || (background >= 9 && background <= 15))
 }

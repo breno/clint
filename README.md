@@ -302,6 +302,10 @@ In Claude Code:
   seconds.
 - Reduce motion is in `/config`. Where it is unset there, the setting on your
   computer counts.
+- A scene has colors for a light theme, and takes them when you pick one in
+  `/theme`. With the "Auto" theme, or one of your own, Claude Code does not tell
+  a plugin whether it is light. If the scene is then hard to see, start it as
+  `CLINT_THEME=light claude`.
 
 In OpenCode:
 
@@ -361,7 +365,7 @@ the license gives no warranty.
 Everything else stays out of that path:
 
 - **Claude Code** draws the scene itself. The plugin hands it what to draw,
-  and never sees what you type.
+  and never sees what you type. Of your settings it looks only for the theme's name.
 - **OpenCode** draws it too. There the plugin reads each finished screen to
   find the blank cells, so what is on the screen passes before it, your typing
   included. It keeps none of it.
