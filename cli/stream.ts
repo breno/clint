@@ -1,4 +1,5 @@
 import { Sgr } from './sgr.ts'
+import { widthOf } from './width.ts'
 
 /**
  * Follows what a program writes to its terminal, byte by byte, far enough to
@@ -10,8 +11,9 @@ import { Sgr } from './sgr.ts'
  */
 export class Stream {
   private state = GROUND
-  /** Bytes a character begun in UTF-8 still owes. */
+  /** Bytes a character begun in UTF-8 still owes, and the character so far. */
   private owed = 0
+  private point = 0
   private prefix = 0
   private parameters = ''
   private intermediates = ''
@@ -51,6 +53,22 @@ export class Stream {
   private moves = false
 
   /**
+   * Something is on the alternate screen that cannot be written again from
+   * what an emulator keeps of it: a link, an underline of another style, a
+   * character terminals give different widths, a sequence not known here.
+   */
+  hasStrange = false
+  /** The cursor was sent to a place since the last character that may have left it elsewhere on some terminals. */
+  isPlaced = true
+  private readonly keptPlaces: { normal?: boolean; alt?: boolean } = {}
+  /**
+   * What colors are set, or saved with the cursor, is no longer known for sure:
+   * a sequence of them was too long to follow, or the program went to the
+   * alternate screen while on it, where terminals differ on what that saves.
+   */
+  hasLostInk = false
+
+  /**
    * Since the last character printed there were only colors, titles, and modes
    * that touch neither the screen nor the cursor. If that character filled a
    * row, its cell is still as it was printed and the wrap it left is still
@@ -74,6 +92,11 @@ export class Stream {
   /** Text printed now would come out as plain ASCII, not in another character set. */
   get isCharsetPlain(): boolean {
     return this.sets[this.shift] === 'B'
+  }
+
+  /** The other screen is entered and left the one way that every terminal with one knows. */
+  get isAltPlain(): boolean {
+    return this.altMode === 1049
   }
 
   /** The program's cursor is showing. */
@@ -140,17 +163,49 @@ export class Stream {
   private print(byte: number): void {
     // A character printed in a link could not be printed again just like it.
     this.isJustPrinted = !this.isLinked && byte !== 0x7f
+    const set = this.sets[this.shift]
+    // The lines of the graphics set are the same everywhere. A character cut short is not.
+    const isCut = this.owed > 0 && (byte < 0x80 || byte >= 0xc0)
+    if (isCut || (set !== 'B' && set !== '0') || byte === 0x7f || byte >= 0xf5) {
+      this.strayed()
+    }
     if (byte < 0x80) {
       this.owed = 0
     } else if (byte >= 0xc0) {
       this.owed = byte >= 0xf0 ? 3 : byte >= 0xe0 ? 2 : 1
+      this.point = byte & (0x3f >> this.owed)
     } else if (this.owed > 0) {
       this.owed--
+      this.point = (this.point << 6) | (byte & 0x3f)
+      if (this.owed === 0 && (this.point < 0x80 || widthOf(this.point) === undefined)) {
+        this.strayed()
+      }
+    } else {
+      this.strayed()
     }
+  }
+
+  /** What was printed may take another width on the terminal, and leave its cursor in another column. */
+  private strayed(): void {
+    this.hasStrange = true
+    this.isPlaced = false
+  }
+
+  /** The colors changed: what is printed in them may not be told from its cells. */
+  private inked(): void {
+    this.hasStrange ||= !this.sgr.isKept
+  }
+
+  /** The alternate screen was emptied: what is on it from here on is what is written from here on. */
+  private emptied(): void {
+    this.hasStrange = !this.isPlaced || this.isLinked || !this.sgr.isKept
   }
 
   /** A control character: it acts wherever it falls, but for inside a string. */
   private control(byte: number): void {
+    if (this.owed > 0) {
+      this.strayed()
+    }
     this.owed = 0
     // Backspace, tab and the line ends move the cursor.
     this.isJustPrinted &&= byte < 0x08 || byte > 0x0d
@@ -234,16 +289,20 @@ export class Stream {
       case 'D':
       case 'E':
       case 'H':
-      case 'N':
-      case 'O':
       case 'Z':
       case '\\':
       case '|':
       case '}':
       case '~':
         break
+      // One character from another set.
+      case 'N':
+      case 'O':
+        this.hasStrange = true
+        break
       default:
         this.moves = true
+        this.hasStrange = true
     }
   }
 
@@ -257,6 +316,9 @@ export class Stream {
       this.sets[wide + 1] = `96${final}`
     } else if (intermediates !== ' ' && intermediates !== '%') {
       this.moves = true
+      this.hasStrange = true
+    } else if (intermediates === '%' && final !== 'G') {
+      this.strayed()
     }
   }
 
@@ -289,6 +351,8 @@ export class Stream {
     this.isJustPrinted &&= final === 'm' || (this.prefix === 0x3f && 'hl'.includes(final))
     if (this.isLong) {
       this.moves = true
+      this.hasStrange = true
+      this.hasLostInk ||= final === 'm'
 
       return
     }
@@ -301,11 +365,15 @@ export class Stream {
       this.csiKeys(final, first)
     } else if (final === 'm') {
       this.sgr.apply(this.parameters)
+      this.inked()
     } else if (final === 'J') {
       // Some terminals push the screen into the scrollback as they clear it.
       this.moves = true
       if (first >= 2) {
         this.hasImages = false
+      }
+      if (first === 2) {
+        this.emptied()
       }
     } else if (final === 'h' || final === 'l') {
       // Insert mode: what is printed pushes the rest of its row along.
@@ -316,8 +384,15 @@ export class Stream {
       this.restore()
     } else if (final === 't') {
       this.moves ||= !REPORTS.has(first)
+      this.hasStrange ||= !REPORTS.has(first)
     } else if (!STILL.includes(final)) {
       this.moves = true
+      this.hasStrange ||= !MOVING.includes(final)
+    } else if (final === 'H' || final === 'f') {
+      this.isPlaced = true
+    } else if (final === 'i') {
+      // Some terminals can send what follows to a printer, and not to the screen.
+      this.hasStrange = true
     }
   }
 
@@ -329,6 +404,7 @@ export class Stream {
     } else if (!'KnuSmsc'.includes(final)) {
       // Among them the selective erase of the screen, and modes the terminal kept and brings back.
       this.moves = true
+      this.hasStrange = true
       this.isCursorSure &&= final !== 'r'
     }
   }
@@ -344,9 +420,11 @@ export class Stream {
       case 1049:
         this.moves = true
         if (mode === 1049 && isOn) {
-          // It saves the cursor as it leaves the main screen.
+          // It saves the cursor as it leaves the main screen, and finds the other one empty.
           this.isLent = true
           this.keep('normal')
+          this.emptied()
+          this.hasLostInk ||= this.isAlt
         } else if (mode === 1049) {
           // And restores it on the way back. Not every terminal brings the colors back with it.
           const was = this.sgr.replay()
@@ -358,6 +436,8 @@ export class Stream {
           this.saved.normal ||= !this.isLent
           this.isLent = false
         }
+        // By the older two, terminals differ on what is there.
+        this.hasStrange ||= isOn && mode !== 1049
         this.isAlt = isOn
         this.altMode = mode
         this.hasImages = false
@@ -371,6 +451,12 @@ export class Stream {
         break
       case 3:
         this.moves = true
+        this.hasStrange = true
+        break
+      case 45:
+        // A backspace may go to the row above, on the terminals that have it.
+        this.set(mode, isOn)
+        this.strayed()
         break
       case 25:
         this.set(HIDDEN, !isOn)
@@ -378,6 +464,7 @@ export class Stream {
         break
       case 69:
         this.hasMargins = isOn
+        this.strayed()
         break
       default:
         this.set(mode, isOn)
@@ -405,6 +492,7 @@ export class Stream {
       this.otherKeys = /^4;[1-9]/.test(this.parameters)
     } else if (!'cqntTpsf'.includes(final)) {
       this.moves = true
+      this.hasStrange = true
     }
   }
 
@@ -426,18 +514,23 @@ export class Stream {
       case '#}':
         // A stack of colors and attributes, kept in the terminal.
         this.sgr.isSure = false
+        this.inked()
         break
       case ' q':
       case ' t':
       case ' u':
       case '$p':
-      case '"q':
       case '#P':
       case '#Q':
       case '#R':
         break
+      case '"q':
+        // Characters that some ways of erasing leave alone.
+        this.hasStrange = true
+        break
       default:
         this.moves = true
+        this.hasStrange = true
     }
   }
 
@@ -458,8 +551,10 @@ export class Stream {
     } else if (/^[0-9;]*q$/.test(head)) {
       this.hasImages = true
       this.moves = true
+      this.hasStrange = true
     } else if (!/^[$+][qp]$/.test(head)) {
       this.moves = true
+      this.hasStrange = true
     }
     this.open(TEXT)
   }
@@ -491,14 +586,20 @@ export class Stream {
       if (this.payload.startsWith('G')) {
         this.hasImages = true
         this.moves = true
+        this.hasStrange = true
       }
     } else if (this.state === OSC) {
       const link = /^8;[^;]*;(.?)/.exec(this.payload)
       if (link) {
         this.isLinked = link[1] !== ''
+        this.hasStrange ||= this.isLinked
       } else if (/^1337;(File|MultipartFile|FilePart)/.test(this.payload)) {
         this.hasImages = true
         this.moves = true
+        this.hasStrange = true
+      } else if (/^(66|133);/.test(this.payload)) {
+        // Text of another size, and marks on the rows of a prompt.
+        this.strayed()
       }
     }
   }
@@ -513,6 +614,7 @@ export class Stream {
     this.kept[screen] = this.sgr.copy()
     this.keptSets[screen] = [[...this.sets], this.shift]
     this.keptLinks[screen] = this.isLinked
+    this.keptPlaces[screen] = this.isPlaced
   }
 
   private restore(): void {
@@ -532,6 +634,8 @@ export class Stream {
     const [sets, shift] = this.keptSets[screen] ?? [['B', 'B', 'B', 'B'], 0]
     this.sets = [...sets]
     this.shift = shift
+    this.isPlaced = this.keptPlaces[screen] ?? false
+    this.hasStrange ||= isLinked || !this.sgr.isKept
   }
 
   /** A full reset: the terminal as it began. */
@@ -551,6 +655,11 @@ export class Stream {
     this.keptSets.alt = undefined
     this.keptLinks.normal = undefined
     this.keptLinks.alt = undefined
+    this.keptPlaces.normal = undefined
+    this.keptPlaces.alt = undefined
+    this.hasStrange = false
+    this.isPlaced = true
+    this.hasLostInk = false
     this.sgr = new Sgr()
     this.sets = ['B', 'B', 'B', 'B']
     this.shift = 0
@@ -626,6 +735,9 @@ const HIDDEN = -25
  * erasing within a line, tab stops, the scroll region, reports.
  */
 const STILL = 'ABCDEFGHIKXZ`adefgcinqrx'
+
+/** Those that do move what is there, and that every emulator knows. */
+const MOVING = '@LMPSTb'
 
 /** The window sequences that only report, or name the window. */
 const REPORTS = new Set([11, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23])

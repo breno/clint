@@ -1,6 +1,7 @@
-import { FRAME_MS, NOTHING, backdropOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FRAME_MS, NOTHING, backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
-import { paintFall } from '../adapters/opencode/paint.ts'
+import { SCENES } from '../adapters/claude-code/hooks/scenes.ts'
+import { paintFall, paintStrip } from '../adapters/opencode/paint.ts'
 import { penOf } from './ink.ts'
 import type { Depth } from './ink.ts'
 import { Shadow } from './shadow.ts'
@@ -20,6 +21,8 @@ export type StageOptions = {
   isDark: boolean
   /** How the terminal takes color. Where it takes none, the scene is drawn faint in the terminal's own. */
   depth: Depth
+  /** The terminal was seen to have a second screen, and to come back from it as it was. */
+  hasOther?: boolean
   /** Writes to the terminal. `isOurs` is false for the program's own bytes, which go as they came. */
   write: (bytes: Uint8Array | string, isOurs: boolean) => void
 }
@@ -30,6 +33,8 @@ export const HOLD_MS = 16
 const REST_MS = 300
 const LONG_REST_MS = 1000
 const CALM_MS = 2000
+/** How long the scene moves once it has the whole screen. Then it holds still, which costs nothing. */
+export const STILL_MS = 5 * 60_000
 
 /**
  * Stands between a program and its terminal. The program's output goes
@@ -41,6 +46,12 @@ const CALM_MS = 2000
  * and any wrap owed at the right edge one it can bring about again. Output
  * that would end that, or move what is on the screen, is held back just long
  * enough for the paint to be erased ahead of it.
+ *
+ * After a while with no key and no output the scene can also take the whole
+ * screen, until either comes. From the main screen it goes to the terminal's
+ * other one, and the terminal keeps what was there. From the other screen there
+ * is nowhere to go, so the program's cells are written again afterwards; where
+ * one of them could not be written just as it was, the screen is not taken.
  */
 export class Stage {
   readonly stream = new Stream()
@@ -62,6 +73,12 @@ export class Stage {
   /** When the program's output last went through. */
   private passedAt = -Infinity
   private isFocused = true
+  /** How long it has to be quiet before the scene takes the whole screen; 0 for never. */
+  private idleMs = 0
+  /** Since when there was no key and no output. The next frame due says, where nothing is here. */
+  private quietSince: number | undefined
+  /** The scene has the whole screen: since when, and what gives it back. `isOther` where that is the terminal's other one. */
+  private cover: { since: number; back: string; isOther: boolean } | undefined
   /** Something failed in here: from then on the program's output only passes through. */
   private isBroken = false
   /** What it was that failed, for whoever asks. */
@@ -82,6 +99,11 @@ export class Stage {
     return this.painted.size
   }
 
+  /** The scene has the whole screen. */
+  get isCovered(): boolean {
+    return this.cover !== undefined
+  }
+
   /** Something failed in here, and the scene is off for good. */
   get hasFailed(): boolean {
     return this.isBroken
@@ -93,6 +115,11 @@ export class Stage {
       this.options.write(bytes, false)
 
       return
+    }
+    this.quietSince = undefined
+    if (this.cover) {
+      // The work goes on: its screen first, then what it wrote.
+      this.clear()
     }
     const isWaiting = this.held.length > 0
     this.heldMoves = this.stream.scan(bytes) || this.heldMoves
@@ -152,10 +179,7 @@ export class Stage {
   private fail(bytes: Uint8Array, error: unknown): void {
     this.isBroken = true
     this.failure = error
-    if (this.painted.size > 0) {
-      this.draw(this.erasing())
-      this.painted.clear()
-    }
+    this.clear()
     if (bytes.length > 0) {
       this.options.write(bytes, false)
     }
@@ -215,18 +239,34 @@ export class Stage {
 
       return
     }
+    this.around = { before: hide, after: `${this.placing()}${show}` }
+  }
+
+  /** What puts the cursor and the colors where the program has them, from wherever they are. */
+  private placing(): string {
+    const { stream, shadow } = this
     const { x, y } = shadow.cursor
-    const place = shadow.owesWrap ? `${shadow.columns}H${shadow.lastCell}` : `${x + 1}H`
-    this.around = { before: hide, after: `\x1b[${y + 1};${place}${stream.sgr.replay()}${show}` }
+    const place = shadow.owesWrap ? `${shadow.columns}H${shadow.lastCell ?? ''}` : `${x + 1}H`
+
+    return `\x1b[${y + 1};${place}${stream.sgr.replay()}`
   }
 
   /** A frame is due: paint what changed since the last one, if the terminal is free. */
   tick(now: number): void {
     const { scene, fall } = this.showing
-    if (this.isBroken || scene === 'off' || this.held.length > 0 || !this.isFree(now)) {
+    if (this.isBroken || scene === 'off' || this.held.length > 0) {
       return
     }
+    this.quietSince ??= now
     try {
+      if (this.cover || this.takes(now)) {
+        this.fill(now)
+
+        return
+      }
+      if (!this.isFree(now)) {
+        return
+      }
       const sheet = this.shadow.sheet(this.stream.isCursorShown)
       const ms = Math.floor(now / FRAME_MS) * FRAME_MS
       const { cells, inks } = backdropOf(
@@ -271,6 +311,98 @@ export class Stage {
     )
   }
 
+  /** Takes the whole screen for the scene, if it has been quiet for long enough and it can be given back. */
+  private takes(now: number): boolean {
+    if (this.idleMs === 0 || now - (this.quietSince ?? now) < this.idleMs) {
+      return false
+    }
+    // Where it cannot be, nothing changes until there is a key or output: no need to ask at every frame.
+    this.quietSince = now
+    const { stream, shadow } = this
+    if (!this.isFree(now) || !stream.isCursorSure || stream.hasLostInk || stream.isAlt !== shadow.isAlt) {
+      return false
+    }
+    const isOther = !shadow.isAlt
+    const back = isOther ? this.returning() : this.repainting()
+    if (back === undefined) {
+      return false
+    }
+    // What the scene has in the blank cells goes first: the screen is given back without it.
+    this.clear()
+    this.cover = { since: now, back, isOther }
+    // Out of sight, the cursor stays where the program has it: which rows a window that shrinks loses goes by that.
+    const { x, y } = shadow.cursor
+    this.around = { before: '', after: `\x1b[${y + 1};${x + 1}H` }
+    const hide = stream.isCursorShown ? '\x1b[?25l' : ''
+    const enter = `${hide}${isOther ? '\x1b[?1049h' : ''}${this.emptying()}${this.around.after}`
+    this.options.write(`\x1b[?2026h${enter}\x1b[?2026l`, true)
+
+    return true
+  }
+
+  /** Empties every row in the terminal's own background. Clearing the screen would add to the scrollback on some. */
+  private emptying(): string {
+    const rows = Array.from({ length: this.shadow.rows }, (_, y) => `\x1b[${y + 1};1H\x1b[2K`)
+
+    return `\x1b[0m${rows.join('')}`
+  }
+
+  /**
+   * What gives the main screen back from the other one. The terminal kept it,
+   * and brings back the cursor it saved on the way, for which the slot has to
+   * be free. The other screen is left empty.
+   */
+  private returning(): string | undefined {
+    const { stream, shadow } = this
+    if (!this.options.hasOther || stream.holdsSlot || !stream.isAltPlain) {
+      return undefined
+    }
+    const isPlacing = this.leans || shadow.region !== ''
+    if (isPlacing && !stream.isPlaced) {
+      return undefined
+    }
+
+    return `${this.emptying()}\x1b[?1049l${isPlacing ? `${shadow.region}${this.placing()}` : stream.sgr.replay()}`
+  }
+
+  /** What writes the other screen again as the program has it, where that can be told of every cell. */
+  private repainting(): string | undefined {
+    const own = this.stream.hasStrange || !this.shadow.isWhole ? undefined : this.shadow.repaint()
+
+    return own === undefined ? undefined : `${this.emptying()}${own}${this.placing()}`
+  }
+
+  /** Paints what changed since the last frame on the whole screen, which holds nothing else. */
+  private fill(now: number): void {
+    const { scene, fall } = this.showing
+    if (scene === 'off' || !this.cover || now - this.cover.since >= STILL_MS) {
+      return
+    }
+    const { columns: width, rows: height } = this.shadow
+    const ms = Math.floor(now / FRAME_MS) * FRAME_MS
+    const next = new Map<number, Drop>()
+    const char = new Uint32Array(width * height)
+    const frame = {
+      width,
+      height,
+      buffers: { char, bg: new Uint16Array(width * height * 4) },
+      setCellWithAlphaBlending: (x: number, y: number, glyph: string, ink: string, _: string, bold?: number) => {
+        const at = y * width + x
+        next.set(at, { glyph, ink, bg: bold ? '1;49' : '49', pen: '49', isErased: true })
+        // The fall keeps off the strip as it does off words.
+        char[at] = 1
+      },
+    }
+    // A strip moves at its own pace, as it does above an agent's prompt.
+    const pace = SCENES[scene].strip?.frameMs ?? FRAME_MS
+    const strip = stripOf(scene, width, Math.floor(ms / pace) * pace)
+    paintStrip(frame, strip.cells, strip.inks, '', { left: 0, top: height - stripRowsOf(scene), width, bold: 1 })
+    const { cells, inks } = backdropOf({ scene, fall }, width, height, ms, this.options.isDark)
+    paintFall(frame, cells, inks, '')
+    this.draw(this.strokes(next))
+    this.painted = next
+  }
+
   /** What to write to get from what is painted to `next`. */
   private strokes(next: Map<number, Drop>): Stroke[] {
     const strokes: Stroke[] = []
@@ -281,7 +413,7 @@ export class Stage {
     }
     for (const [at, drop] of next) {
       const was = this.painted.get(at)
-      if (this.isUnsure || !was || was.glyph !== drop.glyph || was.ink !== drop.ink) {
+      if (this.isUnsure || !was || was.glyph !== drop.glyph || was.ink !== drop.ink || was.bg !== drop.bg) {
         strokes.push({ at, pen: `0;${this.inkOf(drop.ink)};${drop.bg}`, text: drop.glyph })
       }
     }
@@ -330,14 +462,40 @@ export class Stage {
 
   /** The scene to show from now on. Turning it off takes the paint away at once. */
   show(showing: Showing): void {
+    if (showing.scene !== this.showing.scene) {
+      // Somebody has just picked it, and is to see it around the work.
+      this.quietSince = undefined
+    }
     this.showing = showing
     if (showing.scene === 'off') {
       this.clear()
     }
   }
 
+  /** How long it has to be quiet before the scene takes the whole screen; 0 for never. */
+  idleAfter(ms: number): void {
+    this.idleMs = ms
+    if (ms === 0 && this.cover) {
+      this.clear()
+    }
+  }
+
+  /** A key was typed. True where the scene had the whole screen, and has given it back for it. */
+  stir(): boolean {
+    this.quietSince = undefined
+    if (!this.cover) {
+      return false
+    }
+    this.clear()
+
+    return true
+  }
+
   /** The window lost or gained the focus: the scene rests in the background. */
   focus(isFocused: boolean): void {
+    if (isFocused !== this.isFocused) {
+      this.quietSince = undefined
+    }
     this.isFocused = isFocused
     if (!isFocused) {
       this.clear()
@@ -347,15 +505,23 @@ export class Stage {
   /**
    * The window changed size. The terminal has already moved what was on it,
    * paint included, to places only it knows, so the paint is given up for
-   * lost, and nothing is painted until the program has redrawn.
+   * lost, and nothing is painted until the program has redrawn. A screen the
+   * scene had whole is given back first, at the size it has now.
    */
   resize(columns: number, rows: number, now: number): void {
     if (this.held.length > 0) {
       this.pass(now)
     }
     this.painted.clear()
+    this.quietSince = undefined
     try {
       this.shadow.resize(columns, rows)
+      if (this.cover) {
+        const { isOther } = this.cover
+        const own = isOther ? `\x1b[?1049l${this.stream.sgr.replay()}` : `${this.shadow.repaint() ?? ''}${this.placing()}`
+        this.cover.back = `${this.emptying()}${own}`
+        this.clear()
+      }
     } catch (error) {
       this.fail(new Uint8Array(), error)
     }
@@ -363,6 +529,16 @@ export class Stage {
 
   /** Takes away everything painted. The terminal is then as the program alone left it. */
   clear(): void {
+    if (this.cover) {
+      const show = this.stream.isCursorShown ? '\x1b[?25h' : ''
+      const { back } = this.cover
+      this.cover = undefined
+      this.quietSince = undefined
+      this.painted.clear()
+      this.options.write(`\x1b[?2026h${back}${show}\x1b[?2026l`, true)
+
+      return
+    }
     if (this.painted.size > 0) {
       this.draw(this.erasing())
       this.painted.clear()

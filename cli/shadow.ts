@@ -69,6 +69,8 @@ export class Shadow {
   private savedAt: { normal?: number; alt?: number } = {}
   private sheetNow: Sheet | undefined
   private avoidsCursor = false
+  /** The emulator was spared an erase it falls over on, so it may hold what the terminal no longer shows. */
+  hasSkipped = false
 
   constructor(columns: number, rows: number, at?: { row: number; column: number }) {
     this.terminal = new headless.Terminal({
@@ -88,7 +90,7 @@ export class Shadow {
     this.buffer = this.terminal.buffer
     this.cell = this.buffer.active.getNullCell()
     this.areas = { normal: lost(rows), alt: lost(rows) }
-    guard(this.terminal)
+    guard(this.terminal, () => (this.hasSkipped = true))
     if (at) {
       // Where the program starts. What is above was there before it; below is taken as empty.
       this.core.writeSync(`\x1b[${at.row + 1};${at.column + 1}H`)
@@ -152,9 +154,73 @@ export class Shadow {
     if (!cell || isBesideWide || cell.getWidth() !== 1 || cell.isUnderline() || [...cell.getChars()].length !== 1) {
       return undefined
     }
-    const lines = `${cell.isInverse() ? ';7' : ''}${cell.isStrikethrough() ? ';9' : ''}${cell.isOverline() ? ';53' : ''}`
 
-    return `\x1b[0${lines};${penOf(cell)}m${cell.getChars()}`
+    return `\x1b[0${linesOf(cell)};${penOf(cell)}m${cell.getChars()}`
+  }
+
+  /** Every row of the screen is known. */
+  get isWhole(): boolean {
+    return !this.hasSkipped && this.area.strange.every(flag => flag === 0)
+  }
+
+  /** What sets the scroll region again, which sends the cursor home. Empty where it is the whole screen. */
+  get region(): string {
+    const { scrollTop, scrollBottom } = this.core.buffer
+
+    return scrollTop === 0 && scrollBottom === this.rows - 1 ? '' : `\x1b[${scrollTop + 1};${scrollBottom + 1}r`
+  }
+
+  /**
+   * What writes the whole screen again on one that was erased: every cell as
+   * it is, a blank that was written and one that never was told apart. Nothing
+   * where a cell cannot be made again just so: one of several characters, what
+   * is left of a wide one, a row that runs on from the one above.
+   */
+  repaint(): string | undefined {
+    const buffer = this.buffer.active
+    let text = ''
+    let pen = ''
+    for (let y = 0; y < this.rows; y++) {
+      const line = buffer.getLine(buffer.baseY + y)
+      if (!line || line.isWrapped) {
+        return undefined
+      }
+      /** The column the terminal's cursor is in, where that is certain. */
+      let there = -1
+      for (let x = 0; x < this.columns; x++) {
+        const start = x
+        const cell = line.getCell(x, this.cell)
+        if (!cell) {
+          return undefined
+        }
+        const [chars, width] = [cell.getChars(), cell.getWidth()]
+        const own = `0${linesOf(cell)}${cell.isUnderline() ? ';4' : ''};${penOf(cell)}`
+        if (chars === '') {
+          if (width !== 1 || own !== `0;${groundOf(cell)}`) {
+            return undefined
+          }
+          if (own === '0;49') {
+            continue
+          }
+        } else if (width === 2 && x === this.columns - 1) {
+          // The window shrank over the middle of it.
+          continue
+        } else if ([...chars].length !== 1 || (width === 2 && line.getCell(++x, this.cell)?.getWidth() !== 0)) {
+          return undefined
+        }
+        if (there !== start) {
+          text += `\x1b[${y + 1};${start + 1}H`
+        }
+        if (own !== pen) {
+          text += `\x1b[${own}m`
+          pen = own
+        }
+        text += chars || '\x1b[X'
+        there = chars !== '' && chars <= '~' ? x + 1 : -1
+      }
+    }
+
+    return text
   }
 
   private get screen(): 'normal' | 'alt' {
@@ -446,12 +512,17 @@ export class Shadow {
  * cursor in the last column of the last row it holds. Hearing that first and
  * calling it done keeps the emulator standing. What it is then left holding is
  * text where the terminal is blank, and that only keeps the scene off cells.
+ * `heard` is told each time.
  */
-export function guard(terminal: Terminal): void {
+export function guard(terminal: Terminal, heard = () => {}): void {
   const chokes = (params: (number | number[])[]): boolean => {
     const buffer = terminal.buffer.active
+    const isChoking = params[0] === 1 && buffer.cursorX >= terminal.cols - 1 && buffer.cursorY + 1 >= buffer.length
+    if (isChoking) {
+      heard()
+    }
 
-    return params[0] === 1 && buffer.cursorX >= terminal.cols - 1 && buffer.cursorY + 1 >= buffer.length
+    return isChoking
   }
   terminal.parser.registerCsiHandler({ final: 'J' }, chokes)
   terminal.parser.registerCsiHandler({ prefix: '?', final: 'J' }, chokes)
@@ -523,6 +594,11 @@ function penOf(cell: IBufferCell): string {
   words.push(groundOf(cell))
 
   return words.join(';')
+}
+
+/** The SGR words of what else shows on a cell, each with a semicolon before it. An underline is not among them. */
+function linesOf(cell: IBufferCell): string {
+  return `${cell.isInverse() ? ';7' : ''}${cell.isStrikethrough() ? ';9' : ''}${cell.isOverline() ? ';53' : ''}`
 }
 
 /** The SGR words that set a cell's own background. */

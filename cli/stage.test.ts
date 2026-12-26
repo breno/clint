@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { NOTHING } from '../adapters/claude-code/hooks/lib/showing.ts'
-import { Rig, picture, screen, type } from './rig.ts'
+import { Rig, apart, picture, screen, type } from './rig.ts'
+import { STILL_MS } from './stage.ts'
 
 const ALT = '\x1b[?1049h\x1b[H\x1b[2J'
 const BEGIN = '\x1b[?2026h'
@@ -627,4 +628,387 @@ test('whatever a program writes, cut anywhere, the terminal is as the program al
 
   // The scene was up for a good part of it: a stage that never paints passes all of the above.
   assert.ok(painted > (LAST - FIRST + 1) * 25, `painted in ${painted} steps`)
+})
+
+const IDLE_MS = 5 * 60_000
+
+/** A rig where the scene may take the whole screen, with this on it, once it has. */
+function idling(said: string, options: ConstructorParameters<typeof Rig>[0] = {}): Rig {
+  const rig = new Rig({ before: ['$ before', 'long ago '.repeat(6), '$ run'], ...options })
+  rig.stage.idleAfter(IDLE_MS)
+  rig.feed(said)
+  rig.settle()
+  rig.tick(IDLE_MS)
+
+  return rig
+}
+
+/** Everything that may be on when the scene takes the screen, on whichever screen it is. */
+const SAID = {
+  text: 'hello\r\nthere \u2744 caf\u00e9 ',
+  colors: '\x1b[1;2;3;38;5;208;44mone\x1b[0;4;7;9;53;91mtwo\x1b[0;5;8;38;2;1;2;3;48;5;1mthree\x1b[0;35;48;5;24m\x1b[K\r\n  \x1b[1;32m',
+  'wide characters': '\u4e2d\u6587\x1b[41m\u2705\x1b[m ok',
+  'lines from the graphics set': '\x1b(0lqqk\x1b(B\r\nx',
+  'a scroll region': '\x1b[3;6r\x1b[4;2Hin it',
+  'the cursor saved': '\x1b[4;9H\x1b[35m\x1b7\x1b[2;1H\x1b[0mlater',
+  'a wrap owed': `\x1b[5;1H${'x'.repeat(39)}\x1b[1;34m\u256f\x1b[0;33m`,
+  'an underline on': '\x1b[4mlink',
+  'the cursor hidden': '\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[?2004h\x1b[?1hmenu',
+}
+
+test('after a while with no key and no output the scene has the whole screen, and a key gives it back as it was', () => {
+  for (const start of ['\x1b[H\x1b[2J', '', ALT]) {
+    for (const [what, said] of Object.entries(SAID)) {
+      const where = `${what}, ${start === ALT ? 'on the other screen' : 'on the main screen'}`
+      const rig = idling(`${start}${said}`)
+      if (what === 'the cursor saved' && start !== ALT) {
+        // The way to the other screen saves the cursor, and the program has its own saved there.
+        assert.equal(rig.stage.isCovered, false, where)
+        rig.stage.clear()
+        assert.deepEqual(apart(rig.real, rig.bare), [], where)
+        continue
+      }
+
+      assert.equal(rig.stage.isCovered, true, where)
+      rig.tick()
+      const shown = screen(rig.real).join('\n')
+      assert.match(shown, /B A R/, `${where}: the strip`)
+      assert.doesNotMatch(shown, /hello|there|one|link|menu|x/, where)
+      assert.equal(rig.real.buffer.active.type, 'alternate')
+      assert.match(picture(rig.real).at(-1) ?? '', /hidden$/)
+
+      assert.equal(rig.stage.stir(), true)
+      assert.deepEqual(apart(rig.real, rig.bare), [], where)
+      for (const next of ['next', '\x1b8', '\r\n\n\n\n\n\n\n\n']) {
+        if (next !== '\x1b8' || what === 'the cursor saved') {
+          type(rig.real, next)
+          type(rig.bare, next)
+        }
+      }
+      assert.deepEqual(apart(rig.real, rig.bare), [], `${where}: what comes next`)
+    }
+  }
+})
+
+test('output gives the screen back first, then goes through as it came', () => {
+  for (const start of ['', ALT]) {
+    const rig = idling(`${start}hello`)
+    assert.equal(rig.stage.isCovered, true)
+    const from = rig.written.length
+
+    rig.feed('\x1b[2;2Hdone\x1b[')
+    assert.equal(rig.stage.isCovered, false)
+    assert.deepEqual(rig.written.slice(from).map(({ isOurs }) => isOurs), [true, false])
+    rig.feed('0m!')
+
+    assert.deepEqual(apart(rig.real, rig.bare), [])
+    assert.equal(rig.theirs(), bytesOf(`${start}hello\x1b[2;2Hdone\x1b[0m!`))
+    // From there it has to be quiet for as long again.
+    rig.settle()
+    rig.tick(IDLE_MS - 5000)
+    assert.equal(rig.stage.isCovered, false)
+    rig.tick(6000)
+    assert.equal(rig.stage.isCovered, true)
+  }
+})
+
+test('every other way it can end gives the screen back too', () => {
+  const ways: Record<string, (rig: Rig) => void> = {
+    'the scene turned off': rig => rig.stage.show(NOTHING),
+    'idle turned off': rig => rig.stage.idleAfter(0),
+    'the window in the background': rig => rig.stage.focus(false),
+    'the wrapper leaving': rig => rig.stage.clear(),
+    'the emulator failing': rig => {
+      rig.stage.shadow.write = () => {
+        throw new Error('the emulator fell over')
+      }
+      rig.feed('on')
+    },
+    'a drawing failing': rig => {
+      rig.stage.show({ scene: 'none' as 'winter', fall: 'heavy' })
+      rig.tick()
+      assert.equal(rig.stage.hasFailed, true)
+    },
+  }
+  for (const start of ['', ALT]) {
+    for (const [what, end] of Object.entries(ways)) {
+      const rig = idling(`${start}hello\r\n\x1b[31m`)
+      assert.equal(rig.stage.isCovered, true, what)
+      rig.tick()
+
+      end(rig)
+      assert.equal(rig.stage.isCovered, false, what)
+      assert.deepEqual(apart(rig.real, rig.bare), [], what)
+    }
+  }
+})
+
+test('a scene that is said again each frame does not put it off, and one just picked does', () => {
+  const rig = new Rig()
+  rig.stage.idleAfter(IDLE_MS)
+  rig.feed(`${ALT}hello`)
+  rig.tick()
+  for (let minute = 0; minute < 4; minute++) {
+    rig.stage.show({ scene: 'chatsubo', fall: 'heavy' })
+    rig.tick(60_000)
+  }
+  assert.equal(rig.stage.isCovered, false)
+  rig.stage.show({ scene: 'winter', fall: 'heavy' })
+  rig.tick(60_000)
+  assert.equal(rig.stage.isCovered, false)
+  rig.tick(IDLE_MS)
+  assert.equal(rig.stage.isCovered, true)
+})
+
+test('another scene picked meanwhile takes the place of the first', () => {
+  const rig = idling(`${ALT}hello`)
+
+  rig.stage.show({ scene: 'winter', fall: 'heavy' })
+  rig.tick()
+
+  assert.equal(rig.stage.isCovered, true)
+  assert.doesNotMatch(screen(rig.real).join('\n'), /B A R|\u2502/)
+  rig.stage.stir()
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+})
+
+test('a window that changes size gets the screen back at its new size', () => {
+  for (const start of ['', ALT]) {
+    for (const [columns, rows] of [[60, 14], [25, 6], [40, 7], [70, 10]] as const) {
+      const rig = idling(`${start}hello\r\n${'long '.repeat(7)}\r\n\x1b[1;36m> `)
+      assert.equal(rig.stage.isCovered, true)
+
+      rig.real.resize(columns, rows)
+      rig.bare.resize(columns, rows)
+      rig.stage.resize(columns, rows, rig.now)
+
+      assert.equal(rig.stage.isCovered, false)
+      assert.deepEqual(apart(rig.real, rig.bare), [], `${columns} by ${rows}`)
+      rig.tick(IDLE_MS * 2)
+      rig.tick(IDLE_MS * 2)
+      assert.equal(rig.stage.isCovered, false, 'nobody knows what is on it until the program has cleared it')
+    }
+  }
+})
+
+test('the scene moves for a while, then holds still and writes nothing', () => {
+  const rig = idling(`${ALT}hello`)
+  const from = rig.written.length
+  rig.tick()
+  rig.tick()
+  assert.ok(rig.written.length > from)
+
+  rig.tick(STILL_MS)
+  const still = rig.written.length
+  const shown = screen(rig.real)
+  for (let frame = 0; frame < 20; frame++) {
+    rig.tick()
+  }
+  assert.equal(rig.written.length, still)
+  assert.deepEqual(screen(rig.real), shown)
+  rig.stage.stir()
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+})
+
+test('a key and the focus put it off, and with no scene or no time set it never comes', () => {
+  const rig = idling(`${ALT}hello`)
+  rig.stage.stir()
+  rig.tick()
+  for (let minute = 0; minute < 10; minute++) {
+    rig.tick(IDLE_MS - 1000)
+    assert.equal(rig.stage.stir(), false)
+    rig.tick()
+  }
+  rig.stage.focus(false)
+  rig.tick(IDLE_MS)
+  rig.tick(IDLE_MS)
+  assert.equal(rig.stage.isCovered, false)
+  // Somebody has just come back to the window.
+  rig.stage.focus(true)
+  rig.tick()
+  assert.equal(rig.stage.isCovered, false)
+  rig.tick(IDLE_MS)
+  assert.equal(rig.stage.isCovered, true)
+
+  for (const [scene, ms] of [[NOTHING, IDLE_MS], [undefined, 0]] as const) {
+    const never = new Rig({ scene })
+    never.stage.idleAfter(ms)
+    never.feed(`${ALT}hello`)
+    never.tick(IDLE_MS)
+    never.tick(IDLE_MS)
+    assert.equal(never.stage.isCovered, false)
+  }
+})
+
+test('a screen that could not be given back just as it was is never taken', () => {
+  const [other, main] = [
+    {
+      'a link': '\x1b]8;;http://example.com\x1b\\here\x1b]8;;\x1b\\',
+      'an underline of another style': '\x1b[4:3mwavy\x1b[0m',
+      'an underline in a color': '\x1b[4;58;5;196mred\x1b[0m',
+      'a double underline': '\x1b[21mtwice\x1b[0m',
+      'an accent of its own': 'cafe\u0301',
+      'an emoji made of several': '\u26a0\ufe0f careful',
+      'a newer emoji': '\u{1fae0}',
+      'a character the pipe lost half of': '\x1b[3;3H\u2744'.slice(0, -1),
+      'a picture': '\x1b_Gf=24,s=1,v=1;AAAA\x1b\\',
+      'a row of double height': '\x1b#3big',
+      'a rectangle filled': '\x1b[88;1;1;3;3$x',
+      'a row that runs on': 'x'.repeat(45),
+      'margins': '\x1b[?69h\x1b[5;20s\x1b[?69l',
+      'a protected character': '\x1b[1"qkept\x1b[0"q',
+      'the oldest way in': '\x1b[?1049l\x1b[?47hhello',
+      'an erase the emulator cannot do': '\x1b[10;40H\x1b[1Jhello',
+      'the other screen entered twice': '\x1b[?1049h\x1b[H\x1b[2Jhello',
+    },
+    { 'the oldest way back': '\x1b[?47h\x1b[?47lhello', 'colors too many to follow': `\x1b[${'1;'.repeat(40)}4mhello` },
+  ]
+  for (const [start, cases] of [[ALT, other], ['', main]] as const) {
+    for (const [what, said] of Object.entries(cases)) {
+      const rig = new Rig()
+      rig.stage.idleAfter(IDLE_MS)
+      const bytes = what.startsWith('a character') ? Buffer.concat([Buffer.from(`${start}\u2744`).subarray(0, -1), Buffer.from('hi')]) : Buffer.from(`${start}${said}`)
+      type(rig.bare, bytes)
+      rig.stage.feed(bytes, rig.now)
+      rig.tick(IDLE_MS)
+      rig.tick(IDLE_MS)
+
+      assert.equal(rig.stage.isCovered, false, what)
+      rig.stage.clear()
+      assert.deepEqual(apart(rig.real, rig.bare), [], what)
+    }
+  }
+
+  // On the main screen the terminal keeps it all, whatever it is; but only where it has another.
+  for (const [what, said] of Object.entries(other).slice(0, 7)) {
+    const rig = idling(said)
+    assert.equal(rig.stage.isCovered, true, what)
+    rig.stage.stir()
+    assert.deepEqual(apart(rig.real, rig.bare), [], what)
+  }
+  assert.equal(idling('hello', { hasOther: false }).stage.isCovered, false)
+  assert.equal(idling(`${ALT}hello`, { hasOther: false }).stage.isCovered, true)
+})
+
+test('once the program clears the screen, what was strange on it no longer matters', () => {
+  const rig = idling(`${ALT}\x1b]8;;http://example.com\x1b\\here\x1b]8;;\x1b\\ \u26a0\ufe0f`)
+  assert.equal(rig.stage.isCovered, false)
+
+  // Not before the cursor is somewhere certain again.
+  rig.feed('\x1b[2Jhello')
+  rig.settle()
+  rig.tick(IDLE_MS)
+  assert.equal(rig.stage.isCovered, false)
+
+  rig.feed('\x1b[H\x1b[2Jhello')
+  rig.settle()
+  rig.tick(IDLE_MS)
+  assert.equal(rig.stage.isCovered, true)
+  rig.stage.stir()
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+})
+
+/** What a full-screen program draws: a clear, and rows of text, spaces and erased blanks in all sorts of colors. */
+function drawer(roll: () => number, columns: number, rows: number): () => string {
+  const pick = <Kind>(of: readonly Kind[]): Kind => of[Math.floor(roll() * of.length)] as Kind
+  const inks = ['0', '1', '2', '3', '4', '5', '7', '8', '9', '53', '31', '92', '44', '103', '38;5;1', '48;5;250', '38;2;9;8;7', '48;2;1;2;3', '22', '24', '27', '39', '49']
+  const texts = ['a', 'word', '  ', 'two words', '\u2500\u2500', '\u276f', '\u4e2d\u6587', '\u2705', '\x1b[K', '\x1b[4X', '\x1b(0qx\x1b(B']
+  const line = () => {
+    let text = ''
+    for (let part = Math.floor(roll() * 6); part > 0; part--) {
+      text += `\x1b[${pick(inks)}m${pick(texts)}`
+    }
+
+    return text
+  }
+
+  return () => {
+    let text = `\x1b]8;;\x1b\\\x1b(B\x0f\x1b[4l\x1b[?6l\x1b[r\x1b[0m\x1b[H\x1b[2J${pick(['', '\x1b[44m\x1b[2J', ''])}`
+    for (let y = 1; y <= rows; y++) {
+      text += roll() < 0.7 ? `\x1b[${y};${1 + Math.floor(roll() * columns * 0.5)}H${line()}` : ''
+    }
+    text += pick(['', `\x1b[2;${rows - 1}r`, '\x1b7', '\x1b[?25l', '\x1b[?25h'])
+
+    // At rest somewhere, or with a wrap owed at the end of a full row.
+    return `${text}\x1b[${1 + Math.floor(roll() * rows)};${pick(['1H', '5H', `1H${'x'.repeat(columns)}\x1b[31m`])}`
+  }
+}
+
+test('whatever a program writes, and however the scene gives the screen back, it is as the program alone would leave it', () => {
+  const taken = { normal: 0, alternate: 0 }
+  for (let seed = FIRST; seed <= LAST; seed++) {
+    const roll = dice(seed)
+    let [columns, rows] = [24 + Math.floor(roll() * 30), 6 + Math.floor(roll() * 10)]
+    const rig = new Rig({ columns, rows, before: seed % 3 === 0 ? [] : ['$ before', '$ run'] })
+    rig.stage.idleAfter(IDLE_MS)
+    const write = writer(roll, columns, rows)
+    let draw = drawer(roll, columns, rows)
+    let said = ''
+    for (let step = 0; step < 100; step++) {
+      const piece = roll() < 0.3 ? draw() : `${write()}${write()}`
+      const bytes = Buffer.from(piece)
+      said += piece
+      const cut = Math.floor(roll() * (bytes.length + 1))
+      const wasTaken = rig.stage.isCovered
+      for (const part of roll() < 0.4 ? [bytes.subarray(0, cut), bytes.subarray(cut)] : [bytes]) {
+        if (part.length > 0) {
+          type(rig.bare, part)
+          rig.stage.feed(part, rig.now)
+        }
+      }
+      const where = `seed ${seed}, step ${step}, after ${JSON.stringify(piece)}`
+      if (wasTaken) {
+        rig.stage.release(rig.now + 100)
+        assert.deepEqual(apart(rig.real, rig.bare), [], `${where}: output with the screen taken`)
+      }
+      if (rig.stage.shadow.hasSkipped) {
+        // Its blanks may be of another color than the terminal's, which is so with a drop here and there too.
+        break
+      }
+      rig.tick(2500)
+      rig.tick(IDLE_MS)
+      if (!rig.stage.isCovered) {
+        continue
+      }
+      taken[rig.bare.buffer.active.type]++
+      for (let frame = Math.floor(roll() * 3); frame > 0; frame--) {
+        rig.tick()
+      }
+      const end = Math.floor(roll() * 8)
+      if (end === 0) {
+        // The next output ends it.
+        continue
+      }
+      if (end === 1) {
+        rig.stage.show(NOTHING)
+        rig.stage.show({ scene: 'chatsubo', fall: 'heavy' })
+      } else if (end === 2) {
+        rig.stage.focus(false)
+        rig.stage.focus(true)
+      } else if (end === 3 && roll() < 0.3) {
+        ;[columns, rows] = [24 + Math.floor(roll() * 30), 6 + Math.floor(roll() * 10)]
+        rig.real.resize(columns, rows)
+        rig.bare.resize(columns, rows)
+        rig.stage.resize(columns, rows, rig.now)
+        draw = drawer(roll, columns, rows)
+      } else {
+        assert.equal(rig.stage.stir(), true)
+      }
+      assert.equal(rig.stage.isCovered, false)
+      // A window that shrinks over the middle of a wide character leaves this emulator a half, which nothing can write.
+      const odd = apart(rig.real, rig.bare).filter(place => !(end === 3 && / not \S+ 2 /.test(place)))
+      assert.deepEqual(odd, [], `${where}: given back by way ${end}`)
+    }
+    if (!rig.stage.shadow.hasSkipped) {
+      rig.stage.clear()
+      type(rig.real, 'Zz\x1b[Kz')
+      type(rig.bare, 'Zz\x1b[Kz')
+      assert.deepEqual(apart(rig.real, rig.bare), [], `seed ${seed}, at the end`)
+    }
+    assert.equal(rig.theirs(), bytesOf(said), `seed ${seed}: the program's bytes were changed`)
+    assert.equal(rig.stage.hasFailed, false, `seed ${seed}: the stage gave up`)
+  }
+
+  const seeds = LAST - FIRST + 1
+  assert.ok(taken.normal > seeds * 3 && taken.alternate > seeds * 3, `taken ${JSON.stringify(taken)} times`)
 })

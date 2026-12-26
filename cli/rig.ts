@@ -24,6 +24,8 @@ export type RigOptions = {
   scene?: Showing
   /** How the terminal takes color; 24-bit where nothing is said. */
   depth?: Depth
+  /** Whether the terminal was seen to have a second screen; it was, where nothing is said. */
+  hasOther?: boolean
 }
 
 /** One thing written to the terminal, and whether the stage wrote it for itself. */
@@ -80,6 +82,66 @@ export function picture(terminal: Terminal): string[] {
   return rows
 }
 
+/** The parts of the emulator that hold what a program set, which it does not publish. */
+type Inside = {
+  coreService: { isCursorHidden: boolean; decPrivateModes: object; modes: object }
+  _charsetService: { glevel: number }
+  _inputHandler: { _curAttrData: Ink }
+}
+type Ink = { fg: number; bg: number; extended: { underlineStyle: number; underlineColor: number; urlId: number } }
+type Screen = { x: number; y: number; scrollTop: number; scrollBottom: number; lines: { get(at: number): { isWrapped: boolean; loadCell(x: number, cell: object): Ink } | undefined } }
+
+/** A color as it reads: after a 24-bit one, the emulator leaves bits of it behind that mean nothing. */
+const colorOf = (color: number): number => ((color >>> 24) & 3) === 3 ? color : color & 0xff0000ff
+const inkOf = ({ fg, bg, extended }: Ink): string =>
+  `${colorOf(fg)}/${colorOf(bg)}/${extended.underlineStyle}/${extended.underlineColor}/${extended.urlId}`
+
+/**
+ * All an emulator holds that a program could tell by what it writes next:
+ * every cell of both screens and of the scrollback with every attribute, which
+ * rows run on, the cursor, the scroll region and the colors, the modes. Each
+ * with its place.
+ */
+function everything(terminal: Terminal): Map<string, string> {
+  const inside = (terminal as unknown as { _core: Inside })._core
+  const { isCursorHidden, decPrivateModes, modes } = inside.coreService
+  const held = new Map([
+    ['the screen', terminal.buffer.active.type],
+    ['the cursor hidden', String(isCursorHidden)],
+    ['the colors set', inkOf(inside._inputHandler._curAttrData)],
+    ['the character set', String(inside._charsetService.glevel)],
+    ['the modes', JSON.stringify([decPrivateModes, modes])],
+  ])
+  for (const buffer of [terminal.buffer.normal, terminal.buffer.alternate]) {
+    const { x, y, scrollTop, scrollBottom, lines } = (buffer as unknown as { _buffer: Screen })._buffer
+    held.set(`${buffer.type}: the cursor`, `${x},${y}`)
+    held.set(`${buffer.type}: the region`, `${scrollTop} to ${scrollBottom}`)
+    // Only the main screen has rows above it. This emulator may keep one for the other too, out of sight, after a resize.
+    const above = buffer.type === 'normal' ? buffer.baseY : 0
+    held.set(`${buffer.type}: the rows above`, String(above))
+    const cell = buffer.getNullCell()
+    for (let at = -above; at < terminal.rows; at++) {
+      const line = lines.get(buffer.baseY + at)
+      held.set(`${buffer.type} ${at}: runs on`, String(line?.isWrapped))
+      for (let column = 0; column < terminal.cols && line; column++) {
+        const ink = inkOf(line.loadCell(column, cell))
+        held.set(`${buffer.type} ${column},${at}`, `${cell.getChars() || '\u2400'} ${cell.getWidth()} ${ink}`)
+      }
+    }
+  }
+
+  return held
+}
+
+/** Everything in which two terminals are not alike, scrollback and the screen not showing included. */
+export function apart(one: Terminal, other: Terminal): string[] {
+  const [first, second] = [everything(one), everything(other)]
+
+  return [...new Set([...first.keys(), ...second.keys()])].flatMap(place =>
+    first.get(place) === second.get(place) ? [] : [`${place} is ${first.get(place)}, not ${second.get(place)}`],
+  )
+}
+
 /** The text on a terminal's screen, a string a row. */
 export function screen(terminal: Terminal): string[] {
   const buffer = terminal.buffer.active
@@ -131,6 +193,7 @@ export class Rig {
       at: options.isBlind ? undefined : { row: cursorY, column: cursorX },
       isDark: true,
       depth: options.depth ?? 'true',
+      hasOther: options.hasOther ?? true,
       write: (bytes, isOurs) => {
         const text = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('latin1')
         this.written.push({ text, isOurs })

@@ -82,6 +82,11 @@ export class Sgr {
     return this.traits.has('underline') || this.traits.has('line')
   }
 
+  /** All that is set is something an emulator keeps with a cell, so what is printed in it can be printed again. */
+  get isKept(): boolean {
+    return this.isSure && [...this.traits].every(([trait, words]) => KEPT[trait]?.test(words) ?? false)
+  }
+
   /** Back to nothing set. */
   reset(): void {
     this.traits.clear()
@@ -102,6 +107,22 @@ export class Sgr {
 
     return twin
   }
+}
+
+const COLOR = /^(?:\d+|[34]8;5;\d+|[34]8;2;\d+;\d+;\d+|[34]8:5:\d+|[34]8:2::\d+:\d+:\d+)$/
+/** The traits an emulator keeps with a cell, and the words of each that it keeps as they were. */
+const KEPT: Record<string, RegExp> = {
+  fg: COLOR,
+  bg: COLOR,
+  bold: /./,
+  dim: /./,
+  italic: /./,
+  underline: /^4(?::1)?$/,
+  blink: /^5$/,
+  inverse: /./,
+  hidden: /./,
+  strike: /./,
+  overline: /./,
 }
 
 const COLORS: Record<number, string> = { 38: 'fg', 48: 'bg', 58: 'line' }
