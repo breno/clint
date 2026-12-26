@@ -166,7 +166,7 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
 
 ### Codex
 
-Codex gives a plugin nowhere to draw, so the backdrop is painted around it from
+Codex gives a plugin no place for a backdrop, so it is painted around it from
 outside. With the `clint` command installed:
 
 ```
@@ -175,7 +175,10 @@ clint wrap codex
 ```
 
 `alias codex='clint wrap codex'` in your shell's profile does it every time.
-More in [`adapters/codex/README.md`](adapters/codex/README.md).
+Since 0.178.0 (December 2026) Codex can show a custom footer from an MCP
+server, picked with `/statusline`. clint does not draw there yet, so Codex
+shows the backdrop only. More in
+[`adapters/codex/README.md`](adapters/codex/README.md).
 
 ### Antigravity CLI
 
@@ -357,12 +360,14 @@ then: in September 2026, OpenCode 2 stopped every plugin written for version 1.
 | --- | --- | --- |
 | Claude Code | 2.1.331 or later (November 2026) | 2.1.358 |
 | OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.4 and 2.6.7 |
-| Antigravity CLI | No floor known | 1.6.4 |
-| Cursor/Grok Build | No floor known | `grok` 2.0.25 |
+| Antigravity CLI | 1.3.3 or later (October 2026) | 1.6.4 |
+| Cursor/Grok Build | 1.0.7 or later (August 2026); the words need 1.0.52 (October 2026) | `grok` 2.0.25 |
 | Codex | Any: `clint wrap codex` wraps it | 0.166.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
-came out. Nothing older than the version checked was run. `clint wrap` uses
+came out. For Antigravity CLI and Cursor/Grok Build, that version and the one
+before it were run, not signed in. For the others, nothing older than the
+version checked was run. `clint wrap` uses
 nothing of the program it runs, only what that program writes to the terminal.
 
 - Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and

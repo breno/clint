@@ -1,8 +1,9 @@
 # clint for Codex CLI
 
-Scenes in `codex`, OpenAI's terminal coding agent. Codex gives a plugin nowhere
-to draw, so the scene is drawn from outside: `clint wrap codex` runs Codex in a
-wrapper that paints the scene's backdrop into the cells Codex leaves blank.
+Scenes in `codex`, OpenAI's terminal coding agent. Codex gives a plugin no
+place for a backdrop, so the scene is drawn from outside: `clint wrap codex`
+runs Codex in a wrapper that paints the scene's backdrop into the cells Codex
+leaves blank.
 
 | Scene | Backdrop |
 | --- | --- |
@@ -11,7 +12,7 @@ wrapper that paints the scene's backdrop into the cells Codex leaves blank.
 | `chatsubo` | Neon rain, with a band of static rolling down now and then |
 
 Only the backdrop shows. The strip above the prompt and the words on the
-spinner have no place in Codex: see "What does not work".
+spinner are not drawn in Codex: see "What does not work".
 
 ## Install
 
@@ -108,11 +109,11 @@ drawn faint, in the terminal's own color.
 
 ## What does not work
 
-- **The strip and the words.** Codex's status line and terminal title take
-  its own items only, and nothing else of a plugin's is drawn. The wrapper
-  could keep rows for a strip only by rewriting where Codex draws, which it
-  never does. So there is no strip of lights, no bar sign, no word on the
-  spinner.
+- **The strip and the words.** There is no strip of lights, no bar sign, no
+  word on the spinner. The wrapper could keep rows for a strip only by
+  rewriting where Codex draws, which it never does. Since 0.178.0 (December
+  2026) Codex can show a custom footer from an MCP server, picked with
+  `/statusline`; clint does not draw there yet.
 - **A window that changes size.** The terminal moves what is on it before the
   wrapper hears, drops included, and the wrapper cannot say where to. It
   paints nothing more until the program has cleared the screen. Codex, `vim`
