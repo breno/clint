@@ -59,7 +59,8 @@ is two lines more. Say the new one is `harbor`:
      what `lib/` has: `snowing` in `lib/weather.ts` is a whole backdrop, and
      `rainfall` in `lib/rain.ts` is the drops of one.
 2. **List it.** In `adapters/claude-code/hooks/scenes.ts`, import it and add
-   its name to `SCENES`. That name is what a person types.
+   its name to `SCENES`. That name is what a person types. From here on, `node
+   cli/clint.ts play harbor` in a terminal shows all three parts of it.
 3. **Run `node cli/dev/skills.ts`.** The Antigravity CLI and Cursor/Grok Build
    want a file for each shortcut, and this writes them. It also adds the name
    to their two `/clint` skills.

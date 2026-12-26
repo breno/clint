@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 import { USAGE, asked, describe } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FALLS } from '../adapters/claude-code/hooks/scenes.ts'
 import { readState, statePath, writeState } from './state.ts'
 
 /**
@@ -20,6 +21,9 @@ const HELP = `clint: scenes for the terminal.
                                   pick the scene and how thick it falls;
                                   with no words, say what is showing
   clint wrap <command> [args...]  run a program with the scene falling around it
+  clint play [scene] [${FALLS.join('|')}]
+                                  watch a scene alone in the terminal, with no
+                                  agent; a key ends it, and what is kept stays
   clint doctor                    what is installed and what the terminal can do,
                                   to read or to paste into a report
   clint version
@@ -100,6 +104,8 @@ async function main(argv: string[]): Promise<number> {
       // Nothing the wrapper leaves behind may keep this process up once the program is gone.
       process.exit(await wrap(program, args))
     }
+    case 'play':
+      return (await import('./play.ts')).play(rest)
     case 'doctor':
       return (await import('./doctor.ts')).doctor(version())
     default:

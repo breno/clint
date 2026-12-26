@@ -160,10 +160,20 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
 
 - These are the installer's steps, by hand.
 - `npm ci --ignore-scripts` fetches the two libraries `clint wrap` draws with,
-  as the lockfile pins them, into `cli/node_modules`. `clint scene` needs
-  neither.
+  as the lockfile pins them, into `cli/node_modules`. `clint scene` and
+  `clint play` need neither.
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
+
+To watch a scene alone in the terminal, with no agent and nothing set up:
+
+```
+clint play chatsubo heavy
+```
+
+It shows the backdrop, the strip above a prompt, and the scene's words in turn.
+Any key ends it. With no scene named it plays the one that is showing, and it
+never changes which one that is.
 
 When a scene does not show, start with:
 
@@ -449,6 +459,7 @@ Scenes are meant to be added. One is a folder: a name, a list of words for the
 spinner, and a pure function that says which cells to draw at a moment.
 [`CONTRIBUTING.md`](CONTRIBUTING.md) gives the steps. It is written for a coding
 agent, so in a clone "add a scene called harbor" is a fair thing to ask yours.
+`clint play` shows it while it is being written.
 
 ## Develop
 
