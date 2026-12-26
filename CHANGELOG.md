@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The installer opens with the chatsubo bar sign coming on, where it runs on a
+  terminal.
+
 ## 1.0.0
 
 First release.

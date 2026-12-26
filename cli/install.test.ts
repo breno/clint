@@ -17,6 +17,8 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { Run as OnTerminal } from './dev/screen.ts'
+
 /**
  * The installer, run as a person would run it, in a home folder of its own.
  * It clones this repository as it is committed, from its folder, and the
@@ -31,6 +33,11 @@ const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'clint-install-')))
 after(() => rmSync(scratch, { recursive: true, force: true }))
 
 type Run = { status: number | null; stdout: string; stderr: string }
+/** What a terminal was left showing, row by row, and everything it was sent. */
+type Shown = { status: number | null; rows: string[]; raw: string }
+/** Each time the sign was drawn: the colors of its seven tubes. */
+const FRAME =
+  /\x1b\[38;5;(\d+)mc \x1b\[38;5;(\d+)ml \x1b\[38;5;(\d+)mi \x1b\[38;5;(\d+)mn \x1b\[38;5;(\d+)mt \x1b\[38;5;96m[^\x1b]*\x1b\[38;5;(\d+)ms c e n e s   \x1b\[38;5;(\d+)mOPEN/g
 type Place = {
   home: string
   /** The clone, where the installer puts it. */
@@ -40,6 +47,8 @@ type Place = {
   /** How the stand-ins were called, a line a call: the folder, then the words. */
   calls: () => string[]
   run: (env?: Record<string, string>) => Run
+  /** The same, on a terminal this many columns wide. With a file named, what it says goes there. */
+  shown: (columns?: number, env?: Record<string, string>, into?: string) => Promise<Shown>
   /** The linked command, run as the person would. */
   clint: (...words: string[]) => Run
 }
@@ -82,6 +91,25 @@ function place(name: string, programs: Record<string, number> = { npm: 0, claude
     link,
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
     run: more => ran('sh', [INSTALLER], more),
+    shown: async (columns = 80, more = {}, into) => {
+      const words = into === undefined ? [INSTALLER] : ['-c', 'sh "$0" >"$1"', INSTALLER, into]
+      const run = new OnTerminal('sh', words, {
+        columns,
+        rows: 24,
+        env: { ...env, TERM: 'xterm-256color', ...more },
+        cwd: root,
+      })
+      const ended = await run.until(() => run.ending !== undefined, 30_000)
+      run.kill()
+      assert.ok(ended, 'the installer never ended')
+      const buffer = run.terminal.buffer.active
+
+      return {
+        status: run.ending?.code ?? null,
+        rows: Array.from({ length: buffer.length }, (_, y) => buffer.getLine(y)?.translateToString(true) ?? ''),
+        raw: run.raw,
+      }
+    },
     clint: (...words) => ran(link, words),
   }
 }
@@ -185,6 +213,48 @@ test('each other program it finds is told what is left, with the paths to use', 
   )
   for (const path of ['adapters/opencode', 'adapters/agy/statusline.ts', 'adapters/grok/statusline.ts']) {
     assert.ok(existsSync(join(clone, path)), path)
+  }
+})
+
+test('on a terminal, the chatsubo sign comes on once, above what the installer says', async () => {
+  const { shown } = place('sign')
+  const { status, rows, raw } = await shown()
+  const frames = [...raw.matchAll(FRAME)].map(([, ...inks]) => inks.join(' '))
+
+  assert.equal(status, 0)
+  // Dark at first, every tube lit at the end, and on its way there in between.
+  assert.equal(frames[0], '53 53 53 53 53 23 94')
+  assert.equal(frames.at(-1), '206 206 206 206 206 87 215')
+  assert.ok(new Set(frames).size > 10, `${new Set(frames).size} frames that differ`)
+  // Each frame was drawn over the last: one sign is left, and under it its reflection.
+  assert.deepEqual(rows.slice(0, 3), [
+    '  \u257a\u2501 c l i n t \u2501\u2578   s c e n e s   OPEN',
+    '     c l i n t      s c e n e s   OPEN',
+    '',
+  ])
+  assert.equal(rows.filter(row => row.includes('c l i n t')).length, 2)
+  assert.match(rows[3] ?? '', /^clint is in /)
+})
+
+test('the sign is left out where it would not draw well', async () => {
+  const { home, shown } = place('plain')
+  const kept = join(home, 'said.txt')
+
+  // Where what the installer says is kept in a file, though a terminal is there.
+  assert.equal((await shown(80, {}, kept)).status, 0)
+  assert.match(readFileSync(kept, 'utf8'), /^clint is in /)
+  assert.doesNotMatch(readFileSync(kept, 'utf8'), /\x1b/)
+  // Where no color is asked for, on a terminal that takes none, and on one narrower than the sign.
+  for (const [columns, env] of [
+    [80, { NO_COLOR: '1' }],
+    [80, { TERM: 'dumb' }],
+    [39, {}],
+  ] as const) {
+    const { status, rows, raw } = await shown(columns, env)
+
+    assert.equal(status, 0)
+    assert.doesNotMatch(raw, /\x1b/, JSON.stringify(env))
+    assert.match(rows[0] ?? '', /^clint is in /)
   }
 })
 

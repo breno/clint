@@ -35,6 +35,53 @@ has() {
   command -v "$1" >/dev/null 2>&1
 }
 
+# The bar sign of the chatsubo scene, with clint's name in it, and under it
+# what the wet ground gives back. A frame is seven of a terminal's 256 colors:
+# one for each letter of the name, then the word, then OPEN.
+ink() {
+  printf '\033[38;5;%sm%s' "$1" "$2"
+}
+
+tubes() {
+  ink 96 '  ╺━ ' && ink "$1" 'c ' && ink "$2" 'l ' && ink "$3" 'i ' && ink "$4" 'n ' && ink "$5" 't '
+  ink 96 '━╸   ' && ink "$6" 's c e n e s   ' && ink "$7" 'OPEN'
+  printf '\033[0m\n'
+  ink 53 '     c l i n t      ' && ink 23 's c e n e s   ' && ink 94 'OPEN'
+  printf '\033[0m\n'
+}
+
+# The sign comes on, tube by tube, in about a second and a half. It is drawn
+# on a terminal, and not where NO_COLOR asks for none. Nor on one narrower than
+# the sign, where its rows would wrap and could not be drawn over.
+sign() {
+  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ] || return 0
+  size=$( (stty size </dev/tty) 2>/dev/null) || return 0
+  [ "${size#* }" -ge 40 ] 2>/dev/null || return 0
+  tubes 53 53 53 53 53 23 94
+  while read -r c l i n t word open; do
+    sleep 0.1 2>/dev/null || :
+    printf '\033[2A'
+    tubes "$c" "$l" "$i" "$n" "$t" "$word" "$open"
+  done <<'FRAMES'
+53 53 53 53 53 23 94
+53 53 53 53 53 23 94
+126 53 53 53 53 23 94
+206 126 53 53 53 23 94
+206 206 126 53 53 23 94
+206 206 53 126 53 23 94
+206 206 53 206 126 23 94
+206 206 126 206 206 23 94
+206 206 53 206 206 30 94
+206 206 206 206 206 87 94
+206 206 53 206 206 87 94
+206 206 206 206 206 87 94
+206 206 206 206 206 87 215
+206 206 206 206 206 87 94
+206 206 206 206 206 87 215
+FRAMES
+  say ''
+}
+
 # All of it is in one function, called on the last line: a download that was
 # cut short then runs nothing.
 main() {
@@ -46,6 +93,7 @@ main() {
   node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)' ||
     fail "Node 22.18 or later is needed, and this is $(node --version)."
 
+  sign
   if [ -d "$home/.git" ]; then
     git -C "$home" pull --quiet --ff-only || fail "$home could not be brought up to date."
   elif [ -e "$home" ]; then
