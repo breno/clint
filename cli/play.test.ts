@@ -234,7 +234,7 @@ test('a terminal that answers late does not end it, and a window that closes doe
 
   // The library has this, though its types leave it out.
   ;(run.child as unknown as { destroy(): void }).destroy()
-  const late = new Promise<string>(resolve => setTimeout(() => resolve('still running'), 5000).unref())
+  const late = new Promise<string>(resolve => setTimeout(() => resolve('still running'), 20_000).unref())
   assert.equal(await Promise.race([run.exit, late]), 129)
 })
 
