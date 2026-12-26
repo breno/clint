@@ -51,7 +51,11 @@ export async function session(path: string, args: string[]): Promise<number> {
     hasOther: other?.hasOther,
     write: bytes => written.push(bytes),
   })
-  const wake = new Wake(() => act(() => stage.stir()), () => stage.stream.isAnswer())
+  const wake = new Wake({
+    isCovered: () => stage.isCovered,
+    stir: () => act(() => stage.stir()),
+    isAnswer: report => stage.isAnswer(report),
+  })
   /** Does one thing on the stage, then sends the terminal all it wrote, in one piece. */
   let isNoted = false
   const act = (step: () => void) => {

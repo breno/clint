@@ -459,6 +459,7 @@ test('nothing typed as the screen comes back answers a program that waits', asyn
     'Enter held down': [['\r', 0], ['\r', 500], ...enters(30, 33)],
     'a paste with its first mark in two pieces': [['\x1b[20', 0], ['0~rm -rf x\rmore\r\x1b[201~', 80]],
     'a paste with no marks, in pieces': [['one\r', 0], ['two\r', 80]],
+    'keys that spell an answer': [...'\x1b]0;yes\r\x07'].map((key): [string, number] => [key, 60]),
     'a click': [['\x1b[<0;5;5M', 0], ['\x1b[<0;5;5m', 120]],
   }
   await Promise.all(

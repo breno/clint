@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { QUIET_MS, Wake } from './wake.ts'
+import { QUIET_MS, STALL_MS, Wake } from './wake.ts'
 
 /** What is typed, and how many ms after the one before; `given back` is the program's own output doing that. */
 type Typed = [string, number]
@@ -17,7 +17,7 @@ function sifted(typed: Typed[], asked = 0): string[] {
       wake.hold(now)
     }
   }
-  const wake = new Wake(give, () => asked-- > 0)
+  const wake = new Wake({ isCovered: () => isCovered, stir: give, isAnswer: () => asked-- > 0 })
 
   return typed.map(([text, ms]) => {
     now += ms
@@ -86,7 +86,7 @@ test('a paste stays back whole, however it is cut and however long it takes', ()
   const paste = '\x1b[200~rm -rf\rall of it\r\x1b[201~'
   for (let at = 1; at < paste.length; at++) {
     // Once its first mark is whole, any time may pass.
-    const wait = at < 6 ? 900 : 5000
+    const wait = at < 6 ? 900 : STALL_MS - 1
     const halves: Typed[] = [[paste.slice(0, at), 0], [paste.slice(at), wait], ['a', 100], ['b', 1000]]
     assert.deepEqual(sifted(halves), ['', '', '', 'b'], `cut at ${at}`)
   }
@@ -94,6 +94,44 @@ test('a paste stays back whole, however it is cut and however long it takes', ()
   assert.deepEqual(sifted([['one\r', 0], ['two\r', 80], ['three\r', 300]]), ['', '', ''])
   // And one that comes later is the program's.
   assert.deepEqual(sifted([['a', 0], [paste, 1000]]), ['', paste])
+})
+
+test('typed keys that spell an answer are kept back like any other', () => {
+  const apart = (text: string): Typed[] => [...text].map((key, at) => [key, at === 0 ? 0 : 150])
+  for (const text of ['\x1b]0;yes\r\x07', '\x1b]0;yes\x07', '\x1bP1$r0m\x1b\\', '\x1b_Gi=1;OK\x1b\\', '\x1b[?1;2c', '\x1b[0n', '\x1b[I']) {
+    assert.deepEqual(sifted([['a', 0], ...apart(text), ['b', 1000]]).join(''), 'b', JSON.stringify(text))
+  }
+  // With Alt the first two are one key. And no answer holds an Enter, or nothing at all, in whatever pieces it comes.
+  for (const pieces of [['\x1b]', '\x07'], ['\x1b]', '0', 'k', '\x07'], ['\x1bP', '\x1b\\'], ['\x1b]0;yes\r\x07'], ['\x1b]0;yes', '\r\x07']]) {
+    const typed = pieces.map((piece): Typed => [piece, 100])
+    assert.deepEqual(sifted(typed), none(typed), JSON.stringify(pieces))
+  }
+})
+
+test('an answer cut in two by a slow line is not a key: it wakes nothing, and the wait is no longer for it', () => {
+  for (const [first, rest] of [['\x1b[?99', '7;1n'], ['\x1b]11;rgb:10', '/10/20\x1b\\'], ['\x1b[48;40', ';120;800;960t']] as const) {
+    const whole = first + rest
+    // Were it woken, what comes after would be kept back for a second, and the scene would be gone.
+    let isCovered = true
+    const wake = new Wake({ isCovered: () => isCovered, stir: () => (isCovered = false), isAnswer: () => false })
+    assert.deepEqual([first, rest].map((piece, at) => wake.sift(Buffer.from(piece, 'latin1'), at * 2000).toString('latin1')), ['', whole])
+    assert.equal(isCovered, true, JSON.stringify(first))
+
+    assert.deepEqual(sifted([['a', 0], [first, 900], [rest, 50], ['b', 50]]), ['', '', whole, 'b'])
+    // The second is over between the two, or the program's output gives the screen back there.
+    assert.deepEqual(sifted([['a', 0], [first, 900], [rest, 200], ['b', 1]]), ['', '', whole, 'b'])
+    assert.deepEqual(sifted([[first, 0], [GIVEN_BACK, 5], [rest, 5], ['b', 100]]), ['', '', whole, ''])
+  }
+  // Begun the same and then a key after all: it wakes, and stays back whole.
+  assert.deepEqual(sifted([['\x1b[1;', 0], ['5C', 80], ['a', 900], ['b', 1000]]), ['', '', '', 'b'])
+})
+
+test('a paste whose end never comes does not keep the keyboard for good, and its tail stays back', () => {
+  const stalled: Typed[] = [['\x1b[200~rm -rf\r', 0], ['x\r', STALL_MS - 1]]
+  assert.deepEqual(sifted([...stalled, ['\x03', STALL_MS], ['\x03', 1000]]), ['', '', '', '\x03'])
+  // The rest of it after all, in pieces: the first is still kept, and each makes the wait longer.
+  const tail: Typed[] = [['more\r', STALL_MS + 5000], ['and more\r', 900], ['\x1b[201~', 900], ['a', 900]]
+  assert.deepEqual(sifted([...stalled, ...tail, ['b', 1000]]), [...none([...stalled, ...tail]), 'b'])
 })
 
 test('a key or a button let go belongs to the press that stayed back, however long it was held', () => {
@@ -106,7 +144,7 @@ test('a key or a button let go belongs to the press that stayed back, however lo
 })
 
 test('where the scene never had the whole screen, every byte goes through as it came', () => {
-  const wake = new Wake(() => {}, () => false)
+  const wake = new Wake({ isCovered: () => false, stir: () => {}, isAnswer: () => false })
   for (const typed of ['\x1b[200~x\x1b[I', '\xff\xfe\x1b', '\x1b[97;1:3u', '\x1b[1;2R', '\x1b[I', '\x1b[', '?1c', '\r', '\r']) {
     assert.equal(wake.sift(Buffer.from(typed, 'latin1'), 0).toString('latin1'), typed)
   }

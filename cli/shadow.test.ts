@@ -216,3 +216,20 @@ test('what it says to write makes the screen again, on one that was erased', () 
     assert.equal(shadowOf(not).repaint(), undefined, JSON.stringify(not))
   }
 })
+
+test('F3 with Shift held is not taken for where the cursor is, unless it may be there', () => {
+  const [key, there] = ['\x1b[1;2R', '\x1b[4;9R']
+  const heard = (said: string, ...reports: string[]): boolean[] => {
+    const shadow = shadowOf(said)
+
+    return reports.map(report => shadow.isAnswer(report))
+  }
+
+  assert.deepEqual(heard('', key, there), [false, false])
+  assert.deepEqual(heard('\x1b[4;9H\x1b[6n', key, there, there), [false, true, false])
+  // Where it was as the program asked, not where it has gone since.
+  assert.deepEqual(heard('\x1b[1;2H\x1b[6n\x1b[4;9H\x1b[6n', key, key, there), [true, false, true])
+  // The row in the answer is another in origin mode, and unknown after a cursor that nobody saved is restored.
+  assert.deepEqual(heard('\x1b[4;8r\x1b[?6h\x1b[1;2H\x1b[6n', key), [true])
+  assert.deepEqual(heard('\x1b[4;9H\x1b[u\x1b[6n', key), [true])
+})

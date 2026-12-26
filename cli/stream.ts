@@ -100,17 +100,6 @@ export class Stream {
     return this.altMode === 1049
   }
 
-  /** How often the program asked where the cursor is, without the answers it has had. */
-  placesAsked = 0
-
-  /** The terminal says where the cursor is. True where that answers the program. */
-  isAnswer(): boolean {
-    const isAsked = this.placesAsked > 0
-    this.placesAsked -= isAsked ? 1 : 0
-
-    return isAsked
-  }
-
   /** The program's cursor is showing. */
   get isCursorShown(): boolean {
     return !this.modes.has(HIDDEN)
@@ -418,8 +407,6 @@ export class Stream {
       this.isPlaced = false
     } else if (final === 'u') {
       this.restore()
-    } else if (final === 'n') {
-      this.placesAsked += first === 6 ? 1 : 0
     } else if (final === 't') {
       this.moves ||= !REPORTS.has(first)
       this.hasStrange ||= !REPORTS.has(first)

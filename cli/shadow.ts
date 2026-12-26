@@ -35,6 +35,8 @@ type Core = {
 
 const WRITTEN = 1
 const SPACE = 32
+/** F3 with one or more of Shift, Alt, Ctrl and the like held. */
+const F3 = /^\x1b\[1;(?:[2-9]|1[0-6])R$/
 
 /**
  * A terminal emulator with no screen, fed everything the program writes, so
@@ -75,6 +77,12 @@ export class Shadow {
    * owed at the right edge, or an erase this emulator falls over on.
    */
   hasDoubt = false
+
+  /**
+   * The program asked where the cursor is, and has not heard: the row it was
+   * in each time, counted from 0, or nothing where that is not certain.
+   */
+  asked: (number | undefined)[] = []
 
   constructor(columns: number, rows: number, at?: { row: number; column: number }) {
     this.terminal = new headless.Terminal({
@@ -160,6 +168,20 @@ export class Shadow {
     }
 
     return `\x1b[0${linesOf(cell)};${penOf(cell)}m${cell.getChars()}`
+  }
+
+  /**
+   * Whether this, which says where the cursor is, answers the program. F3 with
+   * Shift or the like held is the same as an answer from the first row, and is
+   * taken for that key where the cursor was in another.
+   */
+  isAnswer(report: string): boolean {
+    if (this.asked.length === 0 || (F3.test(report) && this.asked[0])) {
+      return false
+    }
+    this.asked.shift()
+
+    return true
   }
 
   /** Every row of the screen is known. */
@@ -354,6 +376,12 @@ export class Shadow {
       csi(final, atEdge)
     }
     csi('K', mode => this.erasedLine(mode))
+    csi('n', what => {
+      if (what === 6) {
+        // Counted from the top of the region, the row in the answer is another.
+        this.asked.push(this.isCursorKnown && !this.terminal.modes.originMode ? this.cursor.y : undefined)
+      }
+    })
     csi('S', count => this.scrolled(count || 1))
     csi('T', count => this.scrolled(-(count || 1)))
     csi('L', count => this.scrolled(-(count || 1), this.cursor.y))

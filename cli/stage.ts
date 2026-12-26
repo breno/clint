@@ -331,7 +331,7 @@ export class Stage {
     this.clear()
     this.cover = { since: now, back, isOther }
     // An answer that has not come by now never will.
-    stream.placesAsked = 0
+    shadow.asked = []
     // Out of sight, the cursor stays where the program has it: which rows a window that shrinks loses goes by that.
     const { x, y } = shadow.cursor
     this.around = { before: '', after: `\x1b[${y + 1};${x + 1}H` }
@@ -489,6 +489,11 @@ export class Stage {
     if (this.cover) {
       this.clear()
     }
+  }
+
+  /** Whether this, which says where the cursor is, answers the program. A stage that gave up cannot tell. */
+  isAnswer(report: string): boolean {
+    return this.isBroken || this.shadow.isAnswer(report)
   }
 
   /** The window lost or gained the focus: the scene rests in the background. */
