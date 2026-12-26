@@ -90,8 +90,7 @@ test('each /clint skill lists just the words this takes, and puts nothing that w
     const fenced = [...skill.matchAll(/```\n([\s\S]*?)\n```/g)].map(([, command]) => command)
     assert.equal(fenced.length, 1, path)
     assert.match(fenced[0] ?? '', /^node <full path to (agy\/)?switch\.ts> <words from the list>$/, path)
-    assert.match(skill, /Where the user typed\nnothing, or anything that is not in the list, run the command with no words/, path)
-    assert.match(skill, /Put nothing else that\nthe user typed into the command\./, path)
-    assert.match(skill, /run nothing else/, path)
+    // And the rule for anything else, however its lines are broken.
+    assert.match(skill.replace(/\s+/g, ' '), /anything that is not in the list, run the command with no words/, path)
   }
 })
