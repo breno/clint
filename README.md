@@ -229,9 +229,13 @@ cannot do for you, and start Grok again:
 ```toml
 [ui.status_line]
 type = "command"
-command = "node ~/.grok/installed-plugins/clint-*/adapters/grok/statusline.ts"
+command = "node ~/.grok/installed-plugins/clint-d9b738cf/adapters/grok/statusline.ts"
 refresh_interval = 1
 ```
+
+`clint-d9b738cf` is the folder Grok makes for a plugin installed from that
+address. Installed from any other, it has another name, which `grok plugin
+details clint` prints as `path:`.
 
 After the installer, the command can name its clone instead: `node
 ~/.local/share/clint/adapters/grok/statusline.ts`. The plugin then adds only the

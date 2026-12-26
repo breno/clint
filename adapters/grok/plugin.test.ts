@@ -54,6 +54,17 @@ test('the plugin is the whole repository: all that the status line needs is unde
   }
 })
 
+test('the docs name the folder Grok installs clint in, whole', () => {
+  for (const doc of ['README.md', 'adapters/grok/README.md']) {
+    const paths = readFileSync(join(ROOT, doc), 'utf8').match(/installed-plugins\/[^/`\s]+\//g) ?? []
+
+    assert.ok(paths.length > 0, doc)
+    // Grok 2.0.25 makes this name from https://github.com/breno/clint. A pattern such as `clint-*`
+    // matches somebody else's plugin too, and the shell would run whichever sorts first.
+    assert.deepEqual([...new Set(paths)], ['installed-plugins/clint-d9b738cf/'], doc)
+  }
+})
+
 test('there is a skill for /clint and for each scene, under its own name', () => {
   assert.deepEqual(readdirSync(skills).sort(), ['clint', ...NAMES].sort())
   for (const name of readdirSync(skills)) {

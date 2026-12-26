@@ -124,8 +124,9 @@ test('every path of the repository that the docs name is there', () => {
   // A folder of the repository with something under it, or anything named from `./`. Not what
   // follows a longer path, a package's scope or a home folder: `~/.config/opencode/` is not ours.
   const NAMED = new RegExp(`(?<![\\w@~$/.*-])(?:\\./[\\w.-]+|(?:${names})/)[\\w./*-]*`, 'g')
-  // The same, in a copy that a program or the installer made: `.../clint/<path>`.
-  const INSTALLED = new RegExp(`\\bclint(?:-\\*)?/((?:${names})(?:/[\\w./*-]*)?)(?![\\w-])`, 'g')
+  // The same, in a copy that a program or the installer made: `.../clint/<path>`,
+  // or in the folder that Grok names itself.
+  const INSTALLED = new RegExp(`\\bclint(?:-[0-9a-f]{8})?/((?:${names})(?:/[\\w./*-]*)?)(?![\\w-])`, 'g')
 
   // A skill speaks to a model, of the file beside it: the adapters' own tests read those.
   const docs = docsIn(REPO).filter(doc => !doc.endsWith('SKILL.md'))

@@ -28,15 +28,16 @@ It needs Node 22.18 or later on your `PATH`.
    grok plugin install https://github.com/breno/clint --trust
    ```
 
-   This puts the repository in `~/.grok/installed-plugins/`, in a folder named
-   `clint-` and eight letters and digits of Grok's own. `--trust` says that you
-   trust the plugin; without it Grok installs nothing, and says to run the
-   command again with it. A second install does not update the first: Grok says
-   the plugin is already installed. `grok plugin update clint` is its command
-   for a newer copy. From a clone, `grok plugin install /path/to/clint --trust`
-   does the same: name the repository's folder, not `adapters/grok/`. It copies
-   all that is in the folder, any `node_modules` included, so a clone you
-   develop in is a large one to copy.
+   This puts the repository in `~/.grok/installed-plugins/`, in the folder
+   `clint-d9b738cf`: the repository's name, and eight letters and digits that
+   Grok makes from the address. `--trust` says that you trust the plugin;
+   without it Grok installs nothing, and says to run the command again with it.
+   A second install does not update the first: Grok says the plugin is already
+   installed. `grok plugin update clint` is its command for a newer copy. From a
+   clone, `grok plugin install /path/to/clint --trust` does the same: name the
+   repository's folder, not `adapters/grok/`. It copies all that is in the
+   folder, any `node_modules` included, so a clone you develop in is a large one
+   to copy.
 
 2. Name the status line command. A plugin cannot set it, so add it to
    `~/.grok/config.toml` yourself:
@@ -44,12 +45,13 @@ It needs Node 22.18 or later on your `PATH`.
    ```toml
    [ui.status_line]
    type = "command"
-   command = "node ~/.grok/installed-plugins/clint-*/adapters/grok/statusline.ts"
+   command = "node ~/.grok/installed-plugins/clint-d9b738cf/adapters/grok/statusline.ts"
    refresh_interval = 1
    ```
 
-   - The `*` stands for what Grok added to the folder's name.
-     `grok plugin details clint` prints the folder as `path:`, to write it out
+   - Installed from another address, or from a clone, the folder has another
+     name: `grok plugin details clint` prints it as `path:`. Write it out in
+     full: `clint-*` could match somebody else's plugin too, and run its script
      instead.
    - `refresh_interval = 1` runs the command once a second, so the scene moves
      while Grok idles. Without that line the strip stands still between turns.
@@ -73,7 +75,7 @@ is given the same JSON and the same `COLUMNS`, and what it prints goes under
 the strip. With no scene showing, it prints alone.
 
 ```toml
-command = "node ~/.grok/installed-plugins/clint-*/adapters/grok/statusline.ts ~/.grok/statusline.sh"
+command = "node ~/.grok/installed-plugins/clint-d9b738cf/adapters/grok/statusline.ts ~/.grok/statusline.sh"
 ```
 
 A command that is more than a program and its words, such as a pipe, goes in
@@ -97,7 +99,7 @@ them, and writes `… N more` in place of the rest.
 - To switch at once, with no model and no tokens, start the line with `!`,
   which runs a terminal command: `!clint scene chatsubo` where `clint` is on
   your `PATH`, or else
-  `!node ~/.grok/installed-plugins/clint-*/cli/clint.ts scene chatsubo`.
+  `!node ~/.grok/installed-plugins/clint-d9b738cf/cli/clint.ts scene chatsubo`.
 - The scene is kept in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME`
   where that is set), where `clint wrap` reads it too. `clint scene xmas` in
   another terminal changes Grok's status line the next time Grok runs it.
@@ -134,9 +136,11 @@ On `grok` 2.0.25, on macOS, with a home folder of its own, no network and no
 account:
 
 - The plugin validates, installs from a git URL and from a folder, updates and
-  uninstalls. From the public GitHub URL it installs with no GitHub key, and the
-  status line path above then matches the one folder. `grok inspect` lists its
-  four skills, and Grok's `/` menu shows `/clint` and the shortcuts.
+  uninstalls. From the public GitHub URL it installs with no GitHub key, into
+  the folder named above, the same in two home folders. The name of the folder
+  stays the same through an update, as seen with a git repository on disk.
+  `grok inspect` lists its four skills, and Grok's `/` menu shows `/clint` and
+  the shortcuts.
 - The status line, in a session opened with `!`. Without an account Grok
   stayed on its sign-in screen, which has no status line, so it was given a
   made-up API key: with no network nothing was sent, and no model was asked
@@ -144,8 +148,8 @@ account:
   second; the word showed while a `!` command ran and left when it ended; a
   kept command's line printed under the strip; on a terminal of 200 columns
   the lights were whole, in the 256 colors.
-- `!node ~/.grok/installed-plugins/clint-*/cli/clint.ts scene winter heavy`
-  switched the scene with no model, and the strip turned to snow.
+- `!node` with the installed `cli/clint.ts` and `scene winter heavy` switched
+  the scene with no model, and the strip turned to snow.
 - What Grok keeps of a line: 1024 characters and five lines, as its guide says.
 - Under `clint wrap grok`, Grok's sign-in screen is the same as Grok's alone
   with no scene, cell for cell. With one, there and in a session with the
