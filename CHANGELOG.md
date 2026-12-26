@@ -35,6 +35,8 @@
 - Under `clint wrap`, the scene shows on a first screen that ends on the very
   last cell, as Cursor/Grok Build's sign-in screen does. It used to wait for a
   key.
+- A scene under `clint wrap` takes less processor time. What it draws is the
+  same.
 
 ## 1.0.0
 
