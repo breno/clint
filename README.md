@@ -397,10 +397,11 @@ written for version 1.
 | Codex | Any for `clint wrap codex`; the footer needs 0.178.0 (December 2026) | 0.180.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
-came out; for OpenCode 2, it is the first that loads the plugin. The second
-workflow below can be started on these oldest versions, and makes the same
-checks of them. `clint wrap` uses
-nothing of the program it runs, only what that program writes to the terminal.
+came out; for OpenCode 2, it is the first that loads the plugin. For Antigravity
+CLI and Cursor/Grok Build, that version and the one before it were run by hand,
+not signed in. The second workflow below can also be started on these oldest
+versions, and makes nearly the same checks of them. `clint wrap` uses nothing of
+the program it runs, only what that program writes to the terminal.
 
 - Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
   24.

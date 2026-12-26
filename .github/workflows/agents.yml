@@ -113,8 +113,9 @@ jobs:
           echo "XDG_CONFIG_HOME=$RUNNER_TEMP/home/.config" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      # The steps after these two are the same either way, but for Grok's first screen. No installer from the network is run: this
-      # reads what agy's and Grok's own installers read, the newest version and its checksum.
+      # The steps after these two are the same either way, but where the oldest agy and Grok do less.
+      # No installer from the network is run: this reads what agy's and Grok's own installers read, the
+      # newest version and its checksum.
       - name: Take the newest version of each program in place of the pinned one
         if: ${{ github.event_name == 'schedule' || inputs.versions == 'latest' }}
         run: |
@@ -187,7 +188,7 @@ jobs:
           npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/opencode-2" "@opencode/cli@$OPENCODE_2"
           ln -s "$RUNNER_TEMP/opencode-2/node_modules/@opencode/cli-$NPM_PLATFORM/bin/opencode" "$RUNNER_TEMP/bin/opencode2"
           opencode2 --version | grep -F "$OPENCODE_2"
-      # Grok 1 is on npm, and only there. Its own script unpacks the program, which is done here by hand.
+      # Grok 1 is on npm, and not where Grok 2 is. Its own script unpacks the program, which is done here by hand.
       - name: Install Cursor/Grok Build
         if: ${{ !cancelled() }}
         run: |
