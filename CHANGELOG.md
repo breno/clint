@@ -13,8 +13,7 @@
 - The agents workflow runs all five programs, OpenCode 1 and 2 and Cursor/Grok
   Build among them, and once a week tries the newest version of each.
 - The README gives the oldest version of Antigravity CLI and Cursor/Grok Build
-  that clint works with, what Codex can draw since 0.178.0, and what a scene
-  costs under `clint wrap`.
+  that clint works with, and what a scene costs under `clint wrap`.
 - In the Antigravity CLI and Cursor/Grok Build, the `/clint` skill has the
   model pass on only the words the command takes. Anything else typed or pasted
   after `/clint` stays out of the command it runs.
@@ -28,6 +27,9 @@
 - The Cursor/Grok Build steps name clint's folder in full. The `clint-*` they
   gave before could match another plugin. If your `~/.grok/config.toml` has it,
   put `clint-d9b738cf` in its place.
+- Codex shows the strip and the words too, in its footer: `codex mcp add clint
+  -- node <clone>/adapters/codex/footer.ts`, then pick clint in `/statusline`.
+  It needs Codex 0.178.0 or later, and takes the place of Codex's own line.
 
 ## 1.0.0
 
