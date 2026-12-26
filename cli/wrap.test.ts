@@ -199,6 +199,16 @@ test('what is typed reaches the program byte for byte: keys, the mouse, a paste,
   assert.match(everything(under.terminal), new RegExp(`^got ${typed.toString('hex')}$`, 'm'))
 })
 
+test('the program’s terminal is the person’s own, and no other user can read what is typed there', async () => {
+  show({ scene: 'off', fall: 'light' })
+  const look = `const { uid, mode } = fs.fstatSync(0); console.log('uid', uid, 'open to others', mode & 0o046)`
+  const under = wrapped([process.execPath, '-e', look])
+
+  assert.equal(await under.exit, 0)
+  // Others may at most write a message to it, as they may to any terminal.
+  assert.match(everything(under.terminal), new RegExp(`^uid ${process.getuid?.()} open to others 0$`, 'm'))
+})
+
 test('a scene picked while the program runs shows within a second or so, and goes as fast', async () => {
   show({ scene: 'off', fall: 'heavy' })
   const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hwaiting\\n"; read line'])
