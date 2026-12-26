@@ -148,7 +148,7 @@ Start OpenCode again.
 Codex, Antigravity CLI and Cursor/Grok Build switch scenes with it, and it draws
 the backdrop around any terminal program. It needs Node 22.18 or later, on macOS
 or Linux. A scene under `clint wrap` costs 1 to 3% of one processor core and 100
-to 200 MB of memory, measured on an Apple M1.
+to 200 MB of memory on an Apple M1, and a little less on an M5 Pro.
 
 ```
 git clone https://github.com/breno/clint
