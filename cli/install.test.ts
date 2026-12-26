@@ -237,13 +237,14 @@ test('each other program it finds is told what is left, with the paths to use', 
   assert.ok(stdout.includes(`node ${clone}/adapters/agy/statusline.ts`))
   assert.ok(stdout.includes(`node ${clone}/adapters/grok/statusline.ts`))
   assert.match(stdout, /Codex: start it as `clint wrap codex`/)
+  assert.ok(stdout.includes(`codex mcp add clint -- node ${clone}/adapters/codex/footer.ts`))
   assert.doesNotMatch(stdout, /Claude Code/)
   // It tells; it runs none of them.
   assert.deepEqual(
     calls().map(call => call.split(' ')[1]),
     ['npm'],
   )
-  for (const path of ['adapters/opencode', 'adapters/agy/statusline.ts', 'adapters/grok/statusline.ts']) {
+  for (const path of ['adapters/opencode', 'adapters/agy/statusline.ts', 'adapters/grok/statusline.ts', 'adapters/codex/footer.ts']) {
     assert.ok(existsSync(join(clone, path)), path)
   }
 })

@@ -163,7 +163,8 @@ main() {
     say "  as README.md says under Cursor/Grok Build: node $home/adapters/grok/statusline.ts"
   fi
   if has codex; then
-    say 'Codex: start it as `clint wrap codex`.'
+    say 'Codex: start it as `clint wrap codex`. For the strip, in 0.178.0 or later, run this and pick clint'
+    say "  in /statusline, as README.md says under Codex: codex mcp add clint -- node $home/adapters/codex/footer.ts"
   fi
   say 'Any other program: clint wrap <command>'
   say ''
