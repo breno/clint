@@ -3,8 +3,6 @@ import type { Scene, SceneName } from '../scenes.ts'
 import type { Fall } from '../../types'
 import type { Drawing } from './spec.ts'
 
-export { SNOW_INKS } from './weather.ts'
-
 /**
  * What is showing, and the cells to draw for it: all a host needs that draws
  * cells itself and has no words of its own for a scene's colors.
