@@ -102,7 +102,8 @@ drawn faint, in the terminal's own color.
 - It draws ten frames a second at most. On an Apple M1, a scene took 1 to 2%
   of one processor core in a window of 120 by 40, and up to 3% in one of 200 by
   60; with no scene it took next to none. The wrapper holds 100 to 200 MB of
-  memory, and an hour of running did not make it grow.
+  memory, and an hour of running did not make it grow. `node cli/dev/cost.ts`
+  measures it on your machine.
 - It rests while the window is in the background, which Codex has the terminal
   tell it. A program that does not ask the terminal for that gets no rest.
 - It knows nothing of reduced motion. `clint scene off` stops it.

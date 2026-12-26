@@ -63,6 +63,8 @@ const STARTERS = new Set([
   'cli/dev/check.ts',
   'cli/dev/opencode.ts',
   'cli/dev/screen.ts',
+  // Not shipped to run either: `ps`, and `clint wrap` around a `sh` that sits still, to measure what a scene costs.
+  'cli/dev/cost.ts',
 ])
 
 /** Other ways to a module, calls that open a connection, and tools that do. None may be named at all. */
