@@ -54,6 +54,32 @@ test('an answer that comes late is taken out of what is typed, and the next of i
   assert.deepEqual(sifted(cursor, cursor, color), [cursor, color])
 })
 
+test('whether the terminal was on its other screen is heard, in time or late, and never typed into the program', () => {
+  const [there, cursor] = ['\x1b[?1049;1$y', '\x1b[12;1R']
+  for (const [state, wasThere] of [[0, false], [1, true], [2, false], [3, true], [4, false]]) {
+    const probed = answersIn(Buffer.from(`a\x1b[?1049;${state}$yb${cursor}`))
+    assert.equal(probed.wasThere, wasThere)
+    assert.equal(probed.typed.toString(), 'ab')
+  }
+  assert.equal(answersIn(Buffer.from(cursor)).wasThere, undefined)
+
+  const sifted = (first: string, ...pieces: string[]): string[] => {
+    const own = withoutLate(answersIn(Buffer.from(first)), true)
+
+    return pieces.map(piece => own(Buffer.from(piece, 'latin1')).toString('latin1'))
+  }
+  // The program may ask the same, and its answers come after. The color was not asked for this time.
+  assert.deepEqual(sifted('', `a${there}b${cursor}c`, there, cursor), ['abc', there, cursor])
+  assert.deepEqual(sifted('', cursor, there), ['', there])
+  assert.deepEqual(sifted(there, there, cursor), [there, ''])
+  assert.deepEqual(sifted('', '\x1b]11;rgb:1/1/1\x07'), ['\x1b]11;rgb:1/1/1\x07'])
+  for (let at = 3; at < there.length; at++) {
+    assert.deepEqual(sifted('', there.slice(0, at), `${there.slice(at)}x`), ['', 'x'], `cut at ${at}`)
+  }
+  // Begun the same: nothing of it is lost.
+  assert.deepEqual(sifted('', '\x1b[?1', ';2c'), ['', '\x1b[?1;2c'])
+})
+
 test('a late answer that comes in pieces is taken out whole, and a key is not held back', () => {
   const own = withoutLate(answersIn(Buffer.alloc(0)))
   const sift = (piece: string): string => own(Buffer.from(piece, 'latin1')).toString('latin1')

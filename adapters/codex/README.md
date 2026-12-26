@@ -222,7 +222,8 @@ drawn faint, in the terminal's own color.
   connection, is dropped too: the first answer to each question is the
   wrapper's, and any after it goes to the program, which may have asked the
   same. With `clint idle` set there is one more: the wrapper goes to the
-  terminal's second screen and back, and asks where the cursor is.
+  terminal's second screen and back, and asks whether it was there and where the
+  cursor is.
 - **A slow line.** A scene is 3 to 24 kilobytes a second of drawing in a
   window of 120 by 40, by the scene and how thick it falls. Over a slow
   connection, pick `light`.

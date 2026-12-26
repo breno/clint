@@ -132,8 +132,8 @@ export async function session(path: string, args: string[]): Promise<number> {
    * paste. The library takes them so, though it only says it takes text.
    */
   const send = (bytes: Buffer) => child.write(bytes as unknown as string)
-  // The second question has one answer, and it may be late as well.
-  const own = withoutLate(other ? { ...other, isDark: true } : probed)
+  // The answers to the second time of asking may be late as well.
+  const own = withoutLate(other ?? probed, other !== undefined)
   const typed = (received: Buffer) => {
     const bytes = own(received)
     if (bytes.length === 0) {

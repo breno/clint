@@ -9,12 +9,16 @@ export type Probed = {
   at?: { row: number; column: number }
   /** Its background is a dark one. */
   isDark?: boolean
+  /** Asked while it was to be on its other screen, whether it was. */
+  wasThere?: boolean
   /** Whatever else came in meanwhile: keys typed ahead, which are the program's. */
   typed: Buffer
 }
 
 const BACKGROUND = /\x1b\]11;rgb:([0-9a-f]+)\/([0-9a-f]+)\/([0-9a-f]+)(?:\x07|\x1b\\)/i
 const CURSOR = /\x1b\[(\d+);(\d+)R/
+/** Whether the mode for the other screen is on: 1 and 3 say that it is. */
+const THERE = /\x1b\[\?1049;(\d)\$y/
 
 /** Reads the answers out of what a terminal sent back; the rest is what was typed. */
 export function answersIn(received: Buffer): Probed {
@@ -27,6 +31,11 @@ export function answersIn(received: Buffer): Probed {
     probed.isDark = 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0) < 0.5
     text = text.replace(BACKGROUND, '')
   }
+  const there = THERE.exec(text)
+  if (there) {
+    probed.wasThere = there[1] === '1' || there[1] === '3'
+    text = text.replace(THERE, '')
+  }
   const cursor = CURSOR.exec(text)
   if (cursor) {
     probed.at = { row: Number(cursor[1]) - 1, column: Number(cursor[2]) - 1 }
@@ -38,17 +47,20 @@ export function answersIn(received: Buffer): Probed {
 }
 
 /** The start of an answer, with the rest still to come. Any shorter, it could be a key held with Alt. */
-const CUT = /\x1b(?:\]1[\w;:/]{0,30}\x1b?|\[\d[\d;]{0,10})$/
+const CUT = /\x1b(?:\]1[\w;:/]{0,30}\x1b?|\[\?(?:1[\d;]{0,5}\$?)?|\[\d[\d;]{0,10})$/
 
 /**
  * Takes the answers that come after the wait out of what is typed. The program
  * may ask the same things itself, and those answers are its own: a terminal
  * answers in order, so the first of each is the one still owed here. Once the
- * cursor's has come nothing more is, and all goes through as it came.
+ * cursor's has come nothing more is, and all goes through as it came. Before
+ * it comes the one to the other question asked: the color, or whether the
+ * terminal was on its other screen.
  */
-export function withoutLate({ at, isDark }: Probed): (bytes: Buffer) => Buffer {
+export function withoutLate({ at, isDark, wasThere }: Probed, isOfOther = false): (bytes: Buffer) => Buffer {
+  const other = isOfOther ? THERE : BACKGROUND
   let owesCursor = at === undefined
-  let owesColor = owesCursor && isDark === undefined
+  let owesOther = owesCursor && (isOfOther ? wasThere : isDark) === undefined
   let cut = ''
 
   return bytes => {
@@ -58,14 +70,14 @@ export function withoutLate({ at, isDark }: Probed): (bytes: Buffer) => Buffer {
     let text = cut + bytes.toString('latin1')
     cut = ''
     const cursor = CURSOR.exec(text)
-    const color = owesColor ? BACKGROUND.exec(text) : null
+    const early = owesOther ? other.exec(text) : null
     if (cursor) {
       owesCursor = false
       text = text.replace(CURSOR, '')
     }
-    if (color && (!cursor || color.index < cursor.index)) {
-      owesColor = false
-      text = text.replace(BACKGROUND, '')
+    if (early && (!cursor || early.index < cursor.index)) {
+      owesOther = false
+      text = text.replace(other, '')
     }
     if (owesCursor) {
       cut = CUT.exec(text)?.[0] ?? ''
@@ -108,15 +120,18 @@ export function probe(input: ReadStream, output: WriteStream, ms: number, questi
   })
 }
 
-/** To the other screen, into its far corner, and back; and then where the cursor is. */
-const THERE_AND_BACK = '\x1b[?2026h\x1b[?1049h\x1b[999;999H\x1b[?1049l\x1b[?2026l\x1b[6n'
+/** To the other screen, whether it is there, into the far corner, and back; and then where the cursor is. */
+const THERE_AND_BACK = '\x1b[?2026h\x1b[?1049h\x1b[?1049$p\x1b[999;999H\x1b[?1049l\x1b[?2026l\x1b[6n'
 
 /**
  * Tries whether the terminal has a second screen that it comes back from as it
  * was. Not all do: some keep it switched off, and then a program that goes
  * there draws over what was on the only one. The way there and back also saves
  * the cursor and restores it, so a cursor left in the corner says there is no
- * other screen. It is put back at `at`, where it was.
+ * other screen. It is put back at `at`, where it was. A terminal may do that
+ * much and still show no other screen, so it is also asked, and one that says
+ * it was not there has none. Many do not answer that, and then the cursor has
+ * to do.
  */
 export async function probeOther(
   input: ReadStream,
@@ -126,7 +141,7 @@ export async function probeOther(
 ): Promise<Probed & { hasOther: boolean }> {
   const probed = await probe(input, output, ms, THERE_AND_BACK)
   const isInCorner = at.row === output.rows - 1 && at.column === output.columns - 1
-  const hasOther = !isInCorner && probed.at?.row === at.row && probed.at.column === at.column
+  const hasOther = !isInCorner && probed.wasThere !== false && probed.at?.row === at.row && probed.at.column === at.column
   if (!hasOther) {
     output.write(`\x1b[${at.row + 1};${at.column + 1}H`)
   }

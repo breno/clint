@@ -532,17 +532,28 @@ test('a program that ends, or is ended, while the scene has the screen leaves it
 
 test('a terminal with no second screen keeps its only one', async () => {
   writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
-  const under = wrapped(teller('one\r\n'))
-  // As `screen` is unless it is told otherwise.
-  for (const final of ['h', 'l']) {
-    under.terminal.parser.registerCsiHandler({ prefix: '?', final }, ([mode]) => mode === 1049)
-  }
-  await until(() => under.raw().includes('ready'), 'the program starts')
-  await new Promise(resolve => setTimeout(resolve, 3000))
+  // As `screen` is unless it is told otherwise; and one that saves the cursor and restores it all the same.
+  for (const what of ['nothing is done', 'only the cursor is kept']) {
+    const under = wrapped(teller('one\r\n'))
+    for (const final of ['h', 'l']) {
+      under.terminal.parser.registerCsiHandler({ prefix: '?', final }, ([mode]) => {
+        if (mode === 1049 && what === 'only the cursor is kept') {
+          const { _inputHandler: hand } = (under.terminal as unknown as { _core: { _inputHandler: Record<string, () => void> } })._core
+          hand[final === 'h' ? 'saveCursor' : 'restoreCursor']?.()
+        }
 
-  assert.equal(isTaken(under)(), false)
-  assert.equal(screen(under.terminal)[0]?.trimEnd().split(' ')[0], 'one')
-  under.write('q')
-  assert.equal(await under.exit, 0)
-  assert.doesNotMatch(everything(under.terminal), DROPS)
+        return mode === 1049
+      })
+    }
+    await until(() => under.raw().includes('ready'), 'the program starts')
+    await new Promise(resolve => setTimeout(resolve, 3000))
+
+    assert.equal(isTaken(under)(), false, what)
+    assert.equal(screen(under.terminal)[0]?.trimEnd().split(' ')[0], 'one', what)
+    under.write('q')
+    assert.equal(await under.exit, 0, what)
+    assert.doesNotMatch(everything(under.terminal), DROPS, what)
+    // Its answers were for the wrapper, and the program heard none of them.
+    assert.deepEqual(under.raw().match(/<[0-9a-f]+>/g), ['<71>'], what)
+  }
 })
