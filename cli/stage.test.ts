@@ -858,6 +858,7 @@ test('a screen that could not be given back just as it was is never taken', () =
       'margins': '\x1b[?69h\x1b[5;20s\x1b[?69l',
       'a protected character': '\x1b[1"qkept\x1b[0"q',
       'the oldest way in': '\x1b[?1049l\x1b[?47hhello',
+      'other character sets than were saved': 'hello\x1b7\x1b(0\x1b8\x0f',
       'an erase at the end of a full row': `${'x'.repeat(40)}\x1b[K\x1b[1;1H`,
       'an erase the emulator cannot do': '\x1b[10;40H\x1b[1Jhello',
       'a blank erased with the colors inverted': '\x1b[7m\x1b[K\x1b[0mhello',
@@ -962,14 +963,15 @@ test('whatever a program writes, and however the scene gives the screen back, it
         }
       }
       const where = `seed ${seed}, step ${step}, after ${JSON.stringify(piece)}`
+      // An erase the emulator falls over on leaves drops that go in the wrong color, idle or not. And after a
+      // resize it may give the other screen rows above it, as no terminal does, and restore the cursor by them.
+      isSpoiled = (rig.stage.shadow.hasDoubt && piece.includes('\x1b[1J')) || rig.bare.buffer.alternate.baseY > 0
+      if (isSpoiled) {
+        break
+      }
       if (wasTaken) {
         rig.stage.release(rig.now + 100)
         assert.deepEqual(apart(rig.real, rig.bare), [], `${where}: output with the screen taken`)
-      }
-      // An erase the emulator falls over on leaves drops that go in the wrong color, idle or not.
-      isSpoiled = rig.stage.shadow.hasDoubt && piece.includes('\x1b[1J')
-      if (isSpoiled) {
-        break
       }
       rig.tick(2500)
       rig.tick(IDLE_MS)

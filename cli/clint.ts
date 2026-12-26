@@ -17,7 +17,6 @@ import { readIdle, readState, statePath, writeState } from './state.ts'
 
 const SCENE = USAGE.replace('/clint', 'clint')
 const WORDS = WORDS_USAGE.replace('/clint', 'clint')
-
 const IDLE = 'Usage: clint idle [<minutes>|off]'
 
 const HELP = `clint: scenes for the terminal.
@@ -82,9 +81,9 @@ function words(typed: string[]): number {
 }
 
 /** Keeps what was picked, and says it. Returns the exit code. */
-function keep(next: Kept, said: string): number {
+function keep(next: Kept, said: string, idle = readIdle()): number {
   try {
-    writeState(next)
+    writeState(next, idle)
   } catch (error) {
     process.stderr.write(`clint: the scene could not be kept in ${statePath()}: ${reasonOf(error)}\n`)
 
@@ -96,31 +95,22 @@ function keep(next: Kept, said: string): number {
 }
 
 /** Sets after how many minutes the scene takes the whole screen, or says what is set. Returns the exit code. */
-function idle(words: string[]): number {
-  const [word, ...rest] = words
-  if (word !== undefined) {
-    // A day at most.
-    const minutes = word === 'off' ? 0 : /^[1-9]\d{0,3}$/.test(word) ? Number(word) : Number.NaN
-    if (rest.length > 0 || !(minutes <= 1440)) {
-      process.stderr.write(`${IDLE}\n`)
-
-      return 2
-    }
-    try {
-      writeState(readState(), minutes)
-    } catch (error) {
-      process.stderr.write(`clint: it could not be kept in ${statePath()}: ${reasonOf(error)}\n`)
-
-      return 1
-    }
-  }
-  const now = readIdle()
-  process.stdout.write(now === 0 ? 'Idle: off.\n' : `Idle: ${now} ${now === 1 ? 'minute' : 'minutes'}.\n`)
+function idle([word, ...rest]: string[]): number {
+  const say = (minutes: number) => (minutes === 0 ? 'Idle: off.' : `Idle: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`)
   if (word === undefined) {
-    process.stdout.write(`${IDLE}\n`)
+    process.stdout.write(`${say(readIdle())}\n${IDLE}\n`)
+
+    return 0
+  }
+  // A day at most.
+  const minutes = word === 'off' ? 0 : /^[1-9]\d{0,3}$/.test(word) ? Number(word) : Number.NaN
+  if (rest.length > 0 || !(minutes <= 1440)) {
+    process.stderr.write(`${IDLE}\n`)
+
+    return 2
   }
 
-  return 0
+  return keep(readState(), say(minutes), minutes)
 }
 
 /** Which clint this is, as its package says. */

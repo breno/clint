@@ -65,6 +65,9 @@ test('idle keeps its minutes beside the scene, says them, and is off to begin wi
   assert.equal(run(CLINT, config, 'idle', '5').stdout, 'Idle: 5 minutes.\n')
   assert.equal(run(CLINT, config, 'scene', 'winter', 'heavy').status, 0)
   assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy', idle: 5 })
+  run(CLINT, config, 'words', 'off')
+  assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy', words: 'off', idle: 5 })
+  run(CLINT, config, 'words', 'on')
   assert.match(run(CLINT, config, 'idle').stdout, /^Idle: 5 minutes\.\n/)
   assert.equal(run(CLINT, config, 'idle', '1').stdout, 'Idle: 1 minute.\n')
 
@@ -74,7 +77,7 @@ test('idle keeps its minutes beside the scene, says them, and is off to begin wi
     assert.match(wrong.stderr, /^Usage: clint idle \[/)
   }
   assert.equal(run(CLINT, config, 'idle', 'off').stdout, 'Idle: off.\n')
-  assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy' })
+  assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy', words: 'on' })
 })
 
 test('words that name nothing are refused with the usage, and the scene stays', () => {

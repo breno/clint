@@ -63,8 +63,9 @@ export class Stream {
   private readonly keptPlaces: { normal?: boolean; alt?: boolean } = {}
   /**
    * What the terminal holds is no longer known for sure: a sequence of colors
-   * was too long to follow, or the program went to the alternate screen, or
-   * reset the terminal, while on it, which terminals take differently.
+   * was too long to follow, or the program did what terminals take differently.
+   * It went to the alternate screen, or reset the terminal, while on that
+   * screen, or restored the cursor with other character sets than it saved.
    */
   isLost = false
 
@@ -659,6 +660,7 @@ export class Stream {
     this.sgr.isSure &&= was.isSure && !was.hasUnderline && !this.sgr.hasUnderline && !isLinked
     this.isLinked = isLinked
     const [sets, shift] = this.keptSets[screen] ?? [['B', 'B', 'B', 'B'], 0]
+    this.isLost ||= this.shift !== shift || this.sets.some((set, at) => set !== sets[at])
     this.sets = [...sets]
     this.shift = shift
     this.isPlaced = this.keptPlaces[screen] ?? false
