@@ -100,7 +100,7 @@ their own.
 
 `light`, `normal` and `heavy` set how thick it falls. It starts at `normal`.
 
-### The whole screen while you are away
+### The whole screen while you are away (experimental)
 
 ```
 clint idle 5                             after 5 minutes, off, or nothing to ask
@@ -112,9 +112,11 @@ is running sees the setting within about a second. It needs a scene; with none,
 nothing happens.
 
 - **A key brings the work back, and only that.** It is not passed on to Codex,
-  so a first Ctrl-C only wakes it.
-  Nor is what belongs to it: the rest of a paste, a click, what comes within a
-  twentieth of a second. The next key is Codex's again.
+  so a first Ctrl-C only wakes it. Nor is anything else typed, pasted or
+  clicked until the keyboard has been still for a second. The same second
+  holds after Codex's own output brings the work back.
+- **It covers a question too.** If Codex is waiting for a yes or a no when the
+  time comes, the scene is over the question until a key.
 - **Output from Codex brings it back too**: first the screen, then the output.
   So does the window changing its size or going to the background, and Codex
   or the wrapper being ended.
@@ -154,7 +156,7 @@ drawn faint, in the terminal's own color.
 
 - What Codex writes reaches the terminal byte for byte, and what you type
   reaches Codex the same: keys, the mouse, a paste. The wrapper only adds. The
-  one exception is the key that ends `clint idle`'s full screen.
+  one exception is what is typed as `clint idle`'s full screen ends.
 - A drop lands only in a cell that is blank and plain, with nothing written
   beside it, and never under the cursor.
 - Before anything that can move what is on the screen (a scroll, a clear, a
@@ -277,9 +279,8 @@ rest only when there is a terminal to paint on.
   is between sequences, what can move the screen, what must be put back.
 - `shadow.ts` keeps a terminal emulator fed with that output, to know which
   cells are blank, and which rows it cannot vouch for.
-- `wake.ts` keeps the key that ends `clint idle`'s full screen from the program,
-  with the rest of its paste or its release. `width.ts` has the characters every
-  terminal gives the same width.
+- `wake.ts` keeps what is typed as `clint idle`'s full screen ends from the
+  program. `width.ts` has the characters every terminal gives the same width.
 - `stage.ts` stands between the two: it holds a frame cut in two by the pipe,
   erases before the screen moves, and paints what `adapters/opencode/paint.ts`
   picks from the cells the scenes in `adapters/claude-code/hooks/` make.

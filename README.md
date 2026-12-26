@@ -176,19 +176,21 @@ Any key ends it. With no scene named it plays the one that is showing, and it
 never changes which one that is.
 
 The scene can also take the whole screen while nobody is at work, like a
-screensaver:
+screensaver. This is experimental: it is checked on emulated terminals, and
+not yet by eye on real ones.
 
 ```
 clint idle 5
 ```
 
 Under `clint wrap`, after five minutes with no key typed and no output from the
-program, the scene fills the window. A key brings the work back as it was, and
-output from the program does too. That key is not passed on to the program, and
-neither is a paste. `clint idle off` stops it, which is how it starts, and
-`clint idle` says what is set. The scene moves for five minutes, then holds
-still, which costs nothing. It takes the screen only where it can give it back
-exactly; more on that in
+program, the scene fills the window, over whatever is there, a question the
+program is waiting on included. A key brings the work back, and output from the
+program does too. That key is not passed on to the program, and nor is anything
+else typed until the keyboard has been still for a second. `clint idle off`
+stops it, which is how it starts, and `clint idle` says what is set. The scene
+moves for five minutes, then holds still. Where clint cannot be sure of giving
+the screen back as it was, it leaves it alone; more on that in
 [`adapters/codex/README.md`](adapters/codex/README.md).
 
 When a scene does not show, start with:

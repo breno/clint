@@ -28,9 +28,9 @@ const HELP = `clint: scenes for the terminal.
   ${WORDS.replace('Usage: ', '')}            show the scene's words, or leave the program's
                                   own; the scene stays
   clint wrap <command> [args...]  run a program with the scene falling around it
-  clint idle [<minutes>|off]      after so long with no key and no output, give the
-                                  scene the whole screen under wrap, until a key;
-                                  with no words, say what is set
+  clint idle [<minutes>|off]      experimental: after so long with no key and no
+                                  output, give the scene the whole screen under
+                                  wrap, until a key; with no words, say what is set
   clint play [scene] [${FALLS.join('|')}]
                                   watch a scene alone in the terminal, with no
                                   agent; a key ends it, and what is kept stays
