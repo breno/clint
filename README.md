@@ -291,6 +291,8 @@ In OpenCode:
 - The strip sits above the prompt in OpenCode 2, and along the foot of the
   window in OpenCode 1.
 - There are no words: OpenCode has no spinner word to change.
+- OpenCode draws the scene itself. One costs it 1 to 4% of one processor core,
+  measured with OpenCode 1 on an Apple M1.
 
 In Codex, Antigravity CLI and Cursor/Grok Build:
 
