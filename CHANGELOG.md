@@ -67,6 +67,14 @@
   when the scene changes. In a status line and in Codex's footer the strip then
   stands alone. OpenCode has no words to change.
 - `clint doctor` says when the scene's words are turned off.
+- `clint idle <minutes>`, experimental: under `clint wrap`, after that long with
+  no key and no output, the scene takes the whole screen. A key or the program's
+  output brings the work back. It is off unless you set it, and `clint idle off`
+  turns it off again.
+- What is typed as the screen comes back is not passed on to the program until
+  the keyboard has been still for a second.
+- The screen is left alone where clint cannot be sure of giving it back as it
+  was.
 
 ## 1.0.0
 
