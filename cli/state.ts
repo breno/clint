@@ -7,8 +7,8 @@ import type { Kept, Showing } from '../adapters/claude-code/hooks/lib/showing.ts
 
 /**
  * Where the scene is kept for every program that has no store of its own: one
- * small JSON file, `{"scene": "...", "fall": "..."}`. Whatever draws reads it,
- * and `clint scene` writes it, so a change shows wherever a scene is drawn.
+ * small JSON file, `{"scene": "...", "fall": "..."}`, with `"words"` once
+ * `clint words` has set them. Whatever draws reads it, and `clint scene` writes it, so a change shows wherever a scene is drawn.
  */
 export function statePath(): string {
   const config = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')

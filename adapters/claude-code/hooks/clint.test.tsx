@@ -36,6 +36,8 @@ const DONE = {
   surface: 'terminal',
   props: { word: 'Baked', durationMs: 3000 },
 } as const
+/** A scene that has words. */
+const SPOKEN = NAMES.find(name => SCENES[name].doing.length > 0) as SceneName
 const START = { cwd: '/', surface: 'terminal', isInteractive: true } as const
 const WINDOW = { columns: 80, rows: 24 } as const
 
@@ -148,6 +150,8 @@ test('/clint says what is showing and what there is', async ($, on) => {
     expect(text).toContain(`  ${name}: ${SCENES[name].about}`)
   }
   expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|auto|off] [light|normal|heavy]`)
+  expect(text).toContain('/clint words [on|off]')
+  expect(text).not.toContain('Words:')
 
   // Before any scene is asked for, the engine draws alone.
   const bare = await $.ui.mount(UNDERLAY)
@@ -695,4 +699,74 @@ test('a turn that runs long moves the spinner on a word, and a finished line kee
   await clock.advance(120_000)
   expect((await plain.find({ type: 'Text' }))?.text).toBe('Sauteing')
   await plain.unmount()
+})
+
+test('with the words off Claude Code keeps its own, and the scene stays, whichever it is', async ($, on) => {
+  // Before the engine's own store, which answers and passes nothing on.
+  const kept: unknown[] = []
+  on('store.set', { key: 'words' }, (_, e, next) => {
+    kept.push(e.value)
+
+    return next(e)
+  })
+  const clock = engine(on)
+  await $.session.start(START)
+  const spinner = await $.ui.mount(SPINNER)
+  const done = await $.ui.mount(DONE)
+  const said = async () => [(await spinner.find({ type: 'Text' }))?.text, (await done.find({ type: 'Text' }))?.text]
+
+  expect((await $.command.run(typed('clint', 'words'))).text).toBe('Words: on.\nUsage: /clint words [on|off]')
+  expect((await $.command.run(typed('clint', 'words off'))).text).toBe('Words: off. The program keeps its own.')
+  expect((await $.command.run(typed('clint', 'words'))).text).toMatch(/^Words: off\./)
+  // Kept for the next session, beside the scene and not in it.
+  expect(kept).toEqual(['off'])
+  expect((await $.command.run(typed('clint'))).text).toMatch(/^Scene: off\.\nWords: off\./)
+
+  // Through every scene, `auto`, and off and on again: no word of a scene's, and all of its drawings.
+  for (const choice of [...NAMES, 'auto', 'off', ...NAMES]) {
+    await $.command.run(typed('clint', `scene ${choice}`))
+    expect(await said()).toEqual(['Sauteing', 'Baked'])
+    const backdrop = await $.ui.mount(UNDERLAY)
+    expect((await backdrop.find({ type: 'Client' })) !== undefined).toBe(choice !== 'off')
+    await backdrop.unmount()
+  }
+  await clock.advance(60_000)
+  expect(await said()).toEqual(['Sauteing', 'Baked'])
+
+  // On again, the words on screen change at once.
+  await $.command.run(typed('clint', `scene ${SPOKEN}`))
+  expect((await $.command.run(typed('clint', 'WORDS ON'))).text).toBe('Words: on.')
+  expect(SCENES[SPOKEN].doing).toContain((await said())[0])
+
+  for (const wrong of ['words maybe', 'words on off', 'words heavy']) {
+    expect((await $.command.run(typed('clint', wrong))).text).toBe('Usage: /clint words [on|off]')
+  }
+  expect(SCENES[SPOKEN].doing).toContain((await said())[0])
+  await spinner.unmount()
+  await done.unmount()
+})
+
+test('a session opens with the words as the last one left them, and on where nothing was kept of them', async ($, on) => {
+  engine(on, { scene: SPOKEN, fall: 'heavy', words: 'off' })
+  const wordOf = async () => {
+    const ui = await $.ui.mount(SPINNER)
+    const text = (await ui.find({ type: 'Text' }))?.text
+    await ui.unmount()
+
+    return text
+  }
+
+  await $.session.start(START)
+  expect(await wordOf()).toBe('Sauteing')
+  expect((await $.command.run(typed('clint'))).text).toMatch(/^Scene: \S+ Fall: heavy\.\nWords: off\./)
+})
+
+test('a store from before there was such a setting has the words on', async ($, on) => {
+  engine(on, { scene: SPOKEN, fall: 'heavy' })
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('clint', 'words'))).text).toMatch(/^Words: on\./)
+  const ui = await $.ui.mount(SPINNER)
+  expect(SCENES[SPOKEN].doing).toContain((await ui.find({ type: 'Text' }))?.text)
+  await ui.unmount()
 })

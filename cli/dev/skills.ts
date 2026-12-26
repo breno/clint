@@ -44,7 +44,7 @@ const HOSTS = [
   },
   {
     folder: 'adapters/grok/skills',
-    hint: `argument-hint: scene <${CHOICES.join('|')}> [${FALLS.join('|')}]\n`,
+    hint: `argument-hint: scene <${CHOICES.join('|')}> [${FALLS.join('|')}], or words <on|off>\n`,
     run:
       'The command is [switch.ts](../../../agy/switch.ts), in the `agy` folder that is\n' +
       "three folders above this file. This file's folder is `${SKILL_DIR}`; where that\n" +
@@ -90,7 +90,7 @@ export function skills(): Record<string, string> {
     files[`${folder}/clint/SKILL.md`] = `---
 name: clint
 description: >-
-${folded(`Switches the clint scene drawn in the terminal (${names}) and how thick it falls. Use only when the user types /clint.`)}
+${folded(`Switches the clint scene drawn in the terminal (${names}), how thick it falls, and whether its words show. Use only when the user types /clint.`)}
 ${hint}disable-model-invocation: true
 ---
 

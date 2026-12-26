@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { SCENES } from '../claude-code/hooks/scenes.ts'
+import { NAMES, SCENES } from '../claude-code/hooks/scenes.ts'
 import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
 import { SPELL_MS } from '../claude-code/hooks/lib/weather.ts'
 import { painted, statusOf } from './strip.ts'
@@ -163,6 +163,16 @@ test('while a turn runs, the scene\'s word stands beside the strip', () => {
   assert.ok((sign ?? '').endsWith('\x1b[0;38;2;135;145;163mBribing the bartender\u2026\x1b[0m'))
   assert.ok((sign ?? '').startsWith((idle ?? '').replace(/\x1b\[0m$/, '')))
   assert.equal(reflection, idleReflection)
+})
+
+test('with the words off, a line is the same while a turn runs as between turns', () => {
+  for (const scene of NAMES) {
+    for (const columns of [30, 80, 200]) {
+      const showing = { scene, fall: 'normal', words: 'off' } as const
+
+      assert.equal(statusOf(at({ showing, columns, isWorking: true })), statusOf(at({ showing, columns })), scene)
+    }
+  }
 })
 
 test('a line keeps its word as it redraws, and moves on to the next each half minute', () => {

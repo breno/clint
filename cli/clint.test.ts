@@ -6,8 +6,13 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { NAMES } from '../adapters/claude-code/hooks/scenes.ts'
+
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const CLINT = join(REPO, 'cli', 'clint.ts')
+/** A scene, whichever is the first. */
+const SCENE = NAMES[0] as string
 
 const scratch = mkdtempSync(join(tmpdir(), 'clint-cli-'))
 after(() => rmSync(scratch, { recursive: true, force: true }))
@@ -63,12 +68,48 @@ test('words that name nothing are refused with the usage, and the scene stays', 
   assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy' })
 })
 
+test('words turns the scene\'s words off by themselves, and nothing else done to the scene turns them on', () => {
+  const config = join(scratch, 'words')
+  const usage = 'Usage: clint words [on|off]\n'
+
+  assert.equal(run(CLINT, config, 'words').stdout, `Words: on.\n${usage}`)
+  assert.equal(existsSync(join(config, 'clint', 'state.json')), false)
+  run(CLINT, config, 'scene', SCENE, 'heavy')
+  // What is kept is what an older clint kept: with no word of the setting, it is on.
+  assert.deepEqual(kept(config), { scene: SCENE, fall: 'heavy' })
+  assert.equal(run(CLINT, config, 'words').stdout, `Words: on.\n${usage}`)
+  assert.doesNotMatch(run(CLINT, config, 'scene').stdout, /Words/)
+
+  const off = run(CLINT, config, 'words', 'OFF')
+  assert.deepEqual([off.status, off.stdout, off.stderr], [0, 'Words: off. The program keeps its own.\n', ''])
+  assert.deepEqual(kept(config), { scene: SCENE, fall: 'heavy', words: 'off' })
+  assert.match(run(CLINT, config, 'scene').stdout, /^Scene: \S+ Fall: heavy\.\nWords: off\..*\nUsage: clint scene \[/)
+  for (const word of ['off', 'light', ...NAMES, 'auto']) {
+    run(CLINT, config, 'scene', word)
+  }
+  assert.deepEqual(kept(config), { scene: 'auto', fall: 'light', words: 'off' })
+
+  const wrong = run(CLINT, config, 'words', 'maybe')
+  assert.deepEqual([wrong.status, wrong.stdout, wrong.stderr], [2, '', usage])
+  assert.equal(run(CLINT, config, 'words', 'on').stdout, 'Words: on.\n')
+  assert.deepEqual(kept(config), { scene: 'auto', fall: 'light', words: 'on' })
+})
+
+test('a setting of the words that does not read as one is on, and the scene kept with it stays', () => {
+  for (const words of [undefined, null, false, 'OFF', { off: true }]) {
+    assert.deepEqual(showingOf({ scene: SCENE, fall: 'heavy', words }), { scene: SCENE, fall: 'heavy' })
+  }
+  // And the other way round: a scene that is gone does not take the setting with it.
+  assert.deepEqual(showingOf({ scene: 'tokyo', words: 'off' }), { scene: 'off', fall: 'normal', words: 'off' })
+})
+
 test('help, and a command there is none of', () => {
   const config = join(scratch, 'four')
   const help = run(CLINT, config, 'help')
 
   assert.equal(help.status, 0)
   assert.match(help.stdout, /clint scene/)
+  assert.match(help.stdout, /clint words/)
   assert.match(help.stdout, /clint wrap/)
   assert.equal(run(CLINT, config).stdout, help.stdout)
   assert.match(run(CLINT, config, '--version').stdout, /^clint \d+\.\d+\.\d+\n$/)

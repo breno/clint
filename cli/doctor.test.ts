@@ -156,6 +156,9 @@ test('programs set up as the README says', () => {
 
   assert.match(report, /^Scene: xmas\. Fall: heavy\. Kept in ~\/\.config\/clint\/state\.json$/m)
   assert.ok(about('Claude Code', report).includes('plugin: on in ~/.claude/settings.json'))
+  // The words turned off are why none show, so it says that too.
+  const quiet = place('quiet', { '.config/clint/state.json': '{"scene":"xmas","fall":"heavy","words":"off"}' }, {})
+  assert.match(quiet.run(), /^Scene: xmas\. Fall: heavy\. Words: off\. The program keeps its own\. Kept in ~/m)
   assert.ok(about('OpenCode', report).includes('plugin: set in ~/.config/opencode/tui.json'))
   assert.deepEqual(about('Antigravity CLI', report).slice(2), [
     'plugin, for the slash commands: in ~/.gemini/config/plugins/clint',

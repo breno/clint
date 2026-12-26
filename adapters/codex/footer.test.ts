@@ -135,6 +135,16 @@ test('the scene\'s word shows while a turn runs, and only then', () => {
   }
 })
 
+test('with the words off the footer is the strip alone, while a turn runs too', () => {
+  for (const scene of NAMES) {
+    writeState({ scene, fall: 'normal', words: 'off' })
+    const text = textOf(footer('working')).join('')
+
+    assert.notEqual(text.trim(), '', scene)
+    assert.doesNotMatch(text, /\u2026/, scene)
+  }
+})
+
 test('every scene is a footer that Codex takes', () => {
   const shows = (scene: SceneName) => {
     writeState({ scene, fall: 'heavy' })

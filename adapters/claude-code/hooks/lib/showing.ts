@@ -1,6 +1,6 @@
 import { CHOICES, FALLS, SCENES, isChoice, isFall } from '../scenes.ts'
 import type { Choice, Scene, SceneName } from '../scenes.ts'
-import type { Fall } from '../../types'
+import type { Fall, Words } from '../../types'
 import { dueAt } from './auto.ts'
 import type { Backdrop, Drawing } from './spec.ts'
 import { lifted } from './work.ts'
@@ -10,10 +10,10 @@ import { lifted } from './work.ts'
  * cells itself and has no words of its own for a scene's colors.
  */
 
-/** What is on, and how thick it falls. */
-export type Showing = { scene: Scene; fall: Fall }
-/** What the person picked, as it is kept: `auto` is kept as such. */
-export type Kept = { scene: Choice; fall: Fall }
+/** What is on, how thick it falls, and whether its words show. */
+export type Showing = { scene: Scene; fall: Fall; words?: Words }
+/** What the person picked, as it is kept: `auto` is kept as such. With nothing kept of the words, they are on. */
+export type Kept = { scene: Choice; fall: Fall; words?: Words }
 
 export const NOTHING: Showing = { scene: 'off', fall: 'normal' }
 
@@ -22,22 +22,29 @@ export const FRAME_MS = 100
 
 export const USAGE = `Usage: /clint scene [${CHOICES.join('|')}] [${FALLS.join('|')}]`
 
+export const WORDS_USAGE = 'Usage: /clint words [on|off]'
+
+export function isWords(value: unknown): value is Words {
+  return value === 'on' || value === 'off'
+}
+
 /** What was kept from the last session, or nothing where it does not read as a scene. */
 export function showingOf(kept: unknown): Kept {
   if (typeof kept !== 'object' || kept === null) {
     return NOTHING
   }
-  const { scene, fall } = kept as { scene?: unknown; fall?: unknown }
+  const { scene, fall, words } = kept as { scene?: unknown; fall?: unknown; words?: unknown }
 
   return {
     scene: isChoice(scene) ? scene : NOTHING.scene,
     fall: isFall(fall) ? fall : NOTHING.fall,
+    ...(isWords(words) ? { words } : {}),
   }
 }
 
 /** What shows at this moment: for `auto`, the scene that is due. Whatever draws a scene goes through here. */
-export function resolved({ scene, fall }: Kept, at: Date): Showing {
-  return { scene: scene === 'auto' ? dueAt(at) : scene, fall }
+export function resolved(kept: Kept, at: Date): Showing {
+  return { ...kept, scene: kept.scene === 'auto' ? dueAt(at) : kept.scene }
 }
 
 /** The colors of a backdrop's inks, on a dark or on a light theme. */
@@ -86,9 +93,34 @@ export function describe(kept: Kept, at = new Date()): string {
   return scene === 'off' ? 'Scene: off.' : `Scene: ${scene}${now}. Fall: ${fall}.`
 }
 
+/** One line on whose words show. */
+export function describeWords(words: Words = 'on'): string {
+  return words === 'off' ? 'Words: off. The program keeps its own.' : 'Words: on.'
+}
+
 /** The scene a shortcut leaves: its own, or none where its own was showing. */
 export function toggled(now: Kept, name: SceneName): Kept {
   return { ...now, scene: now.scene === name ? 'off' : name }
+}
+
+/** The words typed after `/clint`. A host may hand over the whole line, the command's own name included. */
+function typedIn(input: string | undefined): string[] {
+  const words = (input ?? '').trim().split(/\s+/).filter(Boolean)
+
+  return words[0]?.replace(/^\//, '') === 'clint' ? words.slice(1) : words
+}
+
+/** What `/clint words [on|off]` was asked for, or nothing where something else was. */
+export function askedWords(input: string | undefined): Words | 'ask' | 'usage' | undefined {
+  const [first, word, ...more] = typedIn(input)
+  if (first !== 'words') {
+    return undefined
+  }
+  if (word === undefined) {
+    return 'ask'
+  }
+
+  return isWords(word) && more.length === 0 ? word : 'usage'
 }
 
 /**
@@ -96,11 +128,7 @@ export function toggled(now: Kept, name: SceneName): Kept {
  * optional. Words that name nothing give `'usage'`; no words at all `'ask'`.
  */
 export function asked(input: string | undefined, now: Kept): Kept | 'ask' | 'usage' {
-  const words = (input ?? '').trim().split(/\s+/).filter(Boolean)
-  // A host may hand over the whole line, the command's own name included.
-  if (words[0]?.replace(/^\//, '') === 'clint') {
-    words.shift()
-  }
+  const words = typedIn(input)
   if (words[0] === 'scene') {
     words.shift()
   }
@@ -120,5 +148,5 @@ export function asked(input: string | undefined, now: Kept): Kept | 'ask' | 'usa
     }
   }
 
-  return { scene: scene ?? now.scene, fall: fall ?? now.fall }
+  return { ...now, scene: scene ?? now.scene, fall: fall ?? now.fall }
 }

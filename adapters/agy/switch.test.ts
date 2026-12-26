@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { NOTHING, asked } from '../claude-code/hooks/lib/showing.ts'
+import { NOTHING, asked, askedWords } from '../claude-code/hooks/lib/showing.ts'
 import { FALLS, NAMES } from '../claude-code/hooks/scenes.ts'
 import { readState, writeState } from '../../cli/state.ts'
 import { WORDS, wordsOf } from './switch.ts'
@@ -32,6 +32,12 @@ test('what is typed after /clint goes to `clint scene`, with or without the word
   assert.deepEqual(wordsOf('scene off', NOTHING), ['off'])
   assert.deepEqual(wordsOf('  Scene   XMAS ', NOTHING), ['xmas'])
   assert.deepEqual(wordsOf('/clint scene winter light', NOTHING), ['winter', 'light'])
+})
+
+test('what is typed after words goes to `clint words`', () => {
+  assert.deepEqual(wordsOf('words off', NOTHING), ['words', 'off'])
+  assert.deepEqual(wordsOf('/clint Words ON', NOTHING), ['words', 'on'])
+  assert.deepEqual(wordsOf('words', NOTHING), ['words'])
 })
 
 test('no words ask what is showing, and words that name nothing are left for `clint` to refuse', () => {
@@ -63,19 +69,28 @@ test('the scene it switches to is the one kept', { skip: !existsSync(CLINT) }, (
   assert.deepEqual(readState(), { scene: 'xmas', fall: 'heavy' })
   assert.equal(run('toggle', 'xmas').status, 0)
   assert.deepEqual(readState(), { scene: 'off', fall: 'heavy' })
+  // The words are turned off by themselves, and a shortcut leaves them so.
+  assert.equal(run('words', 'off').stdout, 'Words: off. The program keeps its own.\n')
+  assert.equal(run('toggle', 'xmas').status, 0)
+  assert.deepEqual(readState(), { scene: 'xmas', fall: 'heavy', words: 'off' })
+  assert.match(run('words').stdout, /^Words: off\./)
+  assert.equal(run('words', 'tokyo').status, 2)
+  writeState({ scene: 'off', fall: 'heavy' })
   assert.equal(run('scene', 'tokyo').status, 2)
   assert.equal(run('xmas;', 'tokyo').status, 2)
   assert.deepEqual(readState(), { scene: 'off', fall: 'heavy' })
 })
 
 test('each /clint skill lists just the words this takes, and puts nothing that was typed into its command', () => {
-  // Every scene, every fall, `auto`, `off` and `scene`: a scene that is added is one of the words.
-  assert.deepEqual(WORDS, ['scene', ...NAMES, 'auto', 'off', ...FALLS])
-  // Each is taken when it is typed alone, and a word that is not one of them is refused,
-  // by what this hands the words to: `clint scene`, which asks `asked`.
-  const isTaken = (word: string) => asked(wordsOf(word, NOTHING).join(' '), NOTHING) !== 'usage'
+  // Every scene, every fall, `auto`, `off`, `on`, `scene` and `words`: a scene that is added is one of the words.
+  assert.deepEqual(WORDS, ['scene', ...NAMES, 'auto', 'off', ...FALLS, 'words', 'on'])
+  // Each is taken when it is typed alone, or after `words`, and a word that is not one of them is
+  // refused, by what this hands the words to: `clint`, which asks `asked` and `askedWords`.
+  const isScene = (word: string) => asked(wordsOf(word, NOTHING).join(' '), NOTHING) !== 'usage'
+  const isTaken = (word: string) =>
+    isScene(word) || [word, `words ${word}`].some(line => ['ask', 'on', 'off'].includes(askedWords(line) ?? ''))
   assert.deepEqual(WORDS.filter(word => !isTaken(word)), [])
-  for (const word of ['tokyo', 'on', 'toggle', 'help', 'wrap', '--version', ';', 'xmas;', '$(id)', '`id`']) {
+  for (const word of ['tokyo', 'toggle', 'help', 'wrap', '--version', ';', 'xmas;', '$(id)', '`id`']) {
     assert.ok(!isTaken(word) && !WORDS.includes(word), word)
   }
 

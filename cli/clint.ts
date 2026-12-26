@@ -1,20 +1,22 @@
 import { readFileSync } from 'node:fs'
 
 import { ruling } from '../adapters/claude-code/hooks/lib/auto.ts'
-import { USAGE, asked, describe } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { USAGE, WORDS_USAGE, asked, askedWords, describe, describeWords } from '../adapters/claude-code/hooks/lib/showing.ts'
+import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { FALLS } from '../adapters/claude-code/hooks/scenes.ts'
 import { readState, statePath, writeState } from './state.ts'
 
 /**
  * The clint command line. `scene` picks what is showing, for every program
- * that reads the kept scene; `wrap` runs a program with the backdrop drawn
+ * that reads the kept scene, and `words` whether its words show; `wrap` runs a program with the backdrop drawn
  * around it.
  *
- * `scene` and `help` need nothing installed: what `wrap` draws with is loaded
+ * `scene`, `words` and `help` need nothing installed: what `wrap` draws with is loaded
  * only when it runs.
  */
 
 const SCENE = USAGE.replace('/clint', 'clint')
+const WORDS = WORDS_USAGE.replace('/clint', 'clint')
 
 const HELP = `clint: scenes for the terminal.
 
@@ -22,6 +24,8 @@ const HELP = `clint: scenes for the terminal.
                                   pick the scene and how thick it falls;
                                   auto goes by the date and the hour;
                                   with no words, say what is showing
+  ${WORDS.replace('Usage: ', '')}            show the scene's words, or leave the program's
+                                  own; the scene stays
   clint wrap <command> [args...]  run a program with the scene falling around it
   clint play [scene] [${FALLS.join('|')}]
                                   watch a scene alone in the terminal, with no
@@ -46,10 +50,34 @@ function scene(words: string[]): number {
   }
   if (next === 'ask') {
     const rule = now.scene === 'auto' ? `${ruling()}\n` : ''
-    process.stdout.write(`${describe(now)}\n${rule}${SCENE}\n`)
+    const own = now.words === 'off' ? `${describeWords(now.words)}\n` : ''
+    process.stdout.write(`${describe(now)}\n${rule}${own}${SCENE}\n`)
 
     return 0
   }
+
+  return keep(next, describe(next))
+}
+
+/** Sets whether the scene's words show, or says whether they do. Returns the exit code. */
+function words(typed: string[]): number {
+  const now = readState()
+  const next = askedWords(`words ${typed.join(' ').toLowerCase()}`)
+  if (next === 'on' || next === 'off') {
+    return keep({ ...now, words: next }, describeWords(next))
+  }
+  if (next === 'ask') {
+    process.stdout.write(`${describeWords(now.words)}\n${WORDS}\n`)
+
+    return 0
+  }
+  process.stderr.write(`${WORDS}\n`)
+
+  return 2
+}
+
+/** Keeps what was picked, and says it. Returns the exit code. */
+function keep(next: Kept, said: string): number {
   try {
     writeState(next)
   } catch (error) {
@@ -57,7 +85,7 @@ function scene(words: string[]): number {
 
     return 1
   }
-  process.stdout.write(`${describe(next)}\n`)
+  process.stdout.write(`${said}\n`)
 
   return 0
 }
@@ -95,6 +123,8 @@ async function main(argv: string[]): Promise<number> {
       return 0
     case 'scene':
       return scene(rest)
+    case 'words':
+      return words(rest)
     case 'wrap': {
       const [program, ...args] = rest
       if (program === undefined) {

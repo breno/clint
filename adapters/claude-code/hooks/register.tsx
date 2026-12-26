@@ -2,7 +2,16 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
 import { dueAt, ruling } from './lib/auto.ts'
-import { USAGE, asked, describe, stripRowsOf } from './lib/showing.ts'
+import {
+  USAGE,
+  WORDS_USAGE,
+  asked,
+  askedWords,
+  describe,
+  describeWords,
+  isWords,
+  stripRowsOf,
+} from './lib/showing.ts'
 import { isDarkBy, isDarkTheme } from './lib/theme.ts'
 import { CHOICES, FALLS, NAMES, SCENES, isChoice, isFall, isSceneName, pick } from './scenes.ts'
 import type { Choice, Scene, SceneName } from './scenes.ts'
@@ -10,8 +19,10 @@ import type { Choice, Scene, SceneName } from './scenes.ts'
 /** Kept in the store, so that the next session opens on the scene this one left. */
 const SCENE_KEY = 'scene'
 const FALL_KEY = 'fall'
+const WORDS_KEY = 'words'
 /** The one name to keep free on every host: what it does is the word after it. */
 const COMMAND = 'clint'
+const BOTH_USAGES = `${USAGE}\n${WORDS_USAGE.replace('Usage:', '      ')}`
 const BACKDROP_HINT =
   ' Its backdrop shows in the fullscreen layout only: /tui fullscreen.'
 /** A turn that runs long moves on to its scene's next word this often. */
@@ -24,6 +35,7 @@ const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
 /** The scene that `auto` stands for now. In the state, so that what shows is drawn again when it changes. */
 const due = atom({ plugin: 'clint', key: 'due' } as const, 'off')
 const fall = atom({ plugin: 'clint', key: 'fall' } as const, 'normal')
+const wordsKept = atom({ plugin: 'clint', key: 'words' } as const, 'on')
 const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
 const isDark = atom({ plugin: 'clint', key: 'isDark' } as const, true)
 
@@ -43,6 +55,11 @@ async function showing($: Dollar): Promise<Scene> {
   const shown = choice === 'auto' ? await read($, due) : choice
 
   return isSceneName(shown) ? shown : 'off'
+}
+
+/** The scene whose words show: none where the person keeps Claude Code's own. */
+async function speaking($: Dollar): Promise<Scene> {
+  return (await read($, wordsKept)) === 'off' ? 'off' : showing($)
 }
 
 /** Looks at the clock, and notes the scene that is due where it is another. Returns the time. */
@@ -111,12 +128,16 @@ export const register: Register = on => {
     if (isFall(keptFall)) {
       await update($, fall, () => keptFall)
     }
+    const keptWords = await $.store.get(WORDS_KEY)
+    if (isWords(keptWords)) {
+      await update($, wordsKept, () => keptWords)
+    }
     // A Claude Code that does not tell its theme leaves it to the environment, and that failing to dark.
     await suit($, await themeOf($).catch(() => undefined)).catch(() => undefined)
     await $.command.register({
       name: COMMAND,
       description: `Scenes for the terminal: ${NAMES.join(', ')}`,
-      argumentHint: `scene [${CHOICES.join('|')}] [${FALLS.join('|')}]`,
+      argumentHint: `scene [${CHOICES.join('|')}] [${FALLS.join('|')}], or words ${ON_OFF}`,
     })
     // A shortcut whose name is taken is left out: `/clint scene` still reaches its scene.
     const refused = (error: unknown) => $.ui.log(`clint: a shortcut is left out: ${String(error)}`)
@@ -125,11 +146,11 @@ export const register: Register = on => {
     await $.command.register({ name: 'xmas', description: saidOf('xmas'), argumentHint: ON_OFF }).catch(refused)
     await $.command.register({ name: 'winter', description: saidOf('winter'), argumentHint: ON_OFF }).catch(refused)
     await $.command.register({ name: 'chatsubo', description: saidOf('chatsubo'), argumentHint: ON_OFF }).catch(refused)
-    // Started here, as work that outlives this dispatch. With no scene showing the words stay where they are.
+    // Started here, as work that outlives this dispatch. With no scene's words showing they stay where they are.
     $.clock.every(WORD_MS, () => {
       // The same clock sees that `auto` changes when its hour comes.
       void tellTime($)
-        .then(() => showing($))
+        .then(() => speaking($))
         .then(now => (now === 'off' ? undefined : update($, beat, count => count + 1)))
     })
 
@@ -148,12 +169,25 @@ export const register: Register = on => {
 
   on('command.run', { command: 'clint' }, async ($, e) => {
     const words = e.args.toLowerCase()
+    const whose = askedWords(words)
+    if (whose === 'usage') {
+      return { text: WORDS_USAGE, isTextDisplayOnly: true }
+    }
+    if (whose === 'ask') {
+      return { text: `${describeWords(await read($, wordsKept))}\n${WORDS_USAGE}`, isTextDisplayOnly: true }
+    }
+    if (whose !== undefined) {
+      await update($, wordsKept, () => whose)
+      await $.store.set(WORDS_KEY, whose)
+
+      return { text: describeWords(whose), isTextDisplayOnly: true }
+    }
     const now = { scene: await picked($), fall: await read($, fall) }
     const at = await tellTime($)
     // The same words as on every other host: `scene` may be left out.
     const wanted = asked(words, now)
     if (wanted === 'usage') {
-      return { text: USAGE, isTextDisplayOnly: true }
+      return { text: BOTH_USAGES, isTextDisplayOnly: true }
     }
     if (wanted === 'ask') {
       const lines = [
@@ -162,8 +196,9 @@ export const register: Register = on => {
       ]
 
       const rule = now.scene === 'auto' ? [ruling()] : []
+      const own = (await read($, wordsKept)) === 'off' ? [describeWords('off')] : []
 
-      return { text: [describe(now, at), ...rule, ...lines, USAGE].join('\n'), isTextDisplayOnly: true }
+      return { text: [describe(now, at), ...rule, ...own, ...lines, BOTH_USAGES].join('\n'), isTextDisplayOnly: true }
     }
     const isFallSaid = words.split(/\s+/).some(isFall)
     if (isFallSaid) {
@@ -231,7 +266,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    const now = await showing($)
+    const now = await speaking($)
     const words = now === 'off' ? [] : SCENES[now].doing
     if (e.surface !== 'terminal' || words.length === 0) {
       return next(e)
@@ -242,7 +277,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
-    const now = await showing($)
+    const now = await speaking($)
     const words = now === 'off' ? [] : SCENES[now].done
     if (words.length === 0) {
       return next(e)

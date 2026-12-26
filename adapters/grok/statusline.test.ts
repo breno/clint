@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { SCENES } from '../claude-code/hooks/scenes.ts'
+import { NAMES, SCENES } from '../claude-code/hooks/scenes.ts'
 import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
 import { statusOf } from '../agy/strip.ts'
 import { statePath, writeState } from '../../cli/state.ts'
@@ -187,6 +187,16 @@ test('the scene\'s word shows while a turn runs, and only then', () => {
   }
   for (const session of [IDLE, {}, { turn: null }, { ...IDLE, trigger: 'state' }]) {
     assert.equal(word(session), '')
+  }
+})
+
+test('with the words off the strip shows alone, while a turn runs too', () => {
+  for (const scene of NAMES) {
+    writeState({ scene, fall: 'normal', words: 'off' })
+    const text = plain(run(TURN).lines.join(''))
+
+    assert.notEqual(text.trim(), '', scene)
+    assert.doesNotMatch(text, /\u2026/, scene)
   }
 })
 

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 
-import { describe } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { describe, describeWords } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { depthBy } from './ink.ts'
 import { isDarkBy, probe } from './probe.ts'
 import { readState, statePath } from './state.ts'
@@ -129,7 +129,10 @@ function kept(): string {
     return `Scene: off, since ${short(path)} does not read as one`
   }
 
-  return `${describe(readState())} Kept in ${short(path)}`
+  const picked = readState()
+  const own = picked.words === 'off' ? ` ${describeWords('off')}` : ''
+
+  return `${describe(picked)}${own} Kept in ${short(path)}`
 }
 
 async function programLines({ name, command, needs, parts }: Program): Promise<string[]> {

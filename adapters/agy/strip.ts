@@ -20,7 +20,7 @@ export type Moment = {
   /** The time on the clock: agy runs the line anew each time, so the frame is taken from it. */
   ms: number
   isDark: boolean
-  /** Whether a turn is running. The scene's word shows only then. */
+  /** Whether a turn is running. The scene's word shows only then, and not where the person turned the words off. */
   isWorking: boolean
   /** What the word is picked by, so that a line keeps its word when it redraws: the conversation. */
   conversation: string
@@ -91,13 +91,14 @@ export function painted(
 
 /**
  * What the status line says at this moment: the scene's strip and, beside it
- * while a turn runs, the scene's word. Nothing for no scene, and nothing where
+ * while a turn runs, the scene's word. With the words off the strip has the
+ * line to itself, as it does between turns. Nothing for no scene, and nothing where
  * the terminal is too narrow for any of the strip. A scene with neither a
- * strip nor a row for a status line says its word alone.
+ * strip nor a row for a status line says its word alone, or nothing.
  */
 export function statusOf(moment: Moment): string {
   const { columns, ms, isDark } = moment
-  const { scene, fall } = moment.showing
+  const { scene, fall, words } = moment.showing
   if (scene === 'off') {
     return ''
   }
@@ -109,7 +110,7 @@ export function statusOf(moment: Moment): string {
       ? { ...own(width, ms, amounts[fall], isDark), rows: 1 }
       : { ...stripOf(scene, width, ms), rows: band?.rows ?? 0 }
   const word =
-    moment.isWorking && doing.length > 0
+    moment.isWorking && words !== 'off' && doing.length > 0
       ? `${pick(doing, moment.conversation, Math.floor(ms / WORD_MS))}\u2026`
       : ''
   if (!band && !own) {

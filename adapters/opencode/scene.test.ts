@@ -51,6 +51,11 @@ test('auto is offered and kept as such, and what is drawn is the scene that is d
   assert.deepEqual(resolved(showingOf(kept), new Date(2028, 2, 3, 22)), { scene: 'chatsubo', fall: 'normal' })
 })
 
+test('OpenCode has no word of a scene\'s to turn off, so it does not take words', () => {
+  assert.equal(asked('words off', NOTHING), 'usage')
+  assert.ok(!choices().some(({ value }) => value.startsWith('words')))
+})
+
 test('what was kept reads back as a scene, and anything else as none', () => {
   assert.deepEqual(showingOf({ scene: 'winter', fall: 'heavy' }), { scene: 'winter', fall: 'heavy' })
   assert.deepEqual(showingOf({ scene: 'tokyo', fall: 3 }), NOTHING)
