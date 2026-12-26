@@ -630,6 +630,25 @@ test('whatever a program writes, cut anywhere, the terminal is as the program al
   assert.ok(painted > (LAST - FIRST + 1) * 25, `painted in ${painted} steps`)
 })
 
+test('a drop goes in the color that an erase from the last cell of the screen left there', () => {
+  // The terminal has rows above its screen; the emulator the stage reads has none, and falls over on this erase alone.
+  const above = Array.from({ length: 20 }, (_, row) => `$ ${row}`)
+  for (const [what, erase] of Object.entries({ plain: '\x1b[1J', 'at the edge': 'x\x1b[1J' })) {
+    const rig = new Rig({ before: above })
+    rig.feed(`\x1b[H\x1b[2Jgone\x1b[3;1Hgone\x1b[10;40H\x1b[41m${erase}\x1b[0m\x1b[5;5Hhere`)
+    rig.settle()
+    assert.ok(rig.stage.count > 10, `${what}: ${rig.stage.count} drops`)
+    for (const at of rig.drops()) {
+      const [x, y] = at.split(',').map(Number)
+      const line = rig.real.buffer.active.getLine(rig.real.buffer.active.baseY + (y ?? 0))
+      assert.equal(line?.getCell(x ?? 0)?.getBgColor(), 1, `${what}: the drop at ${at}`)
+    }
+    rig.stage.clear()
+
+    assert.deepEqual(apart(rig.real, rig.bare), [], what)
+  }
+})
+
 const IDLE_MS = 5 * 60_000
 
 /** A rig where the scene may take the whole screen, with this on it, once it has. */
@@ -865,7 +884,6 @@ test('a screen that could not be given back just as it was is never taken', () =
       'other character sets than were saved': 'hello\x1b7\x1b(0\x1b8\x0f',
       'a row scrolled in with a background set': 'hello\x1b[41m\x1b[2T\x1b[H',
       'an erase at the end of a full row': `${'x'.repeat(40)}\x1b[K\x1b[1;1H`,
-      'an erase the emulator cannot do': '\x1b[10;40H\x1b[1Jhello',
       'a blank erased with the colors inverted': '\x1b[7m\x1b[K\x1b[0mhello',
       'a reset on the other screen': '\x1bc\x1b[?1049h\x1b[H\x1b[2Jhello',
       'the other screen entered twice': '\x1b[?1049h\x1b[H\x1b[2Jhello',
@@ -968,9 +986,9 @@ test('whatever a program writes, and however the scene gives the screen back, it
         }
       }
       const where = `seed ${seed}, step ${step}, after ${JSON.stringify(piece)}`
-      // An erase the emulator falls over on leaves drops that go in the wrong color, idle or not. And after a
-      // resize it may give the other screen rows above it, as no terminal does, and restore the cursor by them.
-      isSpoiled = (rig.stage.shadow.hasDoubt && piece.includes('\x1b[1J')) || rig.bare.buffer.alternate.baseY > 0
+      // After a resize the emulator may give the other screen rows above it, as no terminal does, and restore the
+      // cursor by them.
+      isSpoiled = rig.bare.buffer.alternate.baseY > 0
       if (isSpoiled) {
         break
       }

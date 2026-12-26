@@ -30,7 +30,9 @@ type Area = {
 /** The parts of the emulator this reads that it does not publish. */
 type Core = {
   writeSync(data: Uint8Array | string): void
-  buffer: { scrollTop: number; scrollBottom: number }
+  buffer: { x: number; y: number; scrollTop: number; scrollBottom: number }
+  /** What does each sequence. The second is for the kind that spares protected cells. */
+  _inputHandler: Record<'eraseInLine' | 'eraseInDisplay', (which: { params: number[] }, isSelective: boolean) => void>
 }
 
 const WRITTEN = 1
@@ -74,7 +76,7 @@ export class Shadow {
   /**
    * Since the screen was last cleared, something was done on it that the
    * terminal may have done otherwise: an erase, or a cursor saved, with a wrap
-   * owed at the right edge, or an erase this emulator falls over on.
+   * owed at the right edge.
    */
   hasDoubt = false
 
@@ -95,14 +97,16 @@ export class Shadow {
     this.terminal.loadAddon(new unicode11.Unicode11Addon())
     this.terminal.unicode.activeVersion = '11'
     const core = (this.terminal as unknown as { _core?: Partial<Core> })._core
-    if (typeof core?.writeSync !== 'function' || typeof core.buffer?.scrollTop !== 'number') {
+    const hand = core?._inputHandler
+    const canErase = typeof hand?.eraseInLine === 'function' && typeof hand.eraseInDisplay === 'function'
+    if (typeof core?.writeSync !== 'function' || typeof core.buffer?.scrollTop !== 'number' || !canErase) {
       throw new Error('this version of @xterm/headless is not one clint can read')
     }
     this.core = core as Core
     this.buffer = this.terminal.buffer
     this.cell = this.buffer.active.getNullCell()
     this.areas = { normal: lost(rows), alt: lost(rows) }
-    guard(this.terminal, () => (this.hasDoubt = true))
+    guard(this.terminal)
     if (at) {
       // Where the program starts. What is above was there before it; below is taken as empty.
       this.core.writeSync(`\x1b[${at.row + 1};${at.column + 1}H`)
@@ -553,23 +557,28 @@ export class Shadow {
 
 /**
  * This emulator falls over on one erase: from the top of the screen down to a
- * cursor in the last column of the last row it holds. Hearing that first and
- * calling it done keeps the emulator standing. What it is then left holding is
- * text where the terminal is blank, and that only keeps the scene off cells.
- * `heard` is told each time.
+ * cursor in the last column of the last row it holds. It is done here in two
+ * that it can do: the cursor's row, all of it, then the rows above with the cursor off
+ * that column.
  */
-export function guard(terminal: Terminal, heard = () => {}): void {
-  const chokes = (params: (number | number[])[]): boolean => {
-    const buffer = terminal.buffer.active
-    const isChoking = params[0] === 1 && buffer.cursorX >= terminal.cols - 1 && buffer.cursorY + 1 >= buffer.length
-    if (isChoking) {
-      heard()
-    }
+export function guard(terminal: Terminal): void {
+  const core = (terminal as unknown as { _core: Core })._core
+  for (const prefix of ['', '?']) {
+    terminal.parser.registerCsiHandler({ ...(prefix ? { prefix } : {}), final: 'J' }, params => {
+      const { buffer, _inputHandler: hand } = core
+      const { x } = buffer
+      const { length } = terminal.buffer.active
+      if (params[0] !== 1 || x < terminal.cols - 1 || buffer.y + 1 < length || terminal.cols === 1) {
+        return false
+      }
+      hand.eraseInLine({ params: [2] }, prefix === '?')
+      buffer.x = 0
+      hand.eraseInDisplay({ params: [1] }, prefix === '?')
+      buffer.x = x
 
-    return isChoking
+      return true
+    })
   }
-  terminal.parser.registerCsiHandler({ final: 'J' }, chokes)
-  terminal.parser.registerCsiHandler({ prefix: '?', final: 'J' }, chokes)
 }
 
 /** A screen nothing is known of. */

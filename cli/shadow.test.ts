@@ -186,18 +186,26 @@ test('it says how to print the last cell of a row again, where it can be just th
   assert.equal(shadowOf(`\x1b[?7l${'x'.repeat(18)}\u4e2dx`).lastCell, undefined)
 })
 
-test('the one erase the emulator falls over on is taken in without a fall', () => {
-  const shadow = shadowOf('text\x1b[6;20H')
+test('the one erase the emulator falls over on is done all the same', () => {
+  const full = `\x1b[44m${'x'.repeat(5 * 20)}\x1b[6;1H${'x'.repeat(19)}`
+  for (const erase of ['\x1b[1J', '\x1b[?1J']) {
+    for (const last of ['\x1b[6;20H', 'x']) {
+      const shadow = shadowOf(`${full}${last}\x1b[41m`)
+      const { cursor } = shadow
 
-  assert.doesNotThrow(() => shadow.write(Buffer.from('\x1b[1J')))
-  assert.doesNotThrow(() => shadow.write(Buffer.from('\x1b[6;1H' + 'x'.repeat(20) + '\x1b[?1J')))
-  shadow.write(Buffer.from('\x1b[2;1Hmore'))
-  assert.equal(shadow.text()[1], 'more')
+      assert.doesNotThrow(() => shadow.write(Buffer.from(erase)))
+      assert.deepEqual(shadow.text(), Array(6).fill(''))
+      assert.deepEqual(shadow.cursor, cursor)
+      for (const [x, y] of [[0, 0], [19, 0], [7, 3], [0, 5], [19, 5]] as const) {
+        assert.equal(shadow.blankAt(x, y)?.bg, '41', `${JSON.stringify(last + erase)}: ${x},${y}`)
+      }
+    }
+  }
 })
 
 test('what a terminal may have done otherwise leaves a doubt, until the screen is cleared', () => {
   const row = 'x'.repeat(20)
-  for (const doubt of [`${row}\x1b[K`, `${row}\x1b[2X`, `${row}\x1b7`, '\x1b[6;20H\x1b[1J']) {
+  for (const doubt of [`${row}\x1b[K`, `${row}\x1b[2X`, `${row}\x1b7`]) {
     assert.equal(shadowOf(doubt).hasDoubt, true, JSON.stringify(doubt))
     assert.equal(shadowOf(doubt).isWhole, false)
     assert.equal(shadowOf(`${doubt}\x1b[2J`).hasDoubt, false)
