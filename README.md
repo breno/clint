@@ -295,6 +295,8 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   one stands still.
 - Under `clint wrap`, a scene can rest in the background only where the program
   has the terminal report the window's focus, as Codex does.
+- If `clint wrap` itself is killed with `kill -9`, it cannot put the terminal
+  back as it was, and what you type may not show: type `reset` and press Enter.
 - In Antigravity CLI and Cursor/Grok Build, `/clint`, `/xmas`, `/winter` and
   `/chatsubo` work too, but they go through the model: each takes a turn and
   spends tokens. `!clint scene ...` does neither.
@@ -343,7 +345,9 @@ small and closed:
   the packages below.
 - **Few packages, pinned.** Only `clint wrap` has any: a pseudo-terminal and a
   terminal emulator, pinned to exact versions by a lockfile. Nothing else
-  needs a package.
+  needs a package. The pseudo-terminal comes already built: npm's signature
+  shows it is the file that was published, but nothing signed shows that it was
+  built from the source its author gives.
 - **Little reach.** The `clint` command writes one file,
   `~/.config/clint/state.json`, and a log only where `CLINT_DEBUG` names one.
   It starts the program you wrap, a status line command you ask it to keep,
