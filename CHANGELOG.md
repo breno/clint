@@ -61,6 +61,12 @@
 - `clint scene auto` picks the scene by the date and the hour: `xmas` from 1
   December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
   changes by itself, in every program.
+- `clint words off` keeps the scene and leaves your agent its own words, as in
+  "Thinking"; `clint words on` brings the scene's back. It is `/clint words off`
+  in Claude Code, Antigravity CLI and Cursor/Grok Build. It stays as you set it
+  when the scene changes. In a status line and in Codex's footer the strip then
+  stands alone. OpenCode has no words to change.
+- `clint doctor` says when the scene's words are turned off.
 
 ## 1.0.0
 
