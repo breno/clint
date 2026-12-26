@@ -267,6 +267,8 @@ test('with no terminal, no scene, or a word that names nothing, it says so in a 
   }
 
   assert.deepEqual(ran(NAME), { status: 1, stderr: 'clint: play needs a terminal to draw on.\n' })
+  // `auto` is the scene that is due, so it gets as far as a named one does.
+  assert.deepEqual(ran('auto'), { status: 1, stderr: 'clint: play needs a terminal to draw on.\n' })
   const usage = `Usage: clint play [${NAMES.join('|')}] [light|normal|heavy]\n`
   assert.deepEqual(ran(), { status: 2, stderr: `clint: name a scene to play.\n${usage}` })
   assert.deepEqual(ran('tokyo'), { status: 2, stderr: usage })

@@ -2,7 +2,7 @@ import { constants as os } from 'node:os'
 
 import { painted } from '../adapters/agy/strip.ts'
 import type { Cell } from '../adapters/claude-code/hooks/lib/cells.ts'
-import { FRAME_MS, asked, backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FRAME_MS, asked, backdropOf, resolved, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { FALLS, NAMES, SCENES, isSceneName } from '../adapters/claude-code/hooks/scenes.ts'
 import type { SceneName } from '../adapters/claude-code/hooks/scenes.ts'
@@ -82,7 +82,8 @@ export async function play(words: string[]): Promise<number> {
 
     return 2
   }
-  const { scene, fall } = wanted === 'ask' ? kept : wanted
+  // Under `auto`, the scene that is due now.
+  const { scene, fall } = resolved(wanted === 'ask' ? kept : wanted, new Date())
   if (!isSceneName(scene)) {
     process.stderr.write(`clint: name a scene to play.\n${USAGE}\n`)
 
