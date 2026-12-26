@@ -46,8 +46,8 @@ type Run = {
   exit: Promise<number>
 }
 
-/** Starts a command on a terminal of its own. */
-function start(command: string, args: string[], columns = 60, rows = 16): Run {
+/** Starts a command on a terminal of its own, which may be one that leaves what it is asked to the test. */
+function start(command: string, args: string[], columns = 60, rows = 16, answers = true): Run {
   const terminal = terminalOf(columns, rows)
   const child = pty.spawn(command, args, {
     name: 'xterm-256color',
@@ -60,9 +60,9 @@ function start(command: string, args: string[], columns = 60, rows = 16): Run {
   running.add(child)
   let raw = ''
   // The emulator answers where the cursor is; the color of its background it is asked here.
-  terminal.onData(answer => child.write(answer))
+  terminal.onData(answer => answers && child.write(answer))
   terminal.parser.registerOscHandler(11, text => {
-    if (text === '?') {
+    if (text === '?' && answers) {
       child.write('\x1b]11;rgb:1010/1010/2020\x1b\\')
     }
 
@@ -95,8 +95,8 @@ function start(command: string, args: string[], columns = 60, rows = 16): Run {
   }
 }
 
-function wrapped(args: string[], columns?: number, rows?: number): Run {
-  return start(process.execPath, [CLINT, 'wrap', ...args], columns, rows)
+function wrapped(args: string[], columns?: number, rows?: number, answers?: boolean): Run {
+  return start(process.execPath, [CLINT, 'wrap', ...args], columns, rows, answers)
 }
 
 /** Waits until something holds, or says what never did. */
@@ -207,6 +207,34 @@ test('the program’s terminal is the person’s own, and no other user can read
   assert.equal(await under.exit, 0)
   // Others may at most write a message to it, as they may to any terminal.
   assert.match(everything(under.terminal), new RegExp(`^uid ${process.getuid?.()} open to others 0$`, 'm'))
+})
+
+test('the terminal’s late answers are not typed into the program, and the answers to its own questions are', async () => {
+  show({ scene: 'off', fall: 'normal' })
+  const answers = '\x1b]11;rgb:1010/1010/2020\x1b\\\x1b[1;1R'
+  // It says all that reaches it, and at a `?` asks what the wrapper asked.
+  const program = `process.stdin.setRawMode(true)
+    process.stdout.write('ready')
+    process.stdin.on('data', bytes => {
+      process.stdout.write('<' + bytes.toString('hex') + '>')
+      if (bytes.includes('?')) process.stdout.write(${JSON.stringify(PROBE)})
+      if (bytes.includes('q')) process.exit(0)
+    })`
+  const under = wrapped([process.execPath, '-e', program], 200, 16, false)
+  const heard = () => [...under.raw().matchAll(/<(\w+)>/g)].map(([, hex]) => hex).join('')
+  const hex = (text: string) => Buffer.from(text).toString('hex')
+
+  await until(() => under.raw().includes('ready'), 'the program starts without the answers')
+  under.write(`${answers}?`)
+  await until(() => heard() !== '', 'the program hears the key')
+  assert.equal(heard(), hex('?'))
+
+  await until(() => under.raw().split(PROBE).length === 3, 'the program asks for itself')
+  under.write(answers)
+  await until(() => heard() !== hex('?'), 'the program hears its answers')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.equal(heard(), hex(`?${answers}q`))
 })
 
 test('a scene picked while the program runs shows within a second or so, and goes as fast', async () => {

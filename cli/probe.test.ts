@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { answersIn, isDarkBy } from './probe.ts'
+import { answersIn, isDarkBy, withoutLate } from './probe.ts'
 
 test('a terminal’s answers say where the cursor is and whether its background is dark', () => {
   const dark = answersIn(Buffer.from('\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\\x1b[12;1R'))
@@ -33,6 +33,38 @@ test('what was typed meanwhile is kept for the program, byte for byte', () => {
   const silent = answersIn(Buffer.from('q'))
   assert.equal(silent.at, undefined)
   assert.deepEqual(silent.typed, Buffer.from('q'))
+})
+
+test('an answer that comes late is taken out of what is typed, and the next of its kind is not', () => {
+  const [color, cursor] = ['\x1b]11;rgb:1010/1010/2020\x1b\\', '\x1b[12;1R']
+  const sifted = (first: string, ...pieces: string[]): string[] => {
+    const own = withoutLate(answersIn(Buffer.from(first)))
+
+    return pieces.map(piece => own(Buffer.from(piece, 'latin1')).toString('latin1'))
+  }
+
+  // The program's own answers come after, even in one piece with the late ones.
+  assert.deepEqual(sifted('', `a${color}b${cursor}c`, color, cursor), ['abc', color, cursor])
+  assert.deepEqual(sifted('', color + cursor + color + cursor), [color + cursor])
+  assert.deepEqual(sifted('', color, 'x', cursor, color), ['', 'x', '', color])
+  // Only what is still owed: the color was in time here, and there the terminal has none to tell.
+  assert.deepEqual(sifted(color, cursor + color, cursor), [color, cursor])
+  assert.deepEqual(sifted('', cursor, color), ['', color])
+  assert.deepEqual(sifted(cursor, cursor, color), [cursor, color])
+})
+
+test('a late answer that comes in pieces is taken out whole, and a key is not held back', () => {
+  const own = withoutLate(answersIn(Buffer.alloc(0)))
+  const sift = (piece: string): string => own(Buffer.from(piece, 'latin1')).toString('latin1')
+
+  assert.deepEqual(['a\x1b]11;rgb:10', '10/1010/2020\x1b', '\\b'].map(sift), ['a', '', 'b'])
+  // Escape, Alt with a bracket, an arrow, F5, the mouse.
+  for (const key of ['\x1b', '\x1b[', '\x1b]', '\x1b[A', '\x1b[15~', '\x1b[<0;10;5M']) {
+    assert.equal(sift(key), key)
+  }
+  // Begun like an answer and then something else: nothing of it is lost.
+  assert.deepEqual(['\x1b[1', ';5C'].map(sift), ['', '\x1b[1;5C'])
+  assert.deepEqual(['\x1b[12;', '1Rq', '\x1b[1'].map(sift), ['', 'q', '\x1b[1'])
 })
 
 test('dark or light: what is asked for, then what the terminal said, then what it set, then dark', () => {

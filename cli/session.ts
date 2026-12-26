@@ -5,7 +5,7 @@ import pty from '@lydell/node-pty'
 
 import { FRAME_MS } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { depthBy } from './ink.ts'
-import { isDarkBy, probe } from './probe.ts'
+import { isDarkBy, probe, withoutLate } from './probe.ts'
 import { Stage } from './stage.ts'
 import { readState, statePath } from './state.ts'
 import { WRAPPED } from './wrap.ts'
@@ -110,7 +110,12 @@ export async function session(path: string, args: string[]): Promise<number> {
    * paste. The library takes them so, though it only says it takes text.
    */
   const send = (bytes: Buffer) => child.write(bytes as unknown as string)
-  const typed = (bytes: Buffer) => {
+  const own = withoutLate(probed)
+  const typed = (received: Buffer) => {
+    const bytes = own(received)
+    if (bytes.length === 0) {
+      return
+    }
     if (stage.stream.tellsFocus) {
       // The terminal says so when the window goes to the background; anything else means it is back.
       const isFocused = bytes.toString('latin1') !== FOCUS_OUT
@@ -118,9 +123,8 @@ export async function session(path: string, args: string[]): Promise<number> {
     }
     send(bytes)
   }
-  if (probed.typed.length > 0) {
-    send(probed.typed)
-  }
+  // What came in during the wait goes first. It may end in an answer cut short.
+  typed(probed.typed)
   stdin.on('data', typed)
   stdin.resume()
 

@@ -34,6 +34,45 @@ export function answersIn(received: Buffer): Probed {
   return probed
 }
 
+/** The start of an answer, with the rest still to come. Any shorter, it could be a key held with Alt. */
+const CUT = /\x1b(?:\]1[\w;:/]{0,30}\x1b?|\[\d[\d;]{0,10})$/
+
+/**
+ * Takes the answers that come after the wait out of what is typed. The program
+ * may ask the same things itself, and those answers are its own: a terminal
+ * answers in order, so the first of each is the one still owed here. Once the
+ * cursor's has come nothing more is, and all goes through as it came.
+ */
+export function withoutLate({ at, isDark }: Probed): (bytes: Buffer) => Buffer {
+  let owesCursor = at === undefined
+  let owesColor = owesCursor && isDark === undefined
+  let cut = ''
+
+  return bytes => {
+    if (!owesCursor) {
+      return bytes
+    }
+    let text = cut + bytes.toString('latin1')
+    cut = ''
+    const cursor = CURSOR.exec(text)
+    const color = owesColor ? BACKGROUND.exec(text) : null
+    if (cursor) {
+      owesCursor = false
+      text = text.replace(CURSOR, '')
+    }
+    if (color && (!cursor || color.index < cursor.index)) {
+      owesColor = false
+      text = text.replace(BACKGROUND, '')
+    }
+    if (owesCursor) {
+      cut = CUT.exec(text)?.[0] ?? ''
+      text = text.slice(0, text.length - cut.length)
+    }
+
+    return Buffer.from(text, 'latin1')
+  }
+}
+
 /**
  * Asks a terminal for its background color and where its cursor is, and waits
  * up to `ms` for the answers. Every terminal answers the second question, and
