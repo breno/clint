@@ -133,7 +133,9 @@ drawn faint, in the terminal's own color.
   terminal its background color and where its cursor is before Codex starts.
   The answers do not reach Codex and nothing shows. A terminal that answers
   neither costs a second, once, and the scene then waits for the program to
-  clear the screen.
+  clear the screen. An answer that comes later than that, as over a slow
+  connection, reaches the program as if typed: a few stray characters, with no
+  Enter among them.
 - **A slow line.** A scene is 3 to 24 kilobytes a second of drawing in a
   window of 120 by 40, by the scene and how thick it falls. Over a slow
   connection, pick `light`.

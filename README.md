@@ -312,16 +312,19 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
 
 ## Security
 
-**Only the wrapper sees what you type.** `clint wrap` runs your agent inside
-clint, so everything you type and everything the agent prints passes through
-it. That is so for Codex, for the backdrop in Antigravity CLI and Cursor/Grok
+**Only the wrapper passes along what you type.** `clint wrap` runs your agent
+inside clint, so everything you type and everything the agent prints passes
+through it. That is so for Codex, for the backdrop in Antigravity CLI and Cursor/Grok
 Build, and for any other program you wrap. Use the wrapper at your own risk:
 the license gives no warranty.
 
 Everything else stays out of that path:
 
-- **Claude Code and OpenCode** draw the scene themselves. The plugin hands
-  them what to draw, and never sees what you type.
+- **Claude Code** draws the scene itself. The plugin hands it what to draw,
+  and never sees what you type.
+- **OpenCode** draws it too. There the plugin reads each finished screen to
+  find the blank cells, so what is on the screen passes before it, your typing
+  included. It keeps none of it.
 - **The status lines** in Antigravity CLI and Cursor/Grok Build are a small
   command that the program runs, and whose one line it shows. It never sees
   what you type either.
@@ -329,9 +332,10 @@ Everything else stays out of that path:
 So that nothing passing through the wrapper has anywhere to go, clint is kept
 small and closed:
 
-- **No network.** Nothing clint runs opens a connection, and a test fails if
-  any source file could. Only the installer fetches: this repository, and the
-  packages below.
+- **No network.** Nothing clint runs opens a connection. A test reads every
+  source file and fails on a module, a call or a tool that could, and on a new
+  file that starts a program. Only the installer fetches: this repository, and
+  the packages below.
 - **Few packages, pinned.** Only `clint wrap` has any: a pseudo-terminal and a
   terminal emulator, pinned to exact versions by a lockfile. Nothing else
   needs a package.
@@ -341,9 +345,9 @@ small and closed:
   and `stty`. In Claude Code and OpenCode the scene is kept in the program's
   own settings.
 - **Checked on every push.** The tests run with read-only access and no
-  secrets, on actions pinned to a commit. Packages are installed as locked,
-  with their install scripts off, and checked against npm's signatures and
-  known advisories. Dependabot proposes updates.
+  secrets, on actions pinned to a commit. clint's packages are installed as
+  locked, with their install scripts off, and checked against npm's signatures
+  and known advisories. Dependabot proposes updates.
 
 To report a problem, open an issue; for one that should stay private, write to
 breno@breno.org.
