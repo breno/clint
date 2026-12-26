@@ -349,6 +349,19 @@ test('the signal that opens Node’s debugger opens nothing here', async () => {
   assert.equal(await under.exit, 130)
 })
 
+test('nor does it while the wrapper still waits for the terminal to answer', async () => {
+  show({ scene: 'off', fall: 'normal' })
+  const under = wrapped(['/bin/sh', '-c', 'echo busy; exec sleep 30'], 60, 16, false)
+
+  await until(() => under.raw().includes(PROBE), 'the terminal is asked')
+  process.kill(under.pid, 'SIGUSR1')
+  await until(() => under.raw().includes('busy'), 'the program starts all the same')
+
+  assert.doesNotMatch(under.raw(), /Debugger listening/)
+  under.write('\x03')
+  assert.equal(await under.exit, 130)
+})
+
 test('on a terminal, a clone with nothing installed says what to install, and runs the program all the same', async () => {
   const clone = join(scratch, 'clone')
   const isSource = (path: string) => !path.includes('node_modules')
