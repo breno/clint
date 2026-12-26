@@ -41,6 +41,11 @@
   core on an Apple M1. `node cli/dev/cost.ts opencode` measures it, and
   `node cli/dev/cost.ts pid <number>` measures a program that is already
   running, such as a Claude Code session.
+- OpenCode 2 needs 2.0.23 or later: earlier versions do not load the plugin.
+- The agents workflow can be started on the oldest version of each program that
+  the README allows.
+- When the weekly run on the newest versions fails, an issue opens by itself,
+  and closes when one passes.
 
 ## 1.0.0
 
