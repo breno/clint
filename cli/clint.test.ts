@@ -57,6 +57,26 @@ test('scene with no words says what is showing and how to change it, and changes
   assert.match(run(CLINT, config, 'scene').stdout, /^Scene: winter\./)
 })
 
+test('idle keeps its minutes beside the scene, says them, and is off to begin with', () => {
+  const config = join(scratch, 'idle')
+  assert.equal(run(CLINT, config, 'idle').stdout, 'Idle: off.\nUsage: clint idle [<minutes>|off]\n')
+  assert.equal(existsSync(join(config, 'clint', 'state.json')), false)
+
+  assert.equal(run(CLINT, config, 'idle', '5').stdout, 'Idle: 5 minutes.\n')
+  assert.equal(run(CLINT, config, 'scene', 'winter', 'heavy').status, 0)
+  assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy', idle: 5 })
+  assert.match(run(CLINT, config, 'idle').stdout, /^Idle: 5 minutes\.\n/)
+  assert.equal(run(CLINT, config, 'idle', '1').stdout, 'Idle: 1 minute.\n')
+
+  for (const words of [['0'], ['-1'], ['1.5'], ['1441'], ['soon'], ['5', '6']]) {
+    const wrong = run(CLINT, config, 'idle', ...words)
+    assert.equal(wrong.status, 2, words.join(' '))
+    assert.match(wrong.stderr, /^Usage: clint idle \[/)
+  }
+  assert.equal(run(CLINT, config, 'idle', 'off').stdout, 'Idle: off.\n')
+  assert.deepEqual(kept(config), { scene: 'winter', fall: 'heavy' })
+})
+
 test('words that name nothing are refused with the usage, and the scene stays', () => {
   const config = join(scratch, 'three')
   run(CLINT, config, 'scene', 'winter', 'heavy')

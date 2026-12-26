@@ -5,9 +5,10 @@ import pty from '@lydell/node-pty'
 
 import { FRAME_MS, resolved } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { depthBy } from './ink.ts'
-import { isDarkBy, probe, withoutLate } from './probe.ts'
+import { isDarkBy, probe, probeOther, withoutLate } from './probe.ts'
 import { Stage } from './stage.ts'
-import { readState, statePath } from './state.ts'
+import { readIdle, readState, statePath } from './state.ts'
+import { Wake } from './wake.ts'
 import { WRAPPED } from './wrap.ts'
 
 /** How long the terminal has to say where its cursor is before the program starts without it. */
@@ -37,6 +38,8 @@ export async function session(path: string, args: string[]): Promise<number> {
   // bytes must arrive as they are, so that goes too; leaving raw mode brings it back.
   spawnSync('stty', ['-opost'], { stdio: ['inherit', 'ignore', 'ignore'] })
   const probed = await probe(stdin, stdout, PROBE_MS)
+  // Asked only where the scene may take the whole screen, and only by a terminal that answers.
+  const other = readIdle() > 0 && probed.at ? await probeOther(stdin, stdout, PROBE_MS, probed.at) : undefined
 
   const written: (Uint8Array | string)[] = []
   const stage = new Stage({
@@ -45,6 +48,7 @@ export async function session(path: string, args: string[]): Promise<number> {
     at: probed.at,
     isDark: isDarkBy(process.env, probed.isDark),
     depth: depthBy(process.env),
+    hasOther: other?.hasOther,
     write: bytes => written.push(bytes),
   })
   /** Does one thing on the stage, then sends the terminal all it wrote, in one piece. */
@@ -79,7 +83,10 @@ export async function session(path: string, args: string[]): Promise<number> {
   /** Starts or stops the frames to suit the scene now kept. */
   const show = () => {
     kept = readState()
-    act(() => stage.show(resolved(kept, new Date())))
+    act(() => {
+      stage.show(resolved(kept, new Date()))
+      stage.idleAfter(readIdle() * 60_000)
+    })
     if (kept.scene !== 'off' && !frames) {
       frames = setInterval(() => {
         act(() => {
@@ -120,7 +127,9 @@ export async function session(path: string, args: string[]): Promise<number> {
    * paste. The library takes them so, though it only says it takes text.
    */
   const send = (bytes: Buffer) => child.write(bytes as unknown as string)
-  const own = withoutLate(probed)
+  // The second question has one answer, and it may be late as well.
+  const own = withoutLate(other ? { ...other, isDark: true } : probed)
+  const wake = new Wake()
   const typed = (received: Buffer) => {
     const bytes = own(received)
     if (bytes.length === 0) {
@@ -131,10 +140,18 @@ export async function session(path: string, args: string[]): Promise<number> {
       const isFocused = bytes.toString('latin1') !== FOCUS_OUT
       act(() => stage.focus(isFocused))
     }
-    send(bytes)
+    const passed = wake.sift(bytes, performance.now(), () => {
+      let isWoken = false
+      act(() => (isWoken = stage.stir()))
+
+      return isWoken
+    })
+    if (passed.length > 0) {
+      send(passed)
+    }
   }
   // What came in during the wait goes first. It may end in an answer cut short.
-  typed(probed.typed)
+  typed(other ? Buffer.concat([probed.typed, other.typed]) : probed.typed)
   stdin.on('data', typed)
   stdin.resume()
 

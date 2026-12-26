@@ -76,6 +76,9 @@ export function withoutLate({ at, isDark }: Probed): (bytes: Buffer) => Buffer {
   }
 }
 
+/** Its background color, and where its cursor is. */
+const QUESTIONS = '\x1b]11;?\x1b\\\x1b[6n'
+
 /**
  * Asks a terminal for its background color and where its cursor is, and waits
  * up to `ms` for the answers. Every terminal answers the second question, and
@@ -83,7 +86,7 @@ export function withoutLate({ at, isDark }: Probed): (bytes: Buffer) => Buffer {
  *
  * The terminal must be in raw mode, and nothing else may be reading it.
  */
-export function probe(input: ReadStream, output: WriteStream, ms: number): Promise<Probed> {
+export function probe(input: ReadStream, output: WriteStream, ms: number, question = QUESTIONS): Promise<Probed> {
   return new Promise(resolve => {
     let received = Buffer.alloc(0)
     const done = () => {
@@ -101,6 +104,32 @@ export function probe(input: ReadStream, output: WriteStream, ms: number): Promi
     const timer = setTimeout(done, ms)
     input.on('data', heard)
     input.resume()
-    output.write('\x1b]11;?\x1b\\\x1b[6n')
+    output.write(question)
   })
+}
+
+/** To the other screen, into its far corner, and back; and then where the cursor is. */
+const THERE_AND_BACK = '\x1b[?2026h\x1b[?1049h\x1b[999;999H\x1b[?1049l\x1b[?2026l\x1b[6n'
+
+/**
+ * Tries whether the terminal has a second screen that it comes back from as it
+ * was. Not all do: some keep it switched off, and then a program that goes
+ * there draws over what was on the only one. The way there and back also saves
+ * the cursor and restores it, so a cursor left in the corner says there is no
+ * other screen. It is put back at `at`, where it was.
+ */
+export async function probeOther(
+  input: ReadStream,
+  output: WriteStream,
+  ms: number,
+  at: { row: number; column: number },
+): Promise<Probed & { hasOther: boolean }> {
+  const probed = await probe(input, output, ms, THERE_AND_BACK)
+  const isInCorner = at.row === output.rows - 1 && at.column === output.columns - 1
+  const hasOther = !isInCorner && probed.at?.row === at.row && probed.at.column === at.column
+  if (!hasOther) {
+    output.write(`\x1b[${at.row + 1};${at.column + 1}H`)
+  }
+
+  return { ...probed, hasOther }
 }

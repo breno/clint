@@ -9,7 +9,7 @@ import pty from '@lydell/node-pty'
 import type { Terminal } from '@xterm/headless'
 
 import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
-import { picture, screen, startingAt, terminalOf, type } from './rig.ts'
+import { apart, picture, screen, startingAt, terminalOf, type } from './rig.ts'
 import { writeState } from './state.ts'
 
 /**
@@ -390,4 +390,103 @@ test('on a terminal, a clone with nothing installed says what to install, and ru
   const shown = everything(bare.terminal).replace(/\n/g, '')
   assert.match(shown, /cd .*cli && npm ci --ignore-scripts/)
   assert.match(shown, /it ran/)
+})
+
+/** `clint idle` takes whole minutes; kept by hand, a second and a half does. */
+const SOON = 0.025
+/** The strip of chatsubo, which is only ever on the whole screen. */
+const isTaken = (run: Run) => (): boolean => screen(run.terminal).join('\n').includes('B A R')
+
+/** A program that draws a screen, says in hex what reaches it, and ends at a `q`. */
+function teller(start: string): string[] {
+  const program = `process.stdin.setRawMode(true)
+    process.stdout.write(${JSON.stringify(start)} + 'ready \\x1b[1;35;44m ')
+    process.stdin.on('data', bytes => {
+      process.stdout.write('<' + bytes.toString('hex') + '>')
+      if (bytes.includes('q')) process.exit(0)
+    })`
+
+  return [process.execPath, '-e', program]
+}
+
+test('after the idle time the scene has the whole screen, and a key brings the program back and stays back', async () => {
+  for (const [what, start_] of Object.entries({ 'on the main screen': 'one\r\n\x1b[31mtwo\r\n', 'on the other screen': '\x1b[?1049h\x1b[H\x1b[2J\x1b[3;2H' })) {
+    writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
+    const program = teller(start_)
+    const alone = start(program[0] as string, program.slice(1))
+    const under = wrapped(program)
+    await until(() => alone.raw().includes('ready') && under.raw().includes('ready'), 'both start')
+    await until(isTaken(under), `the screen is taken ${what}`)
+    assert.doesNotMatch(screen(under.terminal).join('\n'), /ready|two/)
+
+    under.write('\x1b[I')
+    await until(() => under.raw().includes('<1b5b49>'), 'a report of the focus goes through')
+    alone.write('\x1b[I')
+    await until(isTaken(under), 'and it is taken again after that')
+    show({ scene: 'chatsubo', fall: 'heavy' })
+    under.write('a\x1b[200~pasted')
+    await until(() => !isTaken(under)(), 'a key gives it back', 1000)
+    under.write('still\x1b[201~')
+    await new Promise(resolve => setTimeout(resolve, 100))
+    writeState({ scene: 'off', fall: 'heavy' }, SOON)
+    await until(() => dropsOn(under.terminal).count === 0, 'the scene goes', 2500)
+    assert.deepEqual(apart(under.terminal, alone.terminal), [], what)
+
+    under.write('b')
+    alone.write('b')
+    await until(() => under.raw().includes('<62>') && alone.raw().includes('<62>'), 'the next key goes through')
+    // What it heard is on its screen: the report and that key, and nothing of what woke it.
+    assert.match(screen(under.terminal).join('\n'), /ready +<1b5b49><62>( |$)/m)
+    under.write('q')
+    alone.write('q')
+    assert.deepEqual(await Promise.all([under.exit, alone.exit]), [0, 0])
+    assert.deepEqual(apart(under.terminal, alone.terminal), [], `${what}, at the end`)
+  }
+})
+
+test('a program that ends, or is ended, while the scene has the screen leaves it as it would alone', async () => {
+  const quiet = 'printf "\\033[2J\\033[Hhello\\n\\033[33mthere"; '
+  const other = 'printf "\\033[?1049h\\033[?25l\\033[2J\\033[Hhello"; '
+  const cases: [string, NodeJS.Signals | undefined, number][] = [
+    [`${quiet}sleep 4; exit 3`, undefined, 3],
+    [`${quiet}exec sleep 30`, 'SIGINT', 130],
+    [`${quiet}exec sleep 30`, 'SIGTERM', 143],
+    [`${other}exec sleep 30`, 'SIGQUIT', 131],
+    [`${other}exec sleep 30`, 'SIGHUP', 129],
+  ]
+  writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
+  await Promise.all(
+    cases.map(async ([script, signal, status]) => {
+      const under = wrapped(['/bin/sh', '-c', script])
+      await until(isTaken(under), 'the screen is taken')
+      if (signal) {
+        process.kill(under.pid, signal)
+      }
+
+      assert.equal(await under.exit, status, signal)
+      const { terminal } = under
+      assert.equal(terminal.buffer.active.type, 'normal', signal)
+      assert.match(picture(terminal).at(-1) ?? '', /showing$/, signal)
+      assert.doesNotMatch(everything(terminal), DROPS, signal)
+      assert.doesNotMatch(everything(terminal), /B A R/, signal)
+      assert.equal(/hello\nthere/.test(everything(terminal)), script.startsWith(quiet), signal)
+    }),
+  )
+})
+
+test('a terminal with no second screen keeps its only one', async () => {
+  writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
+  const under = wrapped(teller('one\r\n'))
+  // As `screen` is unless it is told otherwise.
+  for (const final of ['h', 'l']) {
+    under.terminal.parser.registerCsiHandler({ prefix: '?', final }, ([mode]) => mode === 1049)
+  }
+  await until(() => under.raw().includes('ready'), 'the program starts')
+  await new Promise(resolve => setTimeout(resolve, 3000))
+
+  assert.equal(isTaken(under)(), false)
+  assert.equal(screen(under.terminal)[0]?.trimEnd().split(' ')[0], 'one')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.doesNotMatch(everything(under.terminal), DROPS)
 })

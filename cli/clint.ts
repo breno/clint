@@ -4,7 +4,7 @@ import { ruling } from '../adapters/claude-code/hooks/lib/auto.ts'
 import { USAGE, WORDS_USAGE, asked, askedWords, describe, describeWords } from '../adapters/claude-code/hooks/lib/showing.ts'
 import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { FALLS } from '../adapters/claude-code/hooks/scenes.ts'
-import { readState, statePath, writeState } from './state.ts'
+import { readIdle, readState, statePath, writeState } from './state.ts'
 
 /**
  * The clint command line. `scene` picks what is showing, for every program
@@ -18,6 +18,8 @@ import { readState, statePath, writeState } from './state.ts'
 const SCENE = USAGE.replace('/clint', 'clint')
 const WORDS = WORDS_USAGE.replace('/clint', 'clint')
 
+const IDLE = 'Usage: clint idle [<minutes>|off]'
+
 const HELP = `clint: scenes for the terminal.
 
   ${SCENE.replace('Usage: ', '')}
@@ -27,6 +29,9 @@ const HELP = `clint: scenes for the terminal.
   ${WORDS.replace('Usage: ', '')}            show the scene's words, or leave the program's
                                   own; the scene stays
   clint wrap <command> [args...]  run a program with the scene falling around it
+  clint idle [<minutes>|off]      after so long with no key and no output, give the
+                                  scene the whole screen under wrap, until a key;
+                                  with no words, say what is set
   clint play [scene] [${FALLS.join('|')}]
                                   watch a scene alone in the terminal, with no
                                   agent; a key ends it, and what is kept stays
@@ -90,6 +95,34 @@ function keep(next: Kept, said: string): number {
   return 0
 }
 
+/** Sets after how many minutes the scene takes the whole screen, or says what is set. Returns the exit code. */
+function idle(words: string[]): number {
+  const [word, ...rest] = words
+  if (word !== undefined) {
+    // A day at most.
+    const minutes = word === 'off' ? 0 : /^[1-9]\d{0,3}$/.test(word) ? Number(word) : Number.NaN
+    if (rest.length > 0 || !(minutes <= 1440)) {
+      process.stderr.write(`${IDLE}\n`)
+
+      return 2
+    }
+    try {
+      writeState(readState(), minutes)
+    } catch (error) {
+      process.stderr.write(`clint: it could not be kept in ${statePath()}: ${reasonOf(error)}\n`)
+
+      return 1
+    }
+  }
+  const now = readIdle()
+  process.stdout.write(now === 0 ? 'Idle: off.\n' : `Idle: ${now} ${now === 1 ? 'minute' : 'minutes'}.\n`)
+  if (word === undefined) {
+    process.stdout.write(`${IDLE}\n`)
+  }
+
+  return 0
+}
+
 /** Which clint this is, as its package says. */
 function version(): string {
   try {
@@ -137,6 +170,8 @@ async function main(argv: string[]): Promise<number> {
       // Nothing the wrapper leaves behind may keep this process up once the program is gone.
       process.exit(await wrap(program, args))
     }
+    case 'idle':
+      return idle(rest)
     case 'play':
       return (await import('./play.ts')).play(rest)
     case 'doctor':
