@@ -382,9 +382,11 @@ breno@breno.org.
 
 These programs ship a new version every few days. "Checked on" is where clint
 was last seen to work, in December 2026, and no promise for the version after.
-If a newer one breaks a scene, open an issue that names the version. I'll try
-to get some sort of self-healing going soon, but I expect a real break now and
-then: in September 2026, OpenCode 2 stopped every plugin written for version 1.
+If a newer one breaks a scene, open an issue that names the version. A weekly
+run on the newest versions opens one by itself when it fails, but only on what
+it can see without signing in, and the fix is still made by hand. I expect a
+real break now and then: in September 2026, OpenCode 2 stopped every plugin
+written for version 1.
 
 | Program | Needs | Checked on |
 | --- | --- | --- |

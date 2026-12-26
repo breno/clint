@@ -1,0 +1,48 @@
+name: report
+
+# Says so in an issue when the weekly run of agents.yml fails, and closes it when one passes.
+# It is a workflow of its own because it may write issues, and agents.yml, which installs whatever is
+# newest, may write nothing.
+on:
+  workflow_run:
+    workflows: ['agents (Linux, macOS)']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The number of a run of the agents workflow, from its address
+        required: true
+      dry_run:
+        description: Only print what it would post
+        type: boolean
+        default: true
+
+# Keep it to these two. It installs no program, uses no secret and no cache, and never takes code from
+# the run it reports on.
+permissions:
+  actions: read
+  issues: write
+
+# One at a time, so that two runs cannot open two issues.
+concurrency:
+  group: report
+
+jobs:
+  report:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The default branch, whichever run started this.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      # What comes from outside is handed over as environment, never written into the command.
+      - name: Open, add to or close the issue
+        run: .github/report.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          DRY_RUN: ${{ inputs.dry_run }}
