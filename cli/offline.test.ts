@@ -61,9 +61,10 @@ const STARTERS = new Set([
   'adapters/grok/statusline.ts',
   // Not shipped to run: these put a program on an emulated terminal to check clint against it.
   'cli/dev/check.ts',
-  'cli/dev/opencode.ts',
+  // OpenCode, asked for its version, and to stop the server that version 2 leaves.
+  'cli/dev/plugged.ts',
   'cli/dev/screen.ts',
-  // Not shipped to run either: `ps`, and `clint wrap` around a `sh` that sits still, to measure what a scene costs.
+  // Not shipped to run either: `ps`, and `clint` around a `sh` that sits still, to measure what a scene costs.
   'cli/dev/cost.ts',
 ])
 

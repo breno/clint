@@ -1,14 +1,13 @@
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import { FRAME_MS, stripOf } from '../../adapters/claude-code/hooks/lib/showing.ts'
 import { pathOf } from '../wrap.ts'
 import { marksOf } from './judge.ts'
-import { Run, envOf, leftOn, print, sleep, textOf } from './screen.ts'
-import type { Capture } from './screen.ts'
+import { ANSWER_MS, IS_UP, pick, plugged, says, screenWhen } from './plugged.ts'
+import { leftOn, print, sleep } from './screen.ts'
+import type { Capture, Run } from './screen.ts'
 
 /**
  * Checks the plugin in OpenCode itself, 1 or 2: `node cli/dev/opencode.ts
@@ -16,24 +15,11 @@ import type { Capture } from './screen.ts'
  * looks for the scene's cells on OpenCode's first screen, before a scene is
  * picked, after, in the next session, and once it is off again. It exits with
  * 1 if anything was not as it should be.
- *
- * OpenCode offers a free model to a person who is not signed in, so anything
- * sent from its prompt would reach one. The scene is picked in the command
- * palette instead, and Enter is pressed only once the palette shows clint's
- * own command.
  */
 
-const PLUGIN = fileURLToPath(new URL('../../adapters/opencode', import.meta.url))
 const [COLUMNS, ROWS] = [100, 30]
-/** How long OpenCode has to get its first screen up, and to answer a key. */
-const START_MS = 60_000
-const ANSWER_MS = 10_000
 /** Fewer flakes than this on a whole screen is no snow, and fewer lights no strand. */
 const FEWEST = 5
-/** The palette's key, and what it calls the scene. */
-const PALETTE = '\x10'
-const XMAS = 'clint: xmas on or off'
-const IS_UP = /ctrl\+p commands/
 
 const command = process.argv[2]
 const path = command === undefined ? undefined : pathOf(command)
@@ -43,9 +29,9 @@ if (!path) {
 }
 
 const scratch = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'clint-opencode-'))
-const home = join(scratch, 'home')
-const env: NodeJS.ProcessEnv = { ...envOf(home), OPENCODE_DISABLE_AUTOUPDATE: '1' }
-const running = new Set<Run>()
+const opencode = plugged(path, scratch)
+const start = (name: string) => opencode.start(name, COLUMNS, ROWS)
+const pickXmas = (run: Run) => pick(run, 'clint: xmas', 'clint: xmas on or off')
 
 /** Every flake and every light the scene draws, each with its colors. */
 const snow = marksOf({ scene: 'xmas', fall: 'normal' }, COLUMNS, ROWS)
@@ -69,50 +55,6 @@ function say(isFine: boolean, line: string, capture?: Capture): void {
 /** Where a capture shows what a scene draws. */
 function placesOf({ cells }: Capture, marks: Set<string>): string[] {
   return cells.flatMap(({ glyph, ink }, at) => (marks.has(`${glyph} ${ink}`) ? [`${at} ${glyph} ${ink}`] : []))
-}
-
-/** Waits for a screen, and gives back the last one looked at either way. */
-async function screenWhen(run: Run, holds: (capture: Capture) => boolean, ms: number): Promise<Capture> {
-  const end = performance.now() + ms
-  let capture = await run.capture()
-  while (!holds(capture) && !run.ending && performance.now() < end) {
-    await sleep(100)
-    capture = await run.capture()
-  }
-
-  return capture
-}
-
-const says = (text: string | RegExp) => (capture: Capture) => {
-  const screen = textOf(capture).join('\n')
-
-  return typeof text === 'string' ? screen.includes(text) : text.test(screen)
-}
-
-async function start(name: string): Promise<Run> {
-  const run = new Run(path as string, [], { columns: COLUMNS, rows: ROWS, env, cwd: join(scratch, 'work') })
-  running.add(run)
-  const capture = await screenWhen(run, says(IS_UP), START_MS)
-  if (!says(IS_UP)(capture)) {
-    print(`${name}, instead`, capture)
-    throw new Error(`${name}: its first screen never said ${IS_UP}`)
-  }
-
-  return run
-}
-
-async function pickXmas(run: Run): Promise<void> {
-  // A key pressed before the plugin has loaded finds a palette without it.
-  await sleep(2000)
-  run.send(PALETTE)
-  await sleep(500)
-  run.send('clint: xmas')
-  const capture = await screenWhen(run, says(XMAS), ANSWER_MS)
-  if (!says(XMAS)(capture)) {
-    print('the palette', capture)
-    throw new Error(`the palette does not offer "${XMAS}": the plugin did not load, or its commands did not`)
-  }
-  run.send('\r')
 }
 
 async function isOff(run: Run, name: string): Promise<void> {
@@ -149,18 +91,8 @@ async function quit(run: Run, name: string): Promise<void> {
   say(run.ending?.code === 0 && left === 'nothing', `${name}: quit with ^C, it exits with ${run.ending?.code} and leaves on ${left}`)
 }
 
-const asked = spawnSync(path, ['--version'], { env: { ...env, HOME: scratch }, encoding: 'utf8' })
-const version = /(\d+)\.\d+\.\d+/.exec(asked.stdout)
-const isFirst = version?.[1] === '1'
-process.stdout.write(`OpenCode ${version?.[0] ?? `of no version it tells: ${asked.stdout}${asked.stderr}`}\n`)
+process.stdout.write(`OpenCode ${opencode.version}\n`)
 try {
-  // As the README says to, for each.
-  mkdirSync(join(home, '.config', 'opencode'), { recursive: true })
-  writeFileSync(
-    join(home, '.config', 'opencode', isFirst ? 'tui.json' : 'cli.json'),
-    JSON.stringify(isFirst ? { plugin: [PLUGIN] } : { plugins: [PLUGIN] }),
-  )
-
   const session = await start('the first session')
   await isOff(session, 'no scene picked')
   await pickXmas(session)
@@ -176,13 +108,7 @@ try {
 } catch (error) {
   say(false, error instanceof Error ? error.message : String(error))
 } finally {
-  for (const run of running) {
-    run.kill()
-  }
-  // OpenCode 2 leaves a server running behind its window.
-  if (!isFirst) {
-    spawnSync(path, ['service', 'stop'], { env, stdio: 'ignore', timeout: 10_000 })
-  }
+  opencode.stop()
   await sleep(200)
   rmSync(scratch, { recursive: true, force: true, maxRetries: 5 })
 }
