@@ -22,6 +22,9 @@ on:
 
 # The runs read the code and nothing else. They use no secrets, sign in to
 # nothing and send no prompt.
+# Keep it so. The weekly run installs whatever is newest, so a compromised release would run here. That
+# is harmless only while this workflow has no secret, a read-only token, no cache, and uploads nothing.
+# Whatever needs one of those goes in a workflow of its own, which installs none of the programs.
 permissions:
   contents: read
 
