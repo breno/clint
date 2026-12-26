@@ -47,7 +47,7 @@ export class Stage {
   readonly shadow: Shadow
   private readonly options: StageOptions
   private showing: Showing = NOTHING
-  private readonly painted = new Map<number, Drop>()
+  private painted = new Map<number, Drop>()
   /** What each ink is drawn in: the scenes have a handful between them. */
   private readonly pens = new Map<string, string>()
   /** The program wrote since the last frame: what is painted may have been written over. */
@@ -249,10 +249,7 @@ export class Stage {
       paintFall(frame, cells, inks, '', sheet.ground)
       this.aim()
       this.draw(this.strokes(next))
-      this.painted.clear()
-      for (const [at, drop] of next) {
-        this.painted.set(at, drop)
-      }
+      this.painted = next
       this.isUnsure = false
     } catch (error) {
       this.fail(new Uint8Array(), error)
