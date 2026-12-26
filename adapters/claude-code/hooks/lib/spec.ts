@@ -18,6 +18,10 @@ export type Backdrop = {
    * `count` pieces after `ms`. A pure function of what it is given, so a
    * resize or a dropped frame cannot put it out of step. A cell outside the
    * window is left out by whoever draws.
+   *
+   * `amount` is the share the person picked. While a turn runs `count` goes up
+   * from that share's own and `amount` stays: so one piece more must leave the
+   * others where they are.
    */
   cells: (columns: number, rows: number, ms: number, count: number, amount: number) => Cell[]
   /** The color of each ink, as `#rrggbb`. Ink 0 is the faintest: it colors the row. */

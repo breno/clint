@@ -13,6 +13,7 @@ export {
   stripRowsOf,
   toggled,
 } from '../claude-code/hooks/lib/showing.ts'
+export { eased } from '../claude-code/hooks/lib/work.ts'
 export type { Showing } from '../claude-code/hooks/lib/showing.ts'
 
 /**

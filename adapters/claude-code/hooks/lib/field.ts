@@ -1,9 +1,10 @@
 import type { ClientElements, ClientSurface, RenderElement } from 'claude-code'
 
 import type { Cell } from './cells'
+import { eased } from './work.ts'
 
-/** What every moving scene keeps: how long it has run, and how to stop its clock. */
-export type Running = { ms: number; stop: () => void }
+/** What every moving scene keeps: how long it has run, how far a turn has lifted it, and how to stop its clock. */
+export type Running = { ms: number; lift: number; isWorking: boolean; stop: () => void }
 
 /** The most cells whose letters alone still fit in one drawing. */
 export const MOST_CELLS = 60_000
@@ -14,25 +15,29 @@ const ROW_CHARACTERS = 80
 const RUN_CHARACTERS = 70
 
 /**
- * How long the scene has run, in milliseconds. It stands still while nobody looks.
+ * How long the scene has run, in milliseconds, and its lift. It stands still while nobody looks.
  *
  * Counted in frames, not read off a clock: a computer that slept does not make it jump.
  */
-export function running(surface: ClientSurface<Running>, frameMs: number): number {
+export function running(surface: ClientSurface<Running>, frameMs: number, isWorking = false): Running {
   if (surface.state) {
-    return surface.state.ms
+    // Its clock reads it off here: this call may be for a turn that just began or ended.
+    surface.state.isWorking = isWorking
+
+    return surface.state
   }
-  const fresh: Running = { ms: 0, stop: () => {} }
+  const fresh: Running = { ms: 0, lift: 0, isWorking, stop: () => {} }
   fresh.stop = surface.every(frameMs, () => {
     // Timers run on with the window in the background: the scene rests there.
     if (surface.isWindowFocused && !surface.isMotionReduced) {
       fresh.ms += frameMs
+      fresh.lift = eased(fresh.lift, fresh.isWorking, frameMs)
       surface.setState(fresh)
     }
   })
   surface.setState(fresh)
 
-  return fresh.ms
+  return fresh
 }
 
 /** The cells of each row from left to right, one to a cell: the highest ink. */
@@ -51,15 +56,16 @@ export function rowsOf(cells: Cell[], columns: number, rows: number): Cell[][] {
   )
 }
 
-/** About what the drawing comes to once serialized. */
-function sizeOf(byRow: Cell[][]): number {
-  let size = byRow.length * ROW_CHARACTERS
+/** About what the drawing comes to once serialized: its letters, and what its colors add. */
+function sizeOf(byRow: Cell[][]): { letters: number; colors: number } {
+  let letters = byRow.length * ROW_CHARACTERS
+  let colors = 0
   for (const row of byRow) {
-    size += (row.at(-1)?.x ?? 0) + 1
-    size += row.filter(({ ink }) => ink > 0).length * RUN_CHARACTERS
+    letters += (row.at(-1)?.x ?? 0) + 1
+    colors += row.filter(({ ink }) => ink > 0).length * RUN_CHARACTERS
   }
 
-  return size
+  return { letters, colors }
 }
 
 /**
@@ -72,13 +78,16 @@ export function fit(
   count: number,
   cellsOf: (count: number) => Cell[],
 ): Cell[][] {
-  let byRow = rowsOf(cellsOf(count), columns, rows)
-  while (count > 0 && sizeOf(byRow) > MOST_CHARACTERS) {
-    count = Math.floor(count / 2)
-    byRow = rowsOf(cellsOf(count), columns, rows)
+  while (true) {
+    const byRow = rowsOf(cellsOf(count), columns, rows)
+    const { letters, colors } = sizeOf(byRow)
+    if (count <= 0 || letters + colors <= MOST_CHARACTERS) {
+      return byRow
+    }
+    // By the share its colors are over, so that a fall on its way up stops at the most that fits.
+    const share = (MOST_CHARACTERS - letters) / colors
+    count = Math.floor(count * Math.min(0.99, Math.max(0.5, share)))
   }
-
-  return byRow
 }
 
 /**

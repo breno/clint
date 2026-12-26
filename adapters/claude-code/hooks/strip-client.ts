@@ -13,7 +13,7 @@ const Strip: ClientModule<StripProps, Running> = ({ scene }, surface) => {
   if (!strip) {
     return surface.elements.Box({})
   }
-  const ms = running(surface, strip.frameMs)
+  const { ms } = running(surface, strip.frameMs)
   const cells = strip.cells(surface.columns, ms, surface.isMotionReduced)
   if (cells.length === 0) {
     return surface.elements.Box({})

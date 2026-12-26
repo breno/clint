@@ -52,6 +52,8 @@ is two lines more. Say the new one is `harbor`:
    - `amounts` go up from light to heavy, and are at most 1.
    - A drawing is a pure function that returns the cells for a size and a
      time. Each cell is one character, one column wide.
+   - A backdrop falls heavier while a turn runs: its `count` goes up a few at a
+     time, and `amount` stays. So one piece more must not move the others.
    - With no strip, a `row` gives a status line one line of the scene, as
      `winter`'s does. With neither, a status line shows only the scene's word
      while a turn runs.

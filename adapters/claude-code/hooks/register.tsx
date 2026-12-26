@@ -167,7 +167,7 @@ export const register: Register = on => {
         <Client
           key={now}
           module="./backdrop-client.ts"
-          props={{ scene: now, amount, isDark: await read($, isDark) }}
+          props={{ scene: now, amount, isDark: await read($, isDark), isWorking: e.props.isWorking }}
           width="100%"
           height="100%"
         />

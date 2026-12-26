@@ -2,6 +2,7 @@ import { FALLS, NAMES, SCENES, isFall, isScene } from '../scenes.ts'
 import type { Scene, SceneName } from '../scenes.ts'
 import type { Fall } from '../../types'
 import type { Backdrop, Drawing } from './spec.ts'
+import { lifted } from './work.ts'
 
 /**
  * What is showing, and the cells to draw for it: all a host needs that draws
@@ -36,19 +37,23 @@ export function inksOf({ inks, lightInks }: Backdrop, isDark: boolean): readonly
   return isDark ? inks : (lightInks ?? inks)
 }
 
-/** A scene's backdrop after `ms`, for a window of this size, and the colors of its inks. */
+/**
+ * A scene's backdrop after `ms`, for a window of this size, and the colors of
+ * its inks. `lift` is how far a running turn has it, where the host knows of one.
+ */
 export function backdropOf(
   showing: { scene: SceneName; fall: Fall },
   columns: number,
   rows: number,
   ms: number,
   isDark: boolean,
+  lift = 0,
 ): Drawing {
   const { amounts, backdrop } = SCENES[showing.scene]
   const amount = amounts[showing.fall]
 
   return {
-    cells: backdrop.cells(columns, rows, ms, backdrop.count(columns, rows, amount), amount),
+    cells: backdrop.cells(columns, rows, ms, backdrop.count(columns, rows, lifted(amount, lift)), amount),
     inks: inksOf(backdrop, isDark),
   }
 }

@@ -287,6 +287,10 @@ including how to keep a status line command you already have.
 
 - `light`, `normal` and `heavy` set how thick the backdrop falls. It starts at
   `normal`.
+- In Claude Code and OpenCode the backdrop follows the work: while a turn runs
+  it falls a good half thicker than you picked, `heavy` too, and it calms when
+  the agent is done. `clint wrap` cannot see a turn, so under it the fall stays
+  as you picked it.
 - The scene and how thick it falls are kept for the next session.
 - A scene rests while the window is in the background.
 - Reduced motion is a setting that asks for less movement on screen. Only

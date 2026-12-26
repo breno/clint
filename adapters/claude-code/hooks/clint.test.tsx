@@ -169,6 +169,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
     scene: 'chatsubo',
     amount: 0.55,
     isDark: true,
+    isWorking: false,
   })
   await rain.unmount()
 
@@ -182,6 +183,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
     scene: 'xmas',
     amount: 0.15,
     isDark: true,
+    isWorking: false,
   })
   await snow.unmount()
 
@@ -217,6 +219,7 @@ test('a session opens on the scene and the fall the last one left', async ($, on
     scene: 'chatsubo',
     amount: 0.55,
     isDark: true,
+    isWorking: false,
   })
   await rain.unmount()
   const sign = await $.ui.mount(BAND)
@@ -522,6 +525,51 @@ test('light rain has no static', async ($, on) => {
   const first = JSON.stringify(await ui.drawn({ in: 'chatsubo' }))
   expect(first).toMatch(DROP)
   expect(first).not.toMatch(STATIC)
+  await ui.unmount()
+})
+
+test('a scene falls heavier while a turn runs, and eases there and back', async ($, on) => {
+  engine(on, { scene: 'xmas' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'xmas' })
+  const flakes = async () => textOf(await ui.drawn({ in: 'xmas' })).replace(/\s/g, '').length
+  const turn = (isWorking: boolean) => ui.redraw({ ...UNDERLAY.props, isWorking })
+
+  const calm = await flakes()
+  await turn(true)
+  // Nothing has moved yet, so nothing more falls yet.
+  expect(await flakes()).toBe(calm)
+  const seen: number[] = []
+  for (let frame = 0; frame < 25; frame++) {
+    await ui.advance(100)
+    seen.push(await flakes())
+  }
+  // One or two flakes come with a frame, and one or two may hide behind another.
+  expect(Math.max(...seen.map((count, at) => Math.abs(count - (seen[at - 1] ?? calm))))).toBeLessThan(5)
+  const busy = await flakes()
+  expect(busy).toBeGreaterThan(calm * 1.4)
+
+  await turn(false)
+  expect(await flakes()).toBe(busy)
+  await ui.advance(3000)
+  expect(await flakes()).toBeLessThan(calm * 1.2)
+  await ui.unmount()
+})
+
+test('a turn thins no fall: in a window too large for more, the most that fits stays', async ($, on) => {
+  engine(on, { scene: 'chatsubo', fall: 'heavy' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ columns: 300, rows: 80, in: 'chatsubo' })
+  const drops = async () => textOf(await ui.drawn({ in: 'chatsubo' })).replace(/\s/g, '').length
+
+  await ui.advance(10_000)
+  const calm = await drops()
+  await ui.redraw({ ...UNDERLAY.props, isWorking: true })
+  await ui.advance(3000)
+  expect(await drops()).toBeGreaterThan(calm)
+  expect(JSON.stringify(await ui.drawn({ in: 'chatsubo' })).length).toBeLessThan(100_000)
   await ui.unmount()
 })
 

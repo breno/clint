@@ -3,7 +3,8 @@ import { test } from 'node:test'
 
 import { statusOf } from '../adapters/agy/strip.ts'
 import type { Cell } from '../adapters/claude-code/hooks/lib/cells.ts'
-import { backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FRAME_MS, backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { EASE_MS, eased, lifted } from '../adapters/claude-code/hooks/lib/work.ts'
 import { FALLS, NAMES, SCENES } from '../adapters/claude-code/hooks/scenes.ts'
 
 /**
@@ -66,6 +67,41 @@ test('every fall is a share of the window, and a heavier one is thicker', () => 
     assert.ok((seen[0] ?? 0) > 0, `${name}: a light fall shows nothing`)
     assert.ok((seen[2] ?? 0) > (seen[0] ?? 0), `${name}: heavy shows ${seen[2]} cells, light ${seen[0]}`)
   }
+})
+
+test('a turn adds to every backdrop, and leaves what fell where it was', () => {
+  for (const name of NAMES) {
+    for (const fall of FALLS) {
+      for (const ms of TIMES) {
+        const [calm, half, busy] = [0, 0.5, 1].map(lift => backdropOf({ scene: name, fall }, COLUMNS, ROWS, ms, true, lift).cells.map(cell => JSON.stringify(cell)))
+        assert.ok(calm && half && busy)
+        const where = `${name} ${fall} at ${ms}`
+
+        assert.ok(calm.length < half.length && half.length < busy.length, `${where}: ${calm.length}, ${half.length}, ${busy.length} cells`)
+        assert.deepEqual(calm.filter(cell => !half.includes(cell)), [], `${where}: a piece moved as others joined it`)
+        assert.deepEqual(half.filter(cell => !busy.includes(cell)), [], `${where}: a piece moved as others joined it`)
+      }
+    }
+  }
+})
+
+test('a turn lifts a fall over a couple of seconds, lets it down as slowly, and never past the whole', () => {
+  let lift = 0
+  const seen = [lift]
+  for (const isWorking of [true, false]) {
+    for (let ms = 0; ms < EASE_MS + 5 * FRAME_MS; ms += FRAME_MS) {
+      lift = eased(lift, isWorking, FRAME_MS)
+      seen.push(lift)
+    }
+  }
+  const steps = seen.map((at, index) => Math.abs(at - (seen[index - 1] ?? at)))
+
+  assert.equal(Math.max(...seen), 1)
+  assert.equal(seen.at(-1), 0)
+  assert.ok(Math.max(...steps) < 0.05, 'nothing comes or goes at once')
+  assert.equal(lifted(0.5, 0), 0.5)
+  assert.equal(lifted(0.5, 1), 0.8)
+  assert.equal(lifted(0.9, 1), 1)
 })
 
 test('every backdrop draws whole cells in colors it has, the same each time, and moves', () => {

@@ -14,12 +14,14 @@ import {
   backdropOf,
   choices,
   describe,
+  eased,
   showingOf,
   stripOf,
   stripRowsOf,
   toggled,
 } from './scene'
 import type { Showing } from './scene'
+import { isWorkingIn1, isWorkingIn2 } from './turn'
 
 /**
  * clint for OpenCode. One file answers both lines of it: `tui` is what
@@ -32,6 +34,8 @@ type Host = {
   renderer: CliRenderer
   showing: () => Showing
   isDark: () => boolean
+  /** Whether the session on screen has a turn running. */
+  isWorking: () => boolean
 }
 
 /** Under which name the scene is kept between sessions. */
@@ -50,6 +54,8 @@ function stage(host: Host) {
   const colors = new Map<string, RGBA>()
   const strips = new Set<Renderable>()
   let ms = 0
+  /** How far a running turn has the fall: see `lib/work.ts`. */
+  let lift = 0
   let isFocused = true
   let frames: ReturnType<typeof setInterval> | undefined
   let seen = ''
@@ -66,6 +72,15 @@ function stage(host: Host) {
       return fresh
     })
 
+  /** An OpenCode that cannot say is one with no turn running. */
+  const isWorking = () => {
+    try {
+      return host.isWorking()
+    } catch {
+      return false
+    }
+  }
+
   const backdrop = (frame: OptimizedBuffer) => {
     const { scene, fall } = host.showing()
     if (scene === 'off') {
@@ -77,6 +92,7 @@ function stage(host: Host) {
       frame.height,
       ms,
       host.isDark(),
+      lift,
     )
     paintFall(frame, cells, colored(inks), CLEAR)
   }
@@ -112,6 +128,7 @@ function stage(host: Host) {
     if (isMoving && !frames) {
       frames = setInterval(() => {
         ms += FRAME_MS
+        lift = eased(lift, isWorking(), FRAME_MS)
         host.renderer.requestRender()
       }, FRAME_MS)
     } else if (!isMoving && frames) {
@@ -172,6 +189,7 @@ const tui: TuiPlugin = async api => {
     renderer: api.renderer,
     showing,
     isDark: () => api.theme.mode() === 'dark',
+    isWorking: () => isWorkingIn1(api),
   })
   api.lifecycle.onDispose(scenes.stop)
 
@@ -237,6 +255,7 @@ const setup: Plugin.Definition['setup'] = context => {
     renderer: context.renderer,
     showing,
     isDark: () => context.themeMode === 'dark',
+    isWorking: () => isWorkingIn2(context),
   })
 
   const show = (next: Showing) => {
