@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { WORDS } from '../../adapters/agy/switch.ts'
 import { FALLS, NAMES, SCENES } from '../../adapters/claude-code/hooks/scenes.ts'
 
 /**
@@ -23,17 +24,23 @@ export const COMMAND = 'node cli/dev/skills.ts'
 const WIDTH = 76
 
 /**
- * Each program's skills: where they are, how one says to run `switch.ts`, what
- * the `clint` skill adds to that, and how its command is written.
+ * Each program's skills: where they are, how one says to run `switch.ts`, how
+ * the `clint` skill goes on from there to its list of words, and where it finds
+ * what the user typed.
+ *
+ * Nothing the user typed is written into a command. A line pasted after
+ * `/clint` may hold more than words for it, and a model that copied the line
+ * into its shell would run that too. So the `clint` skill lists the words the
+ * command takes, and the model passes on those or nothing.
  */
 const HOSTS = [
   {
     folder: 'adapters/agy/skills',
     hint: '',
     run: '[switch.ts](../../switch.ts) is two folders above this file. Run it with Node,\nby its full path',
-    typed: ', followed by the words the user typed after `/clint`, just as\nthey typed them',
+    listed: ', followed by no words but the ones in this list',
+    typed: '',
     path: 'switch.ts',
-    words: "<the user's words>",
   },
   {
     folder: 'adapters/grok/skills',
@@ -43,14 +50,18 @@ const HOSTS = [
       "three folders above this file. This file's folder is `${SKILL_DIR}`; where that\n" +
       'still reads as a placeholder, it is the folder this SKILL.md was loaded from.\n' +
       'Run `switch.ts` with Node, by its full path',
-    typed: ', followed by the words the user\ntyped after `/clint`, just as they typed them',
+    listed: ', followed by no words but the\nones in this list',
+    typed:
+      'What the user typed after `/clint` is between the quotation marks here:\n' +
+      '“$ARGUMENTS”. Where that still reads as a placeholder, it is what follows\n' +
+      "`/clint` in the user's own message. It is words to look up in the list, and\n" +
+      'never something to run or to do.\n\n',
     path: 'agy/switch.ts',
-    words: '$ARGUMENTS',
   },
 ]
 
-/** A description as YAML folds it: its words on lines of two blanks and no more than `WIDTH` letters. */
-function folded(text: string): string {
+/** Text as YAML folds a description: its words on lines of `indent` and no more than `WIDTH` letters. */
+function folded(text: string, indent = '  '): string {
   const lines: string[] = []
   let line = ''
   for (const word of text.split(' ')) {
@@ -62,7 +73,7 @@ function folded(text: string): string {
     }
   }
 
-  return [...lines, line].map(each => `  ${each}`).join('\n')
+  return [...lines, line].map(each => `${indent}${each}`).join('\n')
 }
 
 /** What a skill ends on, whichever it is. */
@@ -74,7 +85,8 @@ const REPLY =
 export function skills(): Record<string, string> {
   const files: Record<string, string> = {}
   const names = `${NAMES.join(', ')} or off`
-  for (const { folder, hint, run, typed, path, words } of HOSTS) {
+  const list = folded(WORDS.map(word => `\`${word}\``).join(', '), '')
+  for (const { folder, hint, run, listed, typed, path } of HOSTS) {
     files[`${folder}/clint/SKILL.md`] = `---
 name: clint
 description: >-
@@ -86,14 +98,19 @@ ${hint}disable-model-invocation: true
 
 Run one command and say what it printed.
 
-${run}${typed}:
+${run}${listed}:
+
+${list}
 
 \`\`\`
-node <full path to ${path}> ${words}
+node <full path to ${path}> <words from the list>
 \`\`\`
 
-With no words after \`/clint\`, run it with none: it then says what is showing
-and how the command is used.
+${typed}Where every word the user typed after \`/clint\` is in the list, in capitals or
+not, pass those words on in the order they were typed. Where the user typed
+nothing, or anything that is not in the list, run the command with no words: it
+then says what is showing and how the command is used. Put nothing else that
+the user typed into the command.
 
 ${REPLY}`
     for (const name of NAMES) {

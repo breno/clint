@@ -75,8 +75,12 @@ test('each skill has the model run the one command, with the words it is to pass
 
     assert.equal(resolve(folder, link), join(ROOT, 'adapters', 'agy', 'switch.ts'), name)
     assert.ok(existsSync(resolve(folder, link)), name)
-    const words = name === 'clint' ? '$ARGUMENTS' : `toggle ${name}`
+    const words = name === 'clint' ? '<words from the list>' : `toggle ${name}`
 
     assert.equal(command, `node <full path to agy/switch.ts> ${words}`, name)
+    // What was typed is shown to the model as words to choose from, and never inside a command.
+    for (const [fenced] of skill.matchAll(/```[\s\S]*?```/g)) {
+      assert.ok(!fenced.includes('$'), `${name}: ${fenced}`)
+    }
   }
 })

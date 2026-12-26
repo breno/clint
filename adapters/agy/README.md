@@ -76,6 +76,9 @@ A command that is more than a program and its words, such as a pipe, goes in
 - These go through the model. In agy they are skills: the model reads the
   command and runs it for you, so each one takes a turn and spends tokens, and
   agy may ask you to approve the command it runs.
+- The `/clint` skill tells the model to put only the words above into that
+  command. Type or paste anything else after `/clint` and it runs the command
+  with no words, which says what is showing.
 - To switch at once, with no model and no tokens, start the line with `!`,
   which runs a terminal command: `!clint scene chatsubo` where `clint` is on
   your `PATH`, or else

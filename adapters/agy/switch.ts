@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { isSceneName } from '../claude-code/hooks/scenes.ts'
+import { FALLS, NAMES, isSceneName } from '../claude-code/hooks/scenes.ts'
 import { toggled } from '../claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../claude-code/hooks/lib/showing.ts'
 import { readState } from '../../cli/state.ts'
@@ -15,6 +15,12 @@ import { readState } from '../../cli/state.ts'
  *   node switch.ts [scene] [<a scene's name>|off] [light|normal|heavy]
  *   node switch.ts toggle <a scene's name>
  */
+
+/**
+ * Every word `/clint` takes. The `clint` skills list them, and have the model
+ * put no other word into the command it runs.
+ */
+export const WORDS: readonly string[] = ['scene', ...NAMES, 'off', ...FALLS]
 
 /** The `clint` command line, which keeps the scene for every program that reads it. */
 const CLINT = fileURLToPath(new URL('../../cli/clint.ts', import.meta.url))

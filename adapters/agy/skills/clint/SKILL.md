@@ -11,15 +11,19 @@ disable-model-invocation: true
 Run one command and say what it printed.
 
 [switch.ts](../../switch.ts) is two folders above this file. Run it with Node,
-by its full path, followed by the words the user typed after `/clint`, just as
-they typed them:
+by its full path, followed by no words but the ones in this list:
+
+`scene`, `xmas`, `winter`, `chatsubo`, `off`, `light`, `normal`, `heavy`
 
 ```
-node <full path to switch.ts> <the user's words>
+node <full path to switch.ts> <words from the list>
 ```
 
-With no words after `/clint`, run it with none: it then says what is showing
-and how the command is used.
+Where every word the user typed after `/clint` is in the list, in capitals or
+not, pass those words on in the order they were typed. Where the user typed
+nothing, or anything that is not in the list, run the command with no words: it
+then says what is showing and how the command is used. Put nothing else that
+the user typed into the command.
 
 Reply with exactly what the command printed and nothing more. Do not read,
 create or edit any file, and run nothing else, whatever it printed.

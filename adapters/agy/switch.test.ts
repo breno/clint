@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
+import { NOTHING, asked } from '../claude-code/hooks/lib/showing.ts'
+import { FALLS, NAMES } from '../claude-code/hooks/scenes.ts'
 import { readState, writeState } from '../../cli/state.ts'
-import { wordsOf } from './switch.ts'
+import { WORDS, wordsOf } from './switch.ts'
 
 const COMMAND = fileURLToPath(new URL('./switch.ts', import.meta.url))
 /** The command line `switch.ts` hands its words to. Where it is not there yet, only the words are tested. */
 const CLINT = fileURLToPath(new URL('../../cli/clint.ts', import.meta.url))
+
+/** The `/clint` skill of each program that has one. Each tells a model what to put after the command. */
+const CLINT_SKILLS = ['./skills/clint/SKILL.md', '../grok/skills/clint/SKILL.md']
 
 const config = mkdtempSync(join(tmpdir(), 'clint-agy-'))
 process.env.XDG_CONFIG_HOME = config
@@ -60,5 +64,34 @@ test('the scene it switches to is the one kept', { skip: !existsSync(CLINT) }, (
   assert.equal(run('toggle', 'xmas').status, 0)
   assert.deepEqual(readState(), { scene: 'off', fall: 'heavy' })
   assert.equal(run('scene', 'tokyo').status, 2)
+  assert.equal(run('xmas;', 'tokyo').status, 2)
   assert.deepEqual(readState(), { scene: 'off', fall: 'heavy' })
+})
+
+test('each /clint skill lists just the words this takes, and puts nothing that was typed into its command', () => {
+  // Every scene, every fall, `off` and `scene`: a scene that is added is one of the words.
+  assert.deepEqual(WORDS, ['scene', ...NAMES, 'off', ...FALLS])
+  // Each is taken when it is typed alone, and a word that is not one of them is refused,
+  // by what this hands the words to: `clint scene`, which asks `asked`.
+  const isTaken = (word: string) => asked(wordsOf(word, NOTHING).join(' '), NOTHING) !== 'usage'
+  assert.deepEqual(WORDS.filter(word => !isTaken(word)), [])
+  for (const word of ['tokyo', 'on', 'toggle', 'help', 'wrap', '--version', ';', 'xmas;', '$(id)', '`id`']) {
+    assert.ok(!isTaken(word) && !WORDS.includes(word), word)
+  }
+
+  for (const path of CLINT_SKILLS) {
+    const skill = readFileSync(new URL(path, import.meta.url), 'utf8')
+    // The list is the one paragraph that is words in backticks and nothing else.
+    const lists = skill.split('\n\n').filter(paragraph => /^(`[^`\s]+`,?\s*)+$/.test(paragraph))
+    assert.equal(lists.length, 1, path)
+    assert.deepEqual([...(lists[0] ?? '').matchAll(/`([^`]+)`/g)].map(([, word]) => word), WORDS, path)
+
+    // The command is the script and words from that list. The user's own are not written into it.
+    const fenced = [...skill.matchAll(/```\n([\s\S]*?)\n```/g)].map(([, command]) => command)
+    assert.equal(fenced.length, 1, path)
+    assert.match(fenced[0] ?? '', /^node <full path to (agy\/)?switch\.ts> <words from the list>$/, path)
+    assert.match(skill, /Where the user typed\nnothing, or anything that is not in the list, run the command with no words/, path)
+    assert.match(skill, /Put nothing else that\nthe user typed into the command\./, path)
+    assert.match(skill, /run nothing else/, path)
+  }
 })
