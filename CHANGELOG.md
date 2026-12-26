@@ -75,6 +75,9 @@
   the keyboard has been still for a second.
 - The screen is left alone where clint cannot be sure of giving it back as it
   was.
+- The `clint` command starts faster and each `clint wrap` takes roughly half
+  the memory: Node's compiled copies of clint's files are kept in
+  `~/.cache/clint`.
 
 ## 1.0.0
 

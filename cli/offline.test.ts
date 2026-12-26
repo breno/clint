@@ -44,6 +44,16 @@ const MODULES = new Set([
   '@opentui/core',
 ])
 
+/**
+ * Node's compile cache is turned on through `node:module`, which could also
+ * load any other module. So one file may name it, and only for that.
+ */
+const CACHE_MODULE = 'node:module'
+const CACHE_FILE = 'cli/cache.mjs'
+
+/** A file of clint's own: beside the one that names it, or, in the launcher, under the folder it found itself in. */
+const OWN = /^(?:\.\.?|\$cli)\//
+
 /** What starts a program. */
 const STARTING = new Set(['node:child_process', '@lydell/node-pty'])
 /**
@@ -119,7 +129,11 @@ export function faultsOf(path: string, source: string): string[] {
   for (const name of modulesIn(source)) {
     if (name === undefined) {
       faults.push(`${path}: loads a module by a name that is not a plain quoted one`)
-    } else if (!name.startsWith('./') && !name.startsWith('../') && !MODULES.has(name)) {
+    } else if (name === CACHE_MODULE && path === CACHE_FILE) {
+      if (!/^import \{ enableCompileCache, flushCompileCache \} from 'node:module'$/m.test(source)) {
+        faults.push(`${path}: takes more from ${name} than the compile cache`)
+      }
+    } else if (!OWN.test(name) && !MODULES.has(name)) {
       faults.push(`${path}: loads ${name}, which is not on the list`)
     } else if (STARTING.has(name) && !STARTERS.has(path)) {
       faults.push(`${path}: starts a program (${name}) and is not on the list of files that do`)
@@ -168,6 +182,10 @@ test('the ways out it knows are each found', () => {
   ]) {
     assert.ok(caught('cli/stage.ts', source), source)
   }
+  // Only the cache's own file may name what turns the cache on, and nothing else from there.
+  assert.ok(caught('cli/stage.ts', `import { enableCompileCache } from 'node:module'`))
+  assert.ok(caught('cli/cache.mjs', `import Module from 'node:module'`))
+  assert.ok(!caught('cli/cache.mjs', `import { enableCompileCache, flushCompileCache } from 'node:module'`))
   // A file that is not known to start programs may not, whatever the program.
   assert.ok(caught('cli/stage.ts', `import { spawnSync } from 'node:child_process'`))
   assert.ok(!caught('cli/session.ts', `import { spawnSync } from 'node:child_process'`))

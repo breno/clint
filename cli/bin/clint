@@ -8,4 +8,5 @@ while [ -L "$self" ]; do
     *) self=$(dirname "$self")/$target ;;
   esac
 done
-exec node "$(cd "$(dirname "$self")/.." && pwd)/clint.ts" "$@"
+cli=$(cd "$(dirname "$self")/.." && pwd)
+exec node --import "$cli/cache.mjs" "$cli/clint.ts" "$@"

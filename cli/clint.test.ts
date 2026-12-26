@@ -162,7 +162,8 @@ test('the launcher runs the command line from wherever it is linked', () => {
   symlinkSync(join(REPO, 'cli', 'bin', 'clint'), link)
   const set = spawnSync(link, ['scene', 'xmas', 'normal'], {
     encoding: 'utf8',
-    env: { ...process.env, XDG_CONFIG_HOME: config },
+    // The launcher keeps Node's compile cache: not in the home of whoever runs this.
+    env: { ...process.env, XDG_CONFIG_HOME: config, XDG_CACHE_HOME: join(scratch, 'cache') },
   })
 
   assert.equal(set.status, 0)

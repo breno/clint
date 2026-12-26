@@ -384,8 +384,9 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
 - Codex: pick "Default status line" in `/statusline`, then
   `codex mcp remove clint`.
 - The `clint` command: delete the link in `~/.local/bin`, the clone
-  (`~/.local/share/clint` where the installer made it) and `~/.config/clint`,
-  and take the `codex` alias out of your shell's profile if you added it.
+  (`~/.local/share/clint` where the installer made it), `~/.config/clint` and
+  `~/.cache/clint`, and take the `codex` alias out of your shell's profile if
+  you added it.
 
 ## Security
 
@@ -425,6 +426,10 @@ small and closed:
   built from the source its author gives.
 - **Little reach.** The `clint` command writes one file,
   `~/.config/clint/state.json`, and a log only where `CLINT_DEBUG` names one.
+  Node keeps its compiled copies of clint's own files in `~/.cache/clint`
+  (under `$XDG_CACHE_HOME` where that is set), so that clint starts faster and
+  takes less memory. clint uses that folder only if it is yours and nobody
+  else can write to it, and you can delete it at any time.
   It starts the program you wrap, a status line command you ask it to keep,
   and `stty`. `clint doctor` starts each of the five agents it finds, to ask for
   its version. In Claude Code and OpenCode the scene is kept in the program's

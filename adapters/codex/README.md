@@ -37,8 +37,9 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
 
-To remove it, delete that link, the clone and `~/.config/clint`, and take the
-alias below out of your shell's profile if you added it.
+To remove it, delete that link, the clone, `~/.config/clint` and
+`~/.cache/clint`, and take the alias below out of your shell's profile if you
+added it.
 
 ### The footer
 
