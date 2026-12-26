@@ -37,6 +37,10 @@
   key.
 - A scene under `clint wrap` takes less processor time. What it draws is the
   same.
+- The README says what a scene costs in OpenCode: 1 to 4% of one processor
+  core on an Apple M1. `node cli/dev/cost.ts opencode` measures it, and
+  `node cli/dev/cost.ts pid <number>` measures a program that is already
+  running, such as a Claude Code session.
 
 ## 1.0.0
 
