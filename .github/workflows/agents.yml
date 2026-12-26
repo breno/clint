@@ -267,10 +267,11 @@ jobs:
         run: node cli/dev/check.ts --expect 'Choose a sign-in method' --quit '^C,^C' -- grok
       # Grok 1 asks for a sign-in code as it starts, a new one each time. Cut off from the network it
       # stays on a screen that is the same each time, and in a window this short it leaves out its
-      # moving logo.
+      # moving logo. The last thing it draws is the error from the request that failed, a moment
+      # after its menu, so that is what the check waits for.
       - name: Grok 1 alone and under clint
         if: ${{ !cancelled() && inputs.versions == 'oldest' }}
-        run: node cli/dev/check.ts --expect 'Login with Grok' --quit '^C,^C' --size 100x24 -- env HTTPS_PROXY=http://127.0.0.1:9 grok
+        run: node cli/dev/check.ts --expect 'error sending request' --quit '^C,^C' --size 100x24 -- env HTTPS_PROXY=http://127.0.0.1:9 grok
       - name: The plugin, as Grok validates it
         if: ${{ !cancelled() }}
         run: grok plugin validate .
