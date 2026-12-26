@@ -165,6 +165,17 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
 
+When a scene does not show, start with:
+
+```
+clint doctor
+```
+
+It says which of the five programs it finds, whether each is new enough, what of
+clint is set up there, and what your terminal answers. Paste it into a report:
+paths in your home folder are shown as `~`. It only reads, writes "not checked"
+where it cannot tell for sure, and exits with 0 whatever it finds.
+
 ### Codex
 
 Codex gives a plugin no place for a backdrop, so it is painted around it from
@@ -368,7 +379,8 @@ small and closed:
 - **Little reach.** The `clint` command writes one file,
   `~/.config/clint/state.json`, and a log only where `CLINT_DEBUG` names one.
   It starts the program you wrap, a status line command you ask it to keep,
-  and `stty`. In Claude Code and OpenCode the scene is kept in the program's
+  and `stty`. `clint doctor` starts each of the five agents it finds, to ask for
+  its version. In Claude Code and OpenCode the scene is kept in the program's
   own settings.
 - **Checked on every push.** The tests run with read-only access and no
   secrets, on actions pinned to a commit. clint's packages are installed as
@@ -382,10 +394,10 @@ breno@breno.org.
 
 These programs ship a new version every few days. "Checked on" is where clint
 was last seen to work, in December 2026, and no promise for the version after.
-If a newer one breaks a scene, open an issue that names the version. A weekly
-run on the newest versions opens one by itself when it fails, but only on what
-it can see without signing in, and the fix is still made by hand. I expect a
-real break now and then: in September 2026, OpenCode 2 stopped every plugin
+If a newer one breaks a scene, open an issue with what `clint doctor` prints. A
+weekly run on the newest versions opens one by itself when it fails, but only on
+what it can see without signing in, and the fix is still made by hand. I expect
+a real break now and then: in September 2026, OpenCode 2 stopped every plugin
 written for version 1.
 
 | Program | Needs | Checked on |

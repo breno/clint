@@ -20,6 +20,8 @@ const HELP = `clint: scenes for the terminal.
                                   pick the scene and how thick it falls;
                                   with no words, say what is showing
   clint wrap <command> [args...]  run a program with the scene falling around it
+  clint doctor                    what is installed and what the terminal can do,
+                                  to read or to paste into a report
   clint version
   clint help
 
@@ -98,6 +100,8 @@ async function main(argv: string[]): Promise<number> {
       // Nothing the wrapper leaves behind may keep this process up once the program is gone.
       process.exit(await wrap(program, args))
     }
+    case 'doctor':
+      return (await import('./doctor.ts')).doctor(version())
     default:
       process.stderr.write(`clint: no such command: ${command}\n\n${HELP}`)
 

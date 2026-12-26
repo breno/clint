@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { NAMES } from '../adapters/claude-code/hooks/scenes.ts'
+import { NODE, PROGRAMS } from './doctor.ts'
 
 /**
  * A folder that moves takes its tests with it, and they go on passing. What
@@ -123,6 +124,19 @@ test('the oldest versions the agents workflow runs are the ones the README says 
     assert.ok(needs(row), `the README gives no oldest version for ${name}`)
     assert.equal(runs(name), needs(row), name)
   }
+})
+
+test('the oldest versions clint doctor goes by are the ones the README says are enough', () => {
+  const readme = readFileSync(join(REPO, 'README.md'), 'utf8')
+  const table = /^\| Program \| Needs \| Checked on \|\n.*\n((?:\|.*\n)+)/m.exec(readme)?.[1] ?? ''
+  const rows = table.trim().split('\n').map(row => row.split('|').map(cell => cell.trim()))
+
+  assert.deepEqual(
+    PROGRAMS.map(({ name, needs }) => [name, needs.map(({ version }) => version)]),
+    rows.map(([, name, needs = '']) => [name, needs.match(/\d+\.\d+\.\d+/g)]),
+  )
+  assert.equal((json('cli', 'package.json').engines as { node: string }).node, `>=${NODE}`)
+  assert.ok(readme.includes(`Node ${NODE} or later`))
 })
 
 test('every link in the docs leads to a file that is there', () => {

@@ -237,6 +237,8 @@ rest only when there is a terminal to paint on.
 - `stage.ts` stands between the two: it holds a frame cut in two by the pipe,
   erases before the screen moves, and paints what `adapters/opencode/paint.ts`
   picks from the cells the scenes in `adapters/claude-code/hooks/` make.
+- `doctor.ts` is `clint doctor`, with the oldest version of each program that
+  the main README gives.
 
 ```
 cd cli

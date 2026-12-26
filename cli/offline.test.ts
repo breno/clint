@@ -54,6 +54,8 @@ const STARTERS = new Set([
   // The program a person wraps, and `stty`.
   'cli/session.ts',
   'cli/wrap.ts',
+  // Each agent that is on the PATH, asked for its version and nothing else.
+  'cli/doctor.ts',
   // `node cli/clint.ts scene ...`.
   'adapters/agy/switch.ts',
   // The status line command a person had before, which they asked to keep.
