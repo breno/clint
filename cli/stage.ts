@@ -240,9 +240,11 @@ export class Stage {
       const frame = {
         ...sheet,
         setCellWithAlphaBlending: (x: number, y: number, glyph: string, ink: string) => {
-          const blank = this.shadow.blankAt(x, y)
+          const at = y * sheet.width + x
+          // The blank under a drop still up is known: `reconcile` forgets a drop whose blank changed.
+          const blank = this.painted.get(at) ?? this.shadow.blankAt(x, y)
           if (blank) {
-            next.set(y * sheet.width + x, { glyph, ink, ...blank })
+            next.set(at, { glyph, ink, bg: blank.bg, pen: blank.pen, isErased: blank.isErased })
           }
         },
       }

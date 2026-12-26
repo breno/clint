@@ -378,6 +378,26 @@ test('a program that repaints on another background moves the scene there, and o
   assert.deepEqual(picture(rig.real), picture(rig.bare))
 })
 
+test('a cell the program writes again on another background is put back with the new one', () => {
+  // Every row, in place: the sign's cells are up before it and after it.
+  for (const color of ['44', '48;5;24', '1;31']) {
+    const rig = fullScreen()
+    rig.settle()
+    rig.tick()
+    assert.ok(rig.stage.count > 0)
+
+    const rows = Array.from({ length: 10 }, (_, y) => `\x1b[${y + 1};1H${' '.repeat(39)}`)
+    rig.feed(`${BEGIN}\x1b[${color}m${rows.join('')}\x1b[0m\x1b[9;5H${END}`)
+    for (let frame = 0; frame < 20; frame++) {
+      rig.tick()
+      assert.ok(rig.stage.count > 0, `nothing on ${color} at frame ${frame}`)
+    }
+    rig.stage.clear()
+
+    assert.deepEqual(picture(rig.real), picture(rig.bare), color)
+  }
+})
+
 test('after a resize nothing is painted until the program has cleared the screen', () => {
   const rig = fullScreen()
   rig.settle()
