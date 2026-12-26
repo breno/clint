@@ -858,7 +858,10 @@ test('a screen that could not be given back just as it was is never taken', () =
       'margins': '\x1b[?69h\x1b[5;20s\x1b[?69l',
       'a protected character': '\x1b[1"qkept\x1b[0"q',
       'the oldest way in': '\x1b[?1049l\x1b[?47hhello',
+      'an erase at the end of a full row': `${'x'.repeat(40)}\x1b[K\x1b[1;1H`,
       'an erase the emulator cannot do': '\x1b[10;40H\x1b[1Jhello',
+      'a blank erased with the colors inverted': '\x1b[7m\x1b[K\x1b[0mhello',
+      'a reset on the other screen': '\x1bc\x1b[?1049h\x1b[H\x1b[2Jhello',
       'the other screen entered twice': '\x1b[?1049h\x1b[H\x1b[2Jhello',
     },
     { 'the oldest way back': '\x1b[?47h\x1b[?47lhello', 'colors too many to follow': `\x1b[${'1;'.repeat(40)}4mhello` },
@@ -912,11 +915,12 @@ test('once the program clears the screen, what was strange on it no longer matte
 function drawer(roll: () => number, columns: number, rows: number): () => string {
   const pick = <Kind>(of: readonly Kind[]): Kind => of[Math.floor(roll() * of.length)] as Kind
   const inks = ['0', '1', '2', '3', '4', '5', '7', '8', '9', '53', '31', '92', '44', '103', '38;5;1', '48;5;250', '38;2;9;8;7', '48;2;1;2;3', '22', '24', '27', '39', '49']
-  const texts = ['a', 'word', '  ', 'two words', '\u2500\u2500', '\u276f', '\u4e2d\u6587', '\u2705', '\x1b[K', '\x1b[4X', '\x1b(0qx\x1b(B']
+  const texts = ['a', 'word', '  ', 'two words', '\u2500\u2500', '\u276f', '\u4e2d\u6587', '\u2705', '\x1b(0qx\x1b(B']
   const line = () => {
     let text = ''
     for (let part = Math.floor(roll() * 6); part > 0; part--) {
-      text += `\x1b[${pick(inks)}m${pick(texts)}`
+      // A blank is erased in a background only, or the screen would not be taken.
+      text += roll() < 0.2 ? `\x1b[0;${pick(['41', '48;5;250', '0'])}m${pick(['\x1b[K', '\x1b[4X'])}` : `\x1b[${pick(inks)}m${pick(texts)}`
     }
 
     return text
@@ -944,6 +948,7 @@ test('whatever a program writes, and however the scene gives the screen back, it
     const write = writer(roll, columns, rows)
     let draw = drawer(roll, columns, rows)
     let said = ''
+    let isSpoiled = false
     for (let step = 0; step < 100; step++) {
       const piece = roll() < 0.3 ? draw() : `${write()}${write()}`
       const bytes = Buffer.from(piece)
@@ -961,8 +966,9 @@ test('whatever a program writes, and however the scene gives the screen back, it
         rig.stage.release(rig.now + 100)
         assert.deepEqual(apart(rig.real, rig.bare), [], `${where}: output with the screen taken`)
       }
-      if (rig.stage.shadow.hasSkipped) {
-        // Its blanks may be of another color than the terminal's, which is so with a drop here and there too.
+      // An erase the emulator falls over on leaves drops that go in the wrong color, idle or not.
+      isSpoiled = rig.stage.shadow.hasDoubt && piece.includes('\x1b[1J')
+      if (isSpoiled) {
         break
       }
       rig.tick(2500)
@@ -999,7 +1005,7 @@ test('whatever a program writes, and however the scene gives the screen back, it
       const odd = apart(rig.real, rig.bare).filter(place => !(end === 3 && / not \S+ 2 /.test(place)))
       assert.deepEqual(odd, [], `${where}: given back by way ${end}`)
     }
-    if (!rig.stage.shadow.hasSkipped) {
+    if (!isSpoiled) {
       rig.stage.clear()
       type(rig.real, 'Zz\x1b[Kz')
       type(rig.bare, 'Zz\x1b[Kz')

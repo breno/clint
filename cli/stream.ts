@@ -62,11 +62,11 @@ export class Stream {
   isPlaced = true
   private readonly keptPlaces: { normal?: boolean; alt?: boolean } = {}
   /**
-   * What colors are set, or saved with the cursor, is no longer known for sure:
-   * a sequence of them was too long to follow, or the program went to the
-   * alternate screen while on it, where terminals differ on what that saves.
+   * What the terminal holds is no longer known for sure: a sequence of colors
+   * was too long to follow, or the program went to the alternate screen, or
+   * reset the terminal, while on it, which terminals take differently.
    */
-  hasLostInk = false
+  isLost = false
 
   /**
    * Since the last character printed there were only colors, titles, and modes
@@ -196,6 +196,11 @@ export class Stream {
     this.hasStrange ||= !this.sgr.isKept
   }
 
+  /** Cells are blanked in the colors now set. Terminals differ on whether a line or an inverse goes with them. */
+  private blanked(): void {
+    this.hasStrange ||= this.sgr.hasLines
+  }
+
   /** The alternate screen was emptied: what is on it from here on is what is written from here on. */
   private emptied(): void {
     this.hasStrange = !this.isPlaced || this.isLinked || !this.sgr.isKept
@@ -207,6 +212,12 @@ export class Stream {
       this.strayed()
     }
     this.owed = 0
+    if (byte >= 0x0a && byte <= 0x0c) {
+      // It may scroll a row in.
+      this.blanked()
+    }
+    // Back from the end of a full row, one terminal lands a column from another.
+    this.isPlaced &&= byte !== 0x08
     // Backspace, tab and the line ends move the cursor.
     this.isJustPrinted &&= byte < 0x08 || byte > 0x0d
     switch (byte) {
@@ -288,6 +299,12 @@ export class Stream {
       // Index and next line scroll only at the foot of the region, which the emulator sees.
       case 'D':
       case 'E':
+        this.blanked()
+        break
+      case 'M':
+        this.moves = true
+        this.blanked()
+        break
       case 'H':
       case 'Z':
       case '\\':
@@ -352,7 +369,7 @@ export class Stream {
     if (this.isLong) {
       this.moves = true
       this.hasStrange = true
-      this.hasLostInk ||= final === 'm'
+      this.isLost ||= final === 'm'
 
       return
     }
@@ -375,11 +392,14 @@ export class Stream {
       if (first === 2) {
         this.emptied()
       }
+      this.blanked()
     } else if (final === 'h' || final === 'l') {
       // Insert mode: what is printed pushes the rest of its row along.
       this.moves ||= this.parameters.split(';').includes('4')
     } else if (final === 's') {
       this.save()
+      // To some terminals this sets margins, and sends the cursor home.
+      this.isPlaced = false
     } else if (final === 'u') {
       this.restore()
     } else if (final === 't') {
@@ -388,6 +408,11 @@ export class Stream {
     } else if (!STILL.includes(final)) {
       this.moves = true
       this.hasStrange ||= !MOVING.includes(final)
+      // Where that leaves the cursor in its row differs.
+      this.isPlaced &&= final !== 'L' && final !== 'M'
+      this.blanked()
+    } else if (final === 'K' || final === 'X') {
+      this.blanked()
     } else if (final === 'H' || final === 'f') {
       this.isPlaced = true
     } else if (final === 'i') {
@@ -424,7 +449,7 @@ export class Stream {
           this.isLent = true
           this.keep('normal')
           this.emptied()
-          this.hasLostInk ||= this.isAlt
+          this.isLost ||= this.isAlt
         } else if (mode === 1049) {
           // And restores it on the way back. Not every terminal brings the colors back with it.
           const was = this.sgr.replay()
@@ -640,6 +665,7 @@ export class Stream {
 
   /** A full reset: the terminal as it began. */
   private reset(): void {
+    const wasAlt = this.isAlt
     this.moves = true
     this.isSynced = false
     this.isAlt = false
@@ -659,7 +685,7 @@ export class Stream {
     this.keptPlaces.alt = undefined
     this.hasStrange = false
     this.isPlaced = true
-    this.hasLostInk = false
+    this.isLost ||= wasAlt
     this.sgr = new Sgr()
     this.sets = ['B', 'B', 'B', 'B']
     this.shift = 0

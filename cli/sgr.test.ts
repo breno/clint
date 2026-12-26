@@ -39,6 +39,7 @@ test('what is replayed sets a terminal as the sequences themselves did', () => {
     const after = shown(`\x1b[${words}m`, '\x1b[0;7;35;46m', sgr.replay())
     const said = `after ${JSON.stringify(words)}, replayed as ${JSON.stringify(sgr.replay())}`
     assert.equal(after, shown(`\x1b[${words}m`), said)
+    assert.equal(shown(`\x1b[${words}m`, '\x1b[0;7;35;46m', sgr.steps()), after, `${said}, in steps`)
     assert.equal(sgr.isSure, true, words)
   }
 })

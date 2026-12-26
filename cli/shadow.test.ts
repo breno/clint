@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { picture, terminalOf, type } from './rig.ts'
 import { Shadow } from './shadow.ts'
 
 const HOME = { row: 0, column: 0 }
@@ -192,4 +193,26 @@ test('the one erase the emulator falls over on is taken in without a fall', () =
   assert.doesNotThrow(() => shadow.write(Buffer.from('\x1b[6;1H' + 'x'.repeat(20) + '\x1b[?1J')))
   shadow.write(Buffer.from('\x1b[2;1Hmore'))
   assert.equal(shadow.text()[1], 'more')
+})
+
+test('what a terminal may have done otherwise leaves a doubt, until the screen is cleared', () => {
+  const row = 'x'.repeat(20)
+  for (const doubt of [`${row}\x1b[K`, `${row}\x1b[2X`, `${row}\x1b7`, '\x1b[6;20H\x1b[1J']) {
+    assert.equal(shadowOf(doubt).hasDoubt, true, JSON.stringify(doubt))
+    assert.equal(shadowOf(doubt).isWhole, false)
+    assert.equal(shadowOf(`${doubt}\x1b[2J`).hasDoubt, false)
+  }
+  assert.equal(shadowOf(`${row}\r\x1b[K`).hasDoubt, false)
+})
+
+test('what it says to write makes the screen again, on one that was erased', () => {
+  const said = '\x1b[1;4;7;9;53;38;2;1;2;3;48;5;4mone\x1b[0m  \u4e2d\u6587 \u2705\x1b[3;4H\x1b[41m\x1b[K\x1b[0;2;5;95mlast\x1b[6;20H\x1b[32m\u2500\x1b[H'
+  const [first, again] = [terminalOf(20, 6), terminalOf(20, 6)]
+  type(first, said)
+  type(again, `${shadowOf(said).repaint()}\x1b[H`)
+  assert.deepEqual(picture(again), picture(first))
+
+  for (const not of ['e\u0301', 'x'.repeat(21), '\x1b[31m\u4e2d\x1b[2Dx']) {
+    assert.equal(shadowOf(not).repaint(), undefined, JSON.stringify(not))
+  }
 })

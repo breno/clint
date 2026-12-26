@@ -69,8 +69,12 @@ export class Shadow {
   private savedAt: { normal?: number; alt?: number } = {}
   private sheetNow: Sheet | undefined
   private avoidsCursor = false
-  /** The emulator was spared an erase it falls over on, so it may hold what the terminal no longer shows. */
-  hasSkipped = false
+  /**
+   * Since the screen was last cleared, something was done on it that the
+   * terminal may have done otherwise: an erase, or a cursor saved, with a wrap
+   * owed at the right edge, or an erase this emulator falls over on.
+   */
+  hasDoubt = false
 
   constructor(columns: number, rows: number, at?: { row: number; column: number }) {
     this.terminal = new headless.Terminal({
@@ -90,7 +94,7 @@ export class Shadow {
     this.buffer = this.terminal.buffer
     this.cell = this.buffer.active.getNullCell()
     this.areas = { normal: lost(rows), alt: lost(rows) }
-    guard(this.terminal, () => (this.hasSkipped = true))
+    guard(this.terminal, () => (this.hasDoubt = true))
     if (at) {
       // Where the program starts. What is above was there before it; below is taken as empty.
       this.core.writeSync(`\x1b[${at.row + 1};${at.column + 1}H`)
@@ -160,7 +164,7 @@ export class Shadow {
 
   /** Every row of the screen is known. */
   get isWhole(): boolean {
-    return !this.hasSkipped && this.area.strange.every(flag => flag === 0)
+    return !this.hasDoubt && this.area.strange.every(flag => flag === 0)
   }
 
   /** What sets the scroll region again, which sends the cursor home. Empty where it is the whole screen. */
@@ -194,12 +198,13 @@ export class Shadow {
           return undefined
         }
         const [chars, width] = [cell.getChars(), cell.getWidth()]
-        const own = `0${linesOf(cell)}${cell.isUnderline() ? ';4' : ''};${penOf(cell)}`
+        // In two sequences: some terminals take no more than sixteen numbers in one.
+        const own = `\x1b[0${linesOf(cell)}${cell.isUnderline() ? ';4' : ''}m\x1b[${penOf(cell)}m`
         if (chars === '') {
-          if (width !== 1 || own !== `0;${groundOf(cell)}`) {
+          if (width !== 1 || own !== `\x1b[0m\x1b[${groundOf(cell)}m`) {
             return undefined
           }
-          if (own === '0;49') {
+          if (groundOf(cell) === '49') {
             continue
           }
         } else if (width === 2 && x === this.columns - 1) {
@@ -212,7 +217,7 @@ export class Shadow {
           text += `\x1b[${y + 1};${start + 1}H`
         }
         if (own !== pen) {
-          text += `\x1b[${own}m`
+          text += own
           pen = own
         }
         text += chars || '\x1b[X'
@@ -340,7 +345,14 @@ export class Shadow {
         this.placed()
       }
     })
+    const atEdge = () => {
+      this.hasDoubt ||= this.owesWrap
+    }
     csi('J', mode => this.erasedScreen(mode))
+    // The last to be registered hears first: a clear of the whole screen has the last word.
+    for (const final of ['J', 'K', 'X', '@', 'P']) {
+      csi(final, atEdge)
+    }
     csi('K', mode => this.erasedLine(mode))
     csi('S', count => this.scrolled(count || 1))
     csi('T', count => this.scrolled(-(count || 1)))
@@ -358,6 +370,7 @@ export class Shadow {
       this.skipsSwitch = this.isAlt
       this.areas = { normal: found(this.rows), alt: found(this.rows) }
       this.savedAt = {}
+      this.hasDoubt = false
 
       return false
     })
@@ -382,6 +395,7 @@ export class Shadow {
       })
     }
     const saved = () => {
+      atEdge()
       this.savedAt[this.screen] = this.gone
 
       return false
@@ -440,6 +454,7 @@ export class Shadow {
       this.gone++
     }
     if (mode === 2) {
+      this.hasDoubt = false
       if (area.isCursorKnown) {
         area.strange.fill(0)
       } else {
@@ -497,6 +512,7 @@ export class Shadow {
       alt.isCursorKnown = normal.isCursorKnown
       alt.strange.fill(alt.isCursorKnown && this.switchMode !== 47 ? 0 : 1)
       alt.isCleared = !alt.isCursorKnown && this.switchMode !== 47
+      this.hasDoubt &&= this.switchMode === 47
     } else if (this.switchMode !== 1049) {
       // Without a saved cursor to return to, it stays where the other screen left it.
       normal.isCursorKnown &&= alt.isCursorKnown

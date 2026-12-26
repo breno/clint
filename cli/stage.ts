@@ -239,16 +239,16 @@ export class Stage {
 
       return
     }
-    this.around = { before: hide, after: `${this.placing()}${show}` }
+    this.around = { before: hide, after: `${this.placing(stream.sgr.replay())}${show}` }
   }
 
   /** What puts the cursor and the colors where the program has them, from wherever they are. */
-  private placing(): string {
-    const { stream, shadow } = this
+  private placing(colors = this.stream.sgr.steps()): string {
+    const { shadow } = this
     const { x, y } = shadow.cursor
     const place = shadow.owesWrap ? `${shadow.columns}H${shadow.lastCell ?? ''}` : `${x + 1}H`
 
-    return `\x1b[${y + 1};${place}${stream.sgr.replay()}`
+    return `\x1b[${y + 1};${place}${colors}`
   }
 
   /** A frame is due: paint what changed since the last one, if the terminal is free. */
@@ -319,7 +319,7 @@ export class Stage {
     // Where it cannot be, nothing changes until there is a key or output: no need to ask at every frame.
     this.quietSince = now
     const { stream, shadow } = this
-    if (!this.isFree(now) || !stream.isCursorSure || stream.hasLostInk || stream.isAlt !== shadow.isAlt) {
+    if (!this.isFree(now) || !stream.isCursorSure || stream.isLost || stream.isAlt !== shadow.isAlt) {
       return false
     }
     const isOther = !shadow.isAlt
@@ -362,12 +362,13 @@ export class Stage {
       return undefined
     }
 
-    return `${this.emptying()}\x1b[?1049l${isPlacing ? `${shadow.region}${this.placing()}` : stream.sgr.replay()}`
+    return `${this.emptying()}\x1b[?1049l${isPlacing ? `${shadow.region}${this.placing()}` : stream.sgr.steps()}`
   }
 
   /** What writes the other screen again as the program has it, where that can be told of every cell. */
   private repainting(): string | undefined {
-    const own = this.stream.hasStrange || !this.shadow.isWhole ? undefined : this.shadow.repaint()
+    const { stream, shadow } = this
+    const own = stream.hasStrange || !stream.isPlaced || !shadow.isWhole ? undefined : shadow.repaint()
 
     return own === undefined ? undefined : `${this.emptying()}${own}${this.placing()}`
   }
@@ -518,7 +519,7 @@ export class Stage {
       this.shadow.resize(columns, rows)
       if (this.cover) {
         const { isOther } = this.cover
-        const own = isOther ? `\x1b[?1049l${this.stream.sgr.replay()}` : `${this.shadow.repaint() ?? ''}${this.placing()}`
+        const own = isOther ? `\x1b[?1049l${this.stream.sgr.steps()}` : `${this.shadow.repaint() ?? ''}${this.placing()}`
         this.cover.back = `${this.emptying()}${own}`
         this.clear()
       }

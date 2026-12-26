@@ -82,6 +82,11 @@ export class Sgr {
     return this.traits.has('underline') || this.traits.has('line')
   }
 
+  /** Something is set that would show on a blank: a line, or the colors inverted. */
+  get hasLines(): boolean {
+    return LINES.some(trait => this.traits.has(trait))
+  }
+
   /** All that is set is something an emulator keeps with a cell, so what is printed in it can be printed again. */
   get isKept(): boolean {
     return this.isSure && [...this.traits].every(([trait, words]) => KEPT[trait]?.test(words) ?? false)
@@ -98,6 +103,11 @@ export class Sgr {
     return `\x1b[0${[...this.traits.values()].map(words => `;${words}`).join('')}m`
   }
 
+  /** The same, a sequence to a trait: some terminals take no more than sixteen numbers in one. */
+  steps(): string {
+    return `\x1b[0m${[...this.traits.values()].map(words => `\x1b[${words}m`).join('')}`
+  }
+
   copy(): Sgr {
     const twin = new Sgr()
     for (const [trait, words] of this.traits) {
@@ -109,6 +119,7 @@ export class Sgr {
   }
 }
 
+const LINES = ['underline', 'inverse', 'strike', 'overline', 'frame']
 const COLOR = /^(?:\d+|[34]8;5;\d+|[34]8;2;\d+;\d+;\d+|[34]8:5:\d+|[34]8:2::\d+:\d+:\d+)$/
 /** The traits an emulator keeps with a cell, and the words of each that it keeps as they were. */
 const KEPT: Record<string, RegExp> = {
