@@ -1,6 +1,6 @@
 import unicode11 from '@xterm/addon-unicode11'
 import headless from '@xterm/headless'
-import type { IBufferCell, Terminal } from '@xterm/headless'
+import type { IBufferCell, IBufferNamespace, Terminal } from '@xterm/headless'
 
 import { groundOf as openGroundOf } from '../adapters/opencode/paint.ts'
 import type { Ground, Surface } from '../adapters/opencode/paint.ts'
@@ -48,6 +48,8 @@ const SPACE = 32
 export class Shadow {
   private readonly terminal: Terminal
   private readonly core: Core
+  /** The emulator's screens. Kept, for it checks its options each time it is asked for them. */
+  private readonly buffer: IBufferNamespace
   private readonly cell: IBufferCell
   private areas: { normal: Area; alt: Area }
   /** The private mode that last switched screens: they differ in what they clear and save. */
@@ -83,7 +85,8 @@ export class Shadow {
       throw new Error('this version of @xterm/headless is not one clint can read')
     }
     this.core = core as Core
-    this.cell = this.terminal.buffer.active.getNullCell()
+    this.buffer = this.terminal.buffer
+    this.cell = this.buffer.active.getNullCell()
     this.areas = { normal: lost(rows), alt: lost(rows) }
     guard(this.terminal)
     if (at) {
@@ -105,7 +108,7 @@ export class Shadow {
   }
 
   get isAlt(): boolean {
-    return this.terminal.buffer.active.type === 'alternate'
+    return this.buffer.active.type === 'alternate'
   }
 
   get cursor(): { x: number; y: number } {
@@ -187,7 +190,7 @@ export class Shadow {
     if (this.area.strange[y] !== 0) {
       return undefined
     }
-    const buffer = this.terminal.buffer.active
+    const buffer = this.buffer.active
     const cell = buffer.getLine(buffer.baseY + y)?.getCell(x, this.cell)
 
     return cell && isOpen(cell)
