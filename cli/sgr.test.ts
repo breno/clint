@@ -39,7 +39,6 @@ test('what is replayed sets a terminal as the sequences themselves did', () => {
     const after = shown(`\x1b[${words}m`, '\x1b[0;7;35;46m', sgr.replay())
     const said = `after ${JSON.stringify(words)}, replayed as ${JSON.stringify(sgr.replay())}`
     assert.equal(after, shown(`\x1b[${words}m`), said)
-    assert.equal(shown(`\x1b[${words}m`, '\x1b[0;7;35;46m', sgr.steps()), after, `${said}, in steps`)
     assert.equal(sgr.isSure, true, words)
   }
 })
@@ -78,4 +77,21 @@ test('a copy goes its own way', () => {
   assert.equal(twin.replay(), '\x1b[0;1m')
   assert.equal(twin.hasUnderline, false)
   assert.equal(sgr.hasUnderline, true)
+})
+
+test('no sequence it replays has more than sixteen numbers, and one is enough where they fit', () => {
+  const all = '1;2;3;5;7;8;9;53;4:3;38;2;1;2;3;48;2;4;5;6;58:2::7:8:9'
+  const sgr = new Sgr()
+  sgr.apply(all)
+  const replayed = sgr.replay()
+  const sizes = [...replayed.matchAll(/\x1b\[([\d;:]*)m/g)].map(([, words]) => (words ?? '').split(/[;:]/).length)
+
+  assert.ok(sizes.length > 1 && sizes.every(size => size <= 16), `${JSON.stringify(replayed)}: ${sizes}`)
+  assert.equal(shown('\x1b[0;7;35;46m', replayed), shown(`\x1b[${all}m`))
+
+  const few = new Sgr()
+  few.apply('1;2;3;4;5;38;2;1;2;3;48;5;4;7;9;53')
+  assert.equal(few.replay(), '\x1b[0;1;2;3;4;5;38;2;1;2;3;48;5;4;7;9m\x1b[53m')
+  few.apply('55')
+  assert.equal(few.replay(), '\x1b[0;1;2;3;4;5;38;2;1;2;3;48;5;4;7;9m')
 })

@@ -239,16 +239,16 @@ export class Stage {
 
       return
     }
-    this.around = { before: hide, after: `${this.placing(stream.sgr.replay())}${show}` }
+    this.around = { before: hide, after: `${this.placing()}${show}` }
   }
 
   /** What puts the cursor and the colors where the program has them, from wherever they are. */
-  private placing(colors = this.stream.sgr.steps()): string {
-    const { shadow } = this
+  private placing(): string {
+    const { shadow, stream } = this
     const { x, y } = shadow.cursor
     const place = shadow.owesWrap ? `${shadow.columns}H${shadow.lastCell ?? ''}` : `${x + 1}H`
 
-    return `\x1b[${y + 1};${place}${colors}`
+    return `\x1b[${y + 1};${place}${stream.sgr.replay()}`
   }
 
   /** A frame is due: paint what changed since the last one, if the terminal is free. */
@@ -364,7 +364,7 @@ export class Stage {
       return undefined
     }
 
-    return `${this.emptying()}\x1b[?1049l${isPlacing ? `${shadow.region}${this.placing()}` : stream.sgr.steps()}`
+    return `${this.emptying()}\x1b[?1049l${isPlacing ? `${shadow.region}${this.placing()}` : stream.sgr.replay()}`
   }
 
   /** What writes the other screen again as the program has it, where that can be told of every cell. */
@@ -523,7 +523,7 @@ export class Stage {
       this.shadow.resize(columns, rows)
       if (this.cover) {
         const { isOther } = this.cover
-        const own = isOther ? `\x1b[?1049l${this.stream.sgr.steps()}` : `${this.shadow.repaint() ?? ''}${this.placing()}`
+        const own = isOther ? `\x1b[?1049l${this.stream.sgr.replay()}` : `${this.shadow.repaint() ?? ''}${this.placing()}`
         this.cover.back = `${this.emptying()}${own}`
         this.clear()
       }

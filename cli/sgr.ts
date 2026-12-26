@@ -103,14 +103,9 @@ export class Sgr {
     this.isSure = true
   }
 
-  /** The sequence that leaves a terminal with exactly what is set here. */
+  /** What leaves a terminal with exactly what is set here. */
   replay(): string {
-    return `\x1b[0${[...this.traits.values()].map(words => `;${words}`).join('')}m`
-  }
-
-  /** The same, a sequence to a trait: some terminals take no more than sixteen numbers in one. */
-  steps(): string {
-    return `\x1b[0m${[...this.traits.values()].map(words => `\x1b[${words}m`).join('')}`
+    return settingOf(['0', ...this.traits.values()])
   }
 
   copy(): Sgr {
@@ -122,6 +117,23 @@ export class Sgr {
 
     return twin
   }
+}
+
+/** The most numbers in one sequence: some terminals drop the rest, and one falls over. */
+const MOST = 16
+
+/** What sets all these, each one or more words that stay together: one sequence, or more where they do not fit in it. */
+export function settingOf(parts: string[]): string {
+  let text = ''
+  let room = 0
+  for (const words of parts) {
+    const size = words.split(/[;:]/).length
+    const isFull = size > room
+    text += `${isFull ? `${text && 'm'}\x1b[` : ';'}${words}`
+    room = (isFull ? MOST : room) - size
+  }
+
+  return `${text}m`
 }
 
 const LINES = ['underline', 'inverse', 'strike', 'overline', 'frame']

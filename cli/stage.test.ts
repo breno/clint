@@ -649,6 +649,29 @@ test('a drop goes in the color that an erase from the last cell of the screen le
   }
 })
 
+test('nothing the stage writes sets more than sixteen numbers of color in one sequence', () => {
+  const pen = '\x1b[1;2;3;5;8;7;9;53;38;2;1;2;3;48;2;4;5;6m'
+  const cases = {
+    'the cursor saved': `\x1b7${pen}`,
+    'an underline': `${pen}\x1b[4m`,
+    'a wrap owed': `\x1b[5;1H${'x'.repeat(39)}${pen}\u256f`,
+    'a wrap owed, and the cursor saved': `\x1b7\x1b[5;1H${'x'.repeat(39)}${pen}\u256f`,
+    'blanks that keep it all': `\x1b7\x1b[1;2;3;5;8;38;2;1;2;3;48;2;4;5;6m${' '.repeat(39 * 6)}\x1b[2;2H`,
+  }
+  for (const [what, said] of Object.entries(cases)) {
+    const rig = new Rig()
+    rig.feed(`\x1b[H\x1b[2J${said}`)
+    rig.settle()
+    rig.tick()
+    assert.ok(rig.stage.count > 0, what)
+    rig.stage.clear()
+    for (const [sequence, words] of rig.ours().matchAll(/\x1b\[([\d;:]*)m/g)) {
+      assert.ok((words ?? '').split(/[;:]/).length <= 16, `${what}: ${JSON.stringify(sequence)}`)
+    }
+    assert.deepEqual(apart(rig.real, rig.bare), [], what)
+  }
+})
+
 const IDLE_MS = 5 * 60_000
 
 /** A rig where the scene may take the whole screen, with this on it, once it has. */

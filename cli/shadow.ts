@@ -4,6 +4,7 @@ import type { IBufferCell, IBufferNamespace, Terminal } from '@xterm/headless'
 
 import { groundOf as openGroundOf } from '../adapters/opencode/paint.ts'
 import type { Ground, Surface } from '../adapters/opencode/paint.ts'
+import { settingOf } from './sgr.ts'
 
 /**
  * What stands in an open cell: its background as SGR words, all it takes to
@@ -171,7 +172,7 @@ export class Shadow {
       return undefined
     }
 
-    return `\x1b[0${linesOf(cell)};${penOf(cell)}m${cell.getChars()}`
+    return `${settingOf([`0${linesOf(cell)}`, penOf(cell)])}${cell.getChars()}`
   }
 
   /**
@@ -224,10 +225,9 @@ export class Shadow {
           return undefined
         }
         const [chars, width] = [cell.getChars(), cell.getWidth()]
-        // In two sequences: some terminals take no more than sixteen numbers in one.
-        const own = `\x1b[0${linesOf(cell)}${cell.isUnderline() ? ';4' : ''}m\x1b[${penOf(cell)}m`
+        const own = settingOf([`0${linesOf(cell)}${cell.isUnderline() ? ';4' : ''}`, penOf(cell)])
         if (chars === '') {
-          if (width !== 1 || own !== `\x1b[0m\x1b[${groundOf(cell)}m`) {
+          if (width !== 1 || own !== `\x1b[0;${groundOf(cell)}m`) {
             return undefined
           }
           if (groundOf(cell) === '49') {
