@@ -99,8 +99,10 @@ drawn faint, in the terminal's own color.
 - It never writes in the middle of one of Codex's sequences, nor inside a
   frame Codex has open. The cursor, the colors and a wrap owed at the right
   edge are left as Codex had them.
-- It draws ten frames a second at most, which took 2% of one processor core
-  for the thickest scene in a window of 120 by 40, and none with no scene.
+- It draws ten frames a second at most. On an Apple M1, a scene took 1 to 2%
+  of one processor core in a window of 120 by 40, and up to 3% in one of 200 by
+  60; with no scene it took next to none. The wrapper holds 100 to 200 MB of
+  memory, and an hour of running did not make it grow.
 - It rests while the window is in the background, which Codex has the terminal
   tell it. A program that does not ask the terminal for that gets no rest.
 - It knows nothing of reduced motion. `clint scene off` stops it.
