@@ -51,6 +51,8 @@ jobs:
         run: node --test adapters/agy/*.test.ts
       - name: Test the Cursor/Grok Build adapter
         run: node --test adapters/grok/*.test.ts
+      - name: Test the Codex adapter
+        run: node --test adapters/codex/*.test.ts
 
       - name: Install what checking the OpenCode adapter needs
         working-directory: adapters/opencode/dev
