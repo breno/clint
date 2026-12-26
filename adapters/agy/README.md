@@ -139,13 +139,14 @@ named that folder: delete both.
 ## Develop
 
 `statusline.ts` is the command agy runs. `strip.ts` draws a scene at a moment as
-lines of colored text, from the cells `adapters/claude-code/hooks/lib/` makes.
-`switch.ts` is what the skills in `skills/` run: it hands the words to `clint
-scene`.
+lines of colored text, from the cells the scenes in `adapters/claude-code/hooks/`
+make. `switch.ts` is what the skills in `skills/` run: it hands the words to
+`clint scene`. The skills are written by `node cli/dev/skills.ts`, from the list
+of scenes.
 
 The manifest is `.antigravity-plugin/plugin.json` at the repository's root. agy
 installs the folder that holds the manifest, and these scripts need
-`adapters/claude-code/hooks/lib/` and `cli/` from the same repository, so the
+`adapters/claude-code/hooks/` and `cli/` from the same repository, so the
 plugin is the whole repository.
 
 ```

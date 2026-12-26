@@ -4,6 +4,8 @@
 
 - The installer opens with the chatsubo bar sign coming on, where it runs on a
   terminal.
+- A scene is one folder now. Adding one is that folder, a line in the list of
+  scenes and one command: `CONTRIBUTING.md` has the steps.
 
 ## 1.0.0
 

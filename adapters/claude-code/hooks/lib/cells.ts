@@ -1,7 +1,8 @@
 /**
- * What every scene is drawn from. Nothing under `lib/` but `field.ts` knows
- * which program draws it, so each host's adapter shares these files. They name
- * each other with the `.ts` on, so that Node runs them as they are.
+ * What every scene is drawn from. Nothing under `lib/` and `scenes/` but
+ * `field.ts` knows which program draws it, so each host's adapter shares these
+ * files. They name each other with the `.ts` on, so that Node runs them as
+ * they are.
  */
 
 /** One painted cell. Ink 0 takes its row's color; where two share a cell, the higher ink wins. */

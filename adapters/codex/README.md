@@ -181,7 +181,7 @@ rest only when there is a terminal to paint on.
   cells are blank, and which rows it cannot vouch for.
 - `stage.ts` stands between the two: it holds a frame cut in two by the pipe,
   erases before the screen moves, and paints what `adapters/opencode/paint.ts`
-  picks from the cells `adapters/claude-code/hooks/lib/` makes.
+  picks from the cells the scenes in `adapters/claude-code/hooks/` make.
 
 ```
 cd cli

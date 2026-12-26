@@ -11,9 +11,15 @@ that a coding agent can follow it.
 - Plain Node 22.18 or later, and no build step. Imports keep the `.ts` on, and
   only TypeScript that can be erased is used: no enums, no parameter
   properties.
-- A scene is drawn by pure functions of the window's size and the time, in
-  `adapters/claude-code/hooks/lib/`. They return cells (`lib/cells.ts`). Nothing
-  there knows which program draws it; each adapter only places the cells.
+- A scene is a folder under `adapters/claude-code/hooks/scenes/`, listed in
+  `adapters/claude-code/hooks/scenes.ts`. It is drawn by pure functions of the
+  window's size and the time, which return cells (`lib/cells.ts`). What scenes
+  share is in `adapters/claude-code/hooks/lib/`.
+- No adapter knows a scene by name. Each reads the list and places the cells of
+  the scene that is on, so a new scene changes no adapter.
+- The scenes are in the Claude Code adapter's folder because that folder alone
+  is what Claude Code installs as the plugin. The other adapters read them from
+  there.
 - No network and no new packages. `cli/offline.test.ts` fails on the first.
 - A path that the docs or a manifest name has to be there. `cli/layout.test.ts`
   fails on one that is not, so a folder that moves takes its mentions with it.
@@ -34,36 +40,32 @@ claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/c
 
 ## Add a scene
 
-A scene is a name, words for the spinner, a backdrop, and a strip if it wants
-one. Say the new one is `harbor`:
+A scene is a folder, a line, and one command. Say the new one is `harbor`:
 
-1. **Name it.** Add `'harbor'` to `SceneName` in
-   `adapters/claude-code/types/index.d.ts`, and an entry to `SCENES` in
-   `adapters/claude-code/hooks/scenes.ts`: what `/clint` says of it, how full
-   its backdrop is at each fall, its strip's rows (0 for none), and its words.
-   The type-check then names every other place that wants an entry.
-2. **Draw it.** Write a pure function in `adapters/claude-code/hooks/lib/` that
-   returns the cells for a size and a time, as `snow.ts`, `rain.ts` and
-   `neon.ts` do; a backdrop can also reuse `weather` or `street` with inks of
-   its own. Give it a branch in `backdropOf`, and in `stripOf` if it has a
-   strip, in `lib/showing.ts`. That alone shows it in OpenCode, under `clint
-   wrap`, and in the status lines. A scene with no strip shows only its word in
-   a status line, unless `adapters/agy/strip.ts` gives it a row, as it does for
-   `winter`.
-3. **Claude Code.** Add a client module in `adapters/claude-code/hooks/harbor/`
-   for each drawing, like `xmas/lights-client.ts`, and name it in the `Underlay`
-   and `AbovePrompt` hooks of `register.tsx`. Add its shortcut there too: one
-   `$.command.register` and one `on('command.run', ...)`.
-4. **OpenCode.** Add its line to `ABOUT` in `adapters/opencode/scene.ts`.
-5. **Antigravity CLI and Cursor/Grok Build.** Copy `adapters/agy/skills/xmas`
-   and `adapters/grok/skills/xmas` for its shortcut, and add its name to the two
-   `clint` skills.
-6. **Say it.** The usage lines in `cli/clint.ts` and `adapters/agy/switch.ts`,
-   the scenes table in `README.md`, a panel in `docs/preview.ts` (then `node
-   docs/preview.ts > docs/preview.svg`), and a line in `CHANGELOG.md`.
-7. **Test it.** What it draws at one moment, beside the other scenes in
-   `adapters/claude-code/hooks/clint.test.tsx`, `adapters/agy/strip.test.ts` and
-   `adapters/opencode/scene.test.ts`. Then run the checks above.
+1. **Make its folder.** `adapters/claude-code/hooks/scenes/harbor/scene.ts`
+   exports the scene's spec, as `scenes/winter/scene.ts` does: what is said of
+   it, how full its backdrop is at each fall, the backdrop, a strip above the
+   prompt if it wants one, and its words for the spinner. `lib/spec.ts` says
+   what each part is. A drawing is a pure function that returns the cells for a
+   size and a time. Write it in the same folder, as `scenes/xmas/lights.ts`
+   is, or use what `lib/` has: `snowing` in `lib/weather.ts` is a whole
+   backdrop, and `rainfall` in `lib/rain.ts` is the drops of one.
+2. **List it.** In `adapters/claude-code/hooks/scenes.ts`, import it and add
+   its name to `SCENES`. That name is what a person types.
+3. **Run `node cli/dev/skills.ts`.** The Antigravity CLI and Cursor/Grok Build
+   want a file for each shortcut, and this writes them.
+
+Nothing else changes. The scene shows in every program, `/clint scene harbor`
+and `clint scene harbor` switch to it, and `/harbor` is its shortcut. Then run
+the checks above: `cli/scenes.test.ts` holds every listed scene to what the
+programs need of it, so a new one is tested before a test is written for it.
 
 To keep a scene for yourself, do this on a branch in your clone; the
-installer's clone is `~/.local/share/clint`. To share it, open a pull request.
+installer's clone is `~/.local/share/clint`.
+
+To share it, say it too: a row in the scenes table of `README.md`, its name in
+the descriptions of the three plugin manifests, a panel in `docs/preview.ts`
+(then `node docs/preview.ts > docs/preview.svg`), and a line in
+`CHANGELOG.md`. Add a test of what it draws at one moment, beside the other
+scenes' in `adapters/claude-code/hooks/clint.test.tsx`, and open a pull
+request.

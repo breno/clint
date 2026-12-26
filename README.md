@@ -400,8 +400,8 @@ support Windows, and nothing else was checked there.
 
 ## Add a scene
 
-Scenes are meant to be added. One is a name, a list of words for the spinner,
-and a pure function that says which cells to draw at a moment.
+Scenes are meant to be added. One is a folder: a name, a list of words for the
+spinner, and a pure function that says which cells to draw at a moment.
 [`CONTRIBUTING.md`](CONTRIBUTING.md) gives the steps. It is written for a coding
 agent, so in a clone "add a scene called harbor" is a fair thing to ask yours.
 
@@ -411,16 +411,17 @@ Each program's adapter is a folder under `adapters/`. The `clint` command and
 the wrapper are in `cli/`.
 
 Everything runs under plain Node, with no build step. Every scene is drawn by
-pure functions of the window's size and the time, in
-`adapters/claude-code/hooks/lib/`: `weather.ts` (snow and its rain), `street.ts`
-(neon rain and static), `neon.ts` (the bar sign), `lights.ts` (the strand). Each
-returns cells, and knows nothing of the program that shows them. The adapters
-only place those cells. `node docs/preview.ts > docs/preview.svg` redraws the
-picture above from them.
+pure functions of the window's size and the time. Each scene has a folder under
+`adapters/claude-code/hooks/scenes/`: `chatsubo/street.ts` is the neon rain and
+static, `chatsubo/neon.ts` the bar sign, `xmas/lights.ts` the strand. What
+scenes share is in `adapters/claude-code/hooks/lib/`, as `weather.ts` is, the
+snow and its rain. Each returns cells, and knows nothing of the program that
+shows them. The adapters only place those cells. `node docs/preview.ts >
+docs/preview.svg` redraws the picture above from them.
 
-The Claude Code plugin is in `adapters/claude-code/`. A scene is an entry in
-`hooks/scenes.ts` plus the surface modules that draw it, named in
-`hooks/register.tsx`.
+The Claude Code plugin is in `adapters/claude-code/`. `hooks/scenes.ts` lists
+the scenes, and `hooks/register.tsx` shows the one that is on through two
+surface modules: one draws any backdrop, the other any strip.
 
 ```
 claude --plugin-dir ./adapters/claude-code     run a session with it loaded from disk

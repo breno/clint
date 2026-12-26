@@ -177,11 +177,12 @@ copies in `~/.cache/clint` if you named that folder: delete both.
 `statusline.ts` is the command Grok runs. `row.ts` is what Grok does its own
 way: when a turn is running, and how long a line may be. The strip itself is
 drawn by `adapters/agy/strip.ts`, and the skills in `skills/` run
-`adapters/agy/switch.ts`, which hands the words to `clint scene`.
+`adapters/agy/switch.ts`, which hands the words to `clint scene`. The skills
+are written by `node cli/dev/skills.ts`, from the list of scenes.
 
 The manifest is `.grok-plugin/plugin.json` at the repository's root. Grok
 installs a folder of a repository without the folders beside it, and these
-scripts need `adapters/agy/`, `adapters/claude-code/hooks/lib/` and `cli/`
+scripts need `adapters/agy/`, `adapters/claude-code/hooks/` and `cli/`
 from the same repository, so the plugin is the whole repository.
 
 ```
