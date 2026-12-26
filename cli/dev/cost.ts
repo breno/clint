@@ -22,7 +22,9 @@ import type { Look } from './used.ts'
  * - By the program itself, through clint's plugin. Then the whole program is
  *   counted, and what a scene costs is the difference from no scene. OpenCode
  *   is run for it here. Claude Code draws for a signed-in person only, so a
- *   session of theirs is measured by its process number.
+ *   session of theirs is measured by its process number. Go by the processor
+ *   here: the memory of one same program differs by hundreds of MB from run to
+ *   run, which hides what a scene holds.
  */
 
 const USAGE = `Usage: node cli/dev/cost.ts [seconds] [command [args...]]     clint wrap, with no scene and with three
@@ -137,7 +139,7 @@ async function inWrapper(one: Case, home: string, seconds: number, program: stri
   }
 }
 
-/** Six sessions one after another in one home, since at once they would slow each other down. */
+/** One session after another in one home, since at once they would slow each other down. */
 async function inOpenCode(path: string, scratch: string, seconds: number): Promise<void> {
   const opencode = plugged(path, scratch)
   say(`OpenCode ${opencode.version}`)
@@ -201,7 +203,7 @@ function secondsOf(word = '60'): number {
 
 const say = (line: string) => process.stdout.write(`${line}\n`)
 const heading = (seconds: number, what: string) =>
-  say(`${cpus()[0]?.model ?? 'unknown processor'}, ${process.platform} ${release()}, Node ${process.version}, ${seconds} s each${what}`)
+  say(`${cpus()[0]?.model ?? 'unknown processor'}, ${process.platform} ${release()}, Node ${process.version}, ${seconds} s${what}`)
 
 async function main([first, ...rest]: string[], scratch: string): Promise<void> {
   if (first === 'pid') {
@@ -209,7 +211,7 @@ async function main([first, ...rest]: string[], scratch: string): Promise<void> 
     if (!(pid > 0)) {
       throw new Error(USAGE)
     }
-    heading(seconds, `, process ${pid} and all that it started`)
+    heading(seconds, ` of process ${pid} and all that it started`)
     await sleep(SETTLE_MS)
     say(await usedBy(pid, seconds, true))
   } else if (first === 'opencode') {
@@ -218,11 +220,11 @@ async function main([first, ...rest]: string[], scratch: string): Promise<void> 
     if (!path) {
       throw new Error(`${rest[1] ?? 'opencode'} is not installed`)
     }
-    heading(seconds, '')
+    heading(seconds, ' each')
     await inOpenCode(path, scratch, seconds)
   } else {
     const seconds = secondsOf(first)
-    heading(seconds, rest.length > 0 ? `, around ${rest.join(' ')}` : '')
+    heading(seconds, ` each${rest.length > 0 ? `, around ${rest.join(' ')}` : ''}`)
     const program = rest.length > 0 ? rest : STILL
     say((await Promise.all(WRAPPED.map((one, index) => inWrapper(one, join(scratch, String(index)), seconds, program)))).join('\n'))
   }
