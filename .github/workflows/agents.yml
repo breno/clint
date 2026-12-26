@@ -213,8 +213,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: node cli/dev/check.ts --expect 'Select login method' --quit '^C,^C' -- agy
       - name: The plugin, as agy validates it
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.versions != 'oldest' }}
         run: agy plugin validate --strict .
+      # The oldest has no --strict. It has to count the skills: the version before it passes the
+      # plugin and skips them.
+      - name: The plugin, as the oldest agy validates it
+        if: ${{ !cancelled() && inputs.versions == 'oldest' }}
+        run: |
+          agy plugin validate . | tee "$RUNNER_TEMP/validated"
+          grep -qE 'skills +: [1-9]' "$RUNNER_TEMP/validated" || { echo 'FAIL: no skills in the plugin'; exit 1; }
       - name: agy's status line
         if: ${{ !cancelled() }}
         run: |
