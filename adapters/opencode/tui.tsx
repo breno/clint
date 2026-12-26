@@ -4,7 +4,7 @@ import type { CliRenderer, OptimizedBuffer, Renderable } from '@opentui/core'
 import type { TuiPlugin, TuiPluginModule } from '@opencode-ai/plugin/tui'
 import type { Plugin } from '@opencode/plugin/tui'
 
-import { NAMES } from '../claude-code/hooks/scenes'
+import { NAMES } from '../claude-code/hooks/scenes.ts'
 import { paintFall, paintStrip } from './paint'
 import {
   FRAME_MS,

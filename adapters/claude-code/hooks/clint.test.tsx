@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { NAMES, SCENES } from './scenes'
-import type { SceneName } from './scenes'
+import { NAMES, SCENES } from './scenes.ts'
+import type { SceneName } from './scenes.ts'
 
 const UNDERLAY = {
   plugin: 'clint',

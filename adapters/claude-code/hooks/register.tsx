@@ -2,8 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
 import { USAGE, asked, describe, stripRowsOf } from './lib/showing.ts'
-import { FALLS, NAMES, SCENES, isFall, isScene, pick } from './scenes'
-import type { Scene, SceneName } from './scenes'
+import { FALLS, NAMES, SCENES, isFall, isScene, pick } from './scenes.ts'
+import type { Scene, SceneName } from './scenes.ts'
 
 /** Kept in the store, so that the next session opens on the scene this one left. */
 const SCENE_KEY = 'scene'

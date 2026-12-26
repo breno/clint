@@ -1,10 +1,10 @@
 import type { ClientModule } from 'claude-code'
 
-import { MOST_CELLS, draw, fit, running } from './lib/field'
-import type { Running } from './lib/field'
-import { FRAME_MS } from './lib/showing'
-import { SCENES } from './scenes'
-import type { SceneName } from './scenes'
+import { MOST_CELLS, draw, fit, running } from './lib/field.ts'
+import type { Running } from './lib/field.ts'
+import { FRAME_MS } from './lib/showing.ts'
+import { SCENES } from './scenes.ts'
+import type { SceneName } from './scenes.ts'
 
 export type BackdropProps = { scene: SceneName; amount: number }
 

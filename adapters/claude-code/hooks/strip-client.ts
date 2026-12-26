@@ -1,9 +1,9 @@
 import type { ClientModule } from 'claude-code'
 
-import { draw, rowsOf, running } from './lib/field'
-import type { Running } from './lib/field'
-import { SCENES } from './scenes'
-import type { SceneName } from './scenes'
+import { draw, rowsOf, running } from './lib/field.ts'
+import type { Running } from './lib/field.ts'
+import { SCENES } from './scenes.ts'
+import type { SceneName } from './scenes.ts'
 
 export type StripProps = { scene: SceneName }
 
