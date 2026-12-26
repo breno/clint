@@ -437,7 +437,7 @@ copies of its libraries in place of its own.
 
 ```
 cd adapters/opencode/dev
-npm install
+npm ci --ignore-scripts
 npm run check                            type-check against both OpenCode APIs
 npm test
 ```
@@ -448,7 +448,7 @@ out.
 
 ```
 cd cli
-npm install
+npm ci --ignore-scripts
 node --test
 ```
 
