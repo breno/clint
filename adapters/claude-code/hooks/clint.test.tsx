@@ -178,6 +178,21 @@ test('a session opens on the scene and the fall the last one left', async ($, on
   await sign.unmount()
 })
 
+test('a kept scene that is not in the list reads as off, and the fall kept with it stays', async ($, on) => {
+  // What a session leaves when its scene has since been taken away, or the file was written by hand.
+  engine(on, { scene: 'tokyo', fall: 'heavy' })
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('clint'))).text).toMatch(/^Scene: off\./)
+  for (const site of [UNDERLAY, BAND, SPINNER]) {
+    const ui = await $.ui.mount(site)
+    expect(await ui.find({ type: 'Client' })).toBeUndefined()
+    expect((await ui.find({ type: 'Text' }))?.text).toBe(site === SPINNER ? 'Sauteing' : 'engine')
+    await ui.unmount()
+  }
+  expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas. Fall: heavy.')
+})
+
 test('a shortcut turns its own scene on or off and leaves another alone', async ($, on) => {
   engine(on)
   await $.session.start(START)
@@ -234,6 +249,45 @@ test('every scene in the list has its backdrop and, where it has one, its strip'
       await band.resize({ columns: BAND.props.bodyColumns, rows: SCENES[name].strip?.rows ?? 0, in: name })
       expect(textOf(await band.drawn({ in: name })).trim()).not.toBe('')
     }
+    await band.unmount()
+  }
+})
+
+test('under reduced motion no scene moves: its backdrop is not drawn, and its strip is held still', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  // The two clients draw every scene, so each scene in the list is held to this.
+  for (const name of NAMES) {
+    await $.command.run(typed('clint', `scene ${name}`))
+    const backdrop = await $.ui.mount(UNDERLAY)
+    await backdrop.resize({ ...WINDOW, in: name })
+    expect(textOf(await backdrop.drawn({ in: name })).trim()).not.toBe('')
+    await backdrop.setMotionReduced(true)
+    expect(textOf(await backdrop.drawn({ in: name }))).toBe('')
+    await backdrop.advance(5000)
+    expect(textOf(await backdrop.drawn({ in: name }))).toBe('')
+    await backdrop.setMotionReduced(false)
+    expect(textOf(await backdrop.drawn({ in: name })).trim()).not.toBe('')
+    await backdrop.unmount()
+
+    const rows = SCENES[name].strip?.rows
+    if (rows === undefined) {
+      continue
+    }
+    const band = await $.ui.mount(BAND)
+    await band.resize({ columns: BAND.props.bodyColumns, rows, in: name })
+    const frame = async () => JSON.stringify(await band.drawn({ in: name }))
+    await band.setMotionReduced(true)
+    const still = await frame()
+    expect(textOf(await band.drawn({ in: name })).trim()).not.toBe('')
+    // At rest it is one drawing, however long the strip had run before.
+    await band.setMotionReduced(false)
+    await band.advance(3200)
+    await band.setMotionReduced(true)
+    expect(await frame()).toBe(still)
+    await band.advance(5000)
+    expect(await frame()).toBe(still)
     await band.unmount()
   }
 })
