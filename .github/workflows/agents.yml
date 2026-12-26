@@ -5,18 +5,29 @@ name: agents (Linux, macOS)
 # in tests.yml.
 # On every push, with each program at a pinned version, since the whole repository is the plugin that
 # agy and Grok validate: a new file at its root can fail that.
+# Once a week, with the newest version of each: a run that fails then says which one broke clint.
+run-name: ${{ (github.event_name == 'schedule' || inputs.versions == 'latest') && 'The newest version of each program' || '' }}
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: The pinned version of each program, or its newest
+        type: choice
+        options: [pinned, latest]
+        default: pinned
 
 # The runs read the code and nothing else. They use no secrets, sign in to
 # nothing and send no prompt.
 permissions:
   contents: read
 
+# A run on the newest versions has a group of its own, so a push does not cancel it.
 concurrency:
-  group: agents-${{ github.ref }}
+  group: agents-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.versions == 'latest') && 'latest' || 'pinned' }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +45,7 @@ jobs:
           - name: Linux
             os: ubuntu-latest
             npm_platform: linux-x64
+            agy_platform: linux_amd64
             agy_archive: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz
             agy_sha512: ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272
             grok_platform: linux-x86_64
@@ -42,6 +54,7 @@ jobs:
           - name: macOS
             os: macos-latest
             npm_platform: darwin-arm64
+            agy_platform: darwin_arm64
             agy_archive: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/darwin-arm/cli_mac_arm64.tar.gz
             agy_sha512: e250fdfbb7203499e66f1516668378a42695ce4500808cfc2bed571579c0f567d66fd7918c60782021685642cf4ac1ccb371f8785e5b3c69b6ea97b6b43c31e9
             grok_platform: macos-aarch64
@@ -62,6 +75,8 @@ jobs:
       AGY: 1.6.4
       AGY_ARCHIVE: ${{ matrix.agy_archive }}
       AGY_SHA512: ${{ matrix.agy_sha512 }}
+      AGY_FEED: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests
+      AGY_PLATFORM: ${{ matrix.agy_platform }}
       NPM_PLATFORM: ${{ matrix.npm_platform }}
     # A step that fails does not stop the ones after it: each program is checked whatever became of
     # the others. One that did not install fails its own checks, which say so.
@@ -85,6 +100,30 @@ jobs:
           echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
           echo "XDG_CONFIG_HOME=$RUNNER_TEMP/home/.config" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # The steps after this one are the same either way. No installer from the network is run: this
+      # reads what agy's and Grok's own installers read, the newest version and its checksum.
+      - name: Take the newest version of each program in place of the pinned one
+        if: ${{ github.event_name == 'schedule' || inputs.versions == 'latest' }}
+        run: |
+          codex=$(npm view @openai/codex version)
+          claude=$(npm view @anthropic-ai/claude-code version)
+          opencode_1=$(npm view opencode-ai version)
+          opencode_2=$(npm view @opencode/cli version)
+          agy=$(curl -fsSL "$AGY_FEED/$AGY_PLATFORM.json")
+          grok=$(curl -fsSL "$GROK_FEED/latest")
+          grok_sha256=$(curl -fsSL "$GROK_FEED/agent-host-$grok-$GROK_PLATFORM.sha256" | cut -d' ' -f1)
+          tee -a "$GITHUB_ENV" <<END
+          CODEX=$codex
+          CLAUDE_CODE=$claude
+          OPENCODE_1=$opencode_1
+          OPENCODE_2=$opencode_2
+          AGY=$(jq -er .version <<<"$agy")
+          AGY_ARCHIVE=$(jq -er .url <<<"$agy")
+          AGY_SHA512=$(jq -er .sha512 <<<"$agy")
+          GROK=$grok
+          GROK_SHA256=$grok_sha256
+          END
 
       - name: Install Codex
         if: ${{ !cancelled() }}

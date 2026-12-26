@@ -1,7 +1,7 @@
 # clint
 
 [![tests (Linux, macOS)](https://github.com/breno/clint/actions/workflows/tests.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/tests.yml)
-[![agents (Linux, macOS)](https://github.com/breno/clint/actions/workflows/agents.yml/badge.svg)](https://github.com/breno/clint/actions/workflows/agents.yml)
+[![agents (Linux, macOS)](https://github.com/breno/clint/actions/workflows/agents.yml/badge.svg?event=push)](https://github.com/breno/clint/actions/workflows/agents.yml)
 
 Scenes for your coding agent's terminal. A scene is an animated backdrop that
 falls in the cells the interface leaves blank, a strip above the prompt, and its
@@ -382,6 +382,8 @@ nothing of the program it runs, only what that program writes to the terminal.
   for cell. With a scene, only blank cells change, none within two cells of
   text. In OpenCode 1 and 2, the plugin draws the scene on the first screen
   once it is picked, and nothing before that or with it off.
+- Once a week, the same workflow runs on the newest version of each program, so
+  that a version that breaks clint shows.
 
 Not checked: the wrapper and the status lines by eye on a real terminal, since
 they were checked on emulated ones; a signed-in Codex, Antigravity or Grok
