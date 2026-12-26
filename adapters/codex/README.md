@@ -136,9 +136,8 @@ nothing happens.
   or colored underline, a picture, an emoji made of several characters or
   newer than 2016, or a row that runs on into the next, the screen is not
   taken until the program has cleared it.
-- **Not while something keeps writing.** A program with a clock or a spinner is
-  never quiet. clint's own footer in Codex changes once a second, and so do
-  some status lines: with one of those the time never comes.
+- **Never with clint's own footer on**, which changes once a second, nor while
+  anything else keeps writing: a clock, a spinner, some status lines.
 - **Not kept:** a selection, and a place scrolled back to in the terminal's
   history.
 
