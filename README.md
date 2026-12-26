@@ -389,15 +389,15 @@ then: in September 2026, OpenCode 2 stopped every plugin written for version 1.
 | Program | Needs | Checked on |
 | --- | --- | --- |
 | Claude Code | 2.1.331 or later (November 2026) | 2.1.358 |
-| OpenCode | 1.14.42 or later (May 2026), or 2 | 1.19.6 and 2.6.7 |
+| OpenCode | 1.14.42 or later (May 2026); of version 2, 2.0.23 or later (October 2026) | 1.19.6 and 2.6.7 |
 | Antigravity CLI | 1.3.3 or later (October 2026) | 1.6.4 |
 | Cursor/Grok Build | 1.0.7 or later (August 2026); the words need 1.0.52 (October 2026) | `grok` 2.0.25 |
 | Codex | Any for `clint wrap codex`; the footer needs 0.178.0 (December 2026) | 0.180.0 |
 
 "Needs" is the version in which what clint draws on arrived, and the month it
-came out. For Antigravity CLI and Cursor/Grok Build, that version and the one
-before it were run, not signed in. For the others, nothing older than the
-version checked was run. `clint wrap` uses
+came out; for OpenCode 2, it is the first that loads the plugin. The second
+workflow below can be started on these oldest versions, and makes the same
+checks of them. `clint wrap` uses
 nothing of the program it runs, only what that program writes to the terminal.
 
 - Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and

@@ -40,6 +40,8 @@ export const envOf = (home: string): NodeJS.ProcessEnv => ({
   LANG: 'C.UTF-8',
   SHELL: '/bin/sh',
   USER: 'someone',
+  // Or agy puts a newer version in its own place between two looks.
+  AGY_CLI_DISABLE_AUTO_UPDATE: 'true',
 })
 
 export class Run {

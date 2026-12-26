@@ -88,6 +88,8 @@ jobs:
       AGY_FEED: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests
       AGY_PLATFORM: ${{ matrix.agy_platform }}
       NPM_PLATFORM: ${{ matrix.npm_platform }}
+      # Or it puts the newest version in its own place while it is being checked.
+      AGY_CLI_DISABLE_AUTO_UPDATE: 'true'
     # A step that fails does not stop the ones after it: each program is checked whatever became of
     # the others. One that did not install fails its own checks, which say so.
     steps:
@@ -111,7 +113,7 @@ jobs:
           echo "XDG_CONFIG_HOME=$RUNNER_TEMP/home/.config" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      # The steps after these two are the same either way. No installer from the network is run: this
+      # The steps after these two are the same either way, but for Grok's first screen. No installer from the network is run: this
       # reads what agy's and Grok's own installers read, the newest version and its checksum.
       - name: Take the newest version of each program in place of the pinned one
         if: ${{ github.event_name == 'schedule' || inputs.versions == 'latest' }}
@@ -142,7 +144,7 @@ jobs:
           tee -a "$GITHUB_ENV" <<'END'
           CLAUDE_CODE=2.1.331
           OPENCODE_1=1.14.42
-          OPENCODE_2=2.0.0
+          OPENCODE_2=2.0.23
           AGY=1.3.3
           AGY_ARCHIVE=${{ matrix.agy_oldest_archive }}
           AGY_SHA512=${{ matrix.agy_oldest_sha512 }}
@@ -248,8 +250,14 @@ jobs:
       # Its first screen, sent whole, ends on the very last cell and leaves the cursor hanging off the
       # edge. The scene has to show there with no key pressed.
       - name: Cursor/Grok Build alone and under clint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.versions != 'oldest' }}
         run: node cli/dev/check.ts --expect 'Choose a sign-in method' --quit '^C,^C' -- grok
+      # Grok 1 asks for a sign-in code as it starts, a new one each time. Cut off from the network it
+      # stays on a screen that is the same each time, and in a window this short it leaves out its
+      # moving logo.
+      - name: Grok 1 alone and under clint
+        if: ${{ !cancelled() && inputs.versions == 'oldest' }}
+        run: node cli/dev/check.ts --expect 'Login with Grok' --quit '^C,^C' --size 100x24 -- env HTTPS_PROXY=http://127.0.0.1:9 grok
       - name: The plugin, as Grok validates it
         if: ${{ !cancelled() }}
         run: grok plugin validate .
