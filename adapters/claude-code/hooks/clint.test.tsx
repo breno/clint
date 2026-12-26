@@ -94,10 +94,10 @@ test('/clint says what is showing and what there is', async ($, on) => {
 
   const { text } = await $.command.run(typed('clint'))
   expect(text).toMatch(/^Scene: off\./)
-  for (const name of ['xmas', 'winter', 'chatsubo']) {
-    expect(text).toContain(`  ${name}: `)
+  for (const name of NAMES) {
+    expect(text).toContain(`  ${name}: ${SCENES[name].about}`)
   }
-  expect(text).toContain('Usage: /clint scene [xmas|winter|chatsubo|off] [light|normal|heavy]')
+  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|off] [light|normal|heavy]`)
 
   // Before any scene is asked for, the engine draws alone.
   const bare = await $.ui.mount(UNDERLAY)
@@ -401,10 +401,12 @@ test('each scene gives the spinner and the finished turn its own words', async (
 
   expect(await wordOf(SPINNER)).toBe('Sauteing')
   expect(await wordOf(DONE)).toBe('Baked')
-  for (const name of ['xmas', 'winter', 'chatsubo'] as const) {
+  for (const name of NAMES) {
+    const { doing, done } = SCENES[name]
     await $.command.run(typed(name, 'on'))
-    expect(SCENES[name].doing).toContain(await wordOf(SPINNER))
-    expect(SCENES[name].done).toContain(await wordOf(DONE))
+    // A scene with no words of its own leaves the engine's.
+    expect(doing.length > 0 ? doing : ['Sauteing']).toContain(await wordOf(SPINNER))
+    expect(done.length > 0 ? done : ['Baked']).toContain(await wordOf(DONE))
   }
 })
 
