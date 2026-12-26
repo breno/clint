@@ -69,8 +69,8 @@ test('the scene it switches to is the one kept', { skip: !existsSync(CLINT) }, (
 })
 
 test('each /clint skill lists just the words this takes, and puts nothing that was typed into its command', () => {
-  // Every scene, every fall, `off` and `scene`: a scene that is added is one of the words.
-  assert.deepEqual(WORDS, ['scene', ...NAMES, 'off', ...FALLS])
+  // Every scene, every fall, `auto`, `off` and `scene`: a scene that is added is one of the words.
+  assert.deepEqual(WORDS, ['scene', ...NAMES, 'auto', 'off', ...FALLS])
   // Each is taken when it is typed alone, and a word that is not one of them is refused,
   // by what this hands the words to: `clint scene`, which asks `asked`.
   const isTaken = (word: string) => asked(wordsOf(word, NOTHING).join(' '), NOTHING) !== 'usage'

@@ -1,10 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
+import { dueAt, ruling } from './lib/auto.ts'
 import { USAGE, asked, describe, stripRowsOf } from './lib/showing.ts'
 import { isDarkBy, isDarkTheme } from './lib/theme.ts'
-import { FALLS, NAMES, SCENES, isFall, isScene, pick } from './scenes.ts'
-import type { Scene, SceneName } from './scenes.ts'
+import { CHOICES, FALLS, NAMES, SCENES, isChoice, isFall, isSceneName, pick } from './scenes.ts'
+import type { Choice, Scene, SceneName } from './scenes.ts'
 
 /** Kept in the store, so that the next session opens on the scene this one left. */
 const SCENE_KEY = 'scene'
@@ -18,8 +19,10 @@ const WORD_MS = 30_000
 /** What a shortcut takes after its name. */
 const ON_OFF = '[on|off]'
 
-/** A word in the state, since the plugin's contract cannot name the scenes: read through `showing`. */
+/** A word in the state, since the plugin's contract cannot name the scenes: read through `picked`. */
 const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
+/** The scene that `auto` stands for now. In the state, so that what shows is drawn again when it changes. */
+const due = atom({ plugin: 'clint', key: 'due' } as const, 'off')
 const fall = atom({ plugin: 'clint', key: 'fall' } as const, 'normal')
 const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
 const isDark = atom({ plugin: 'clint', key: 'isDark' } as const, true)
@@ -27,15 +30,35 @@ const isDark = atom({ plugin: 'clint', key: 'isDark' } as const, true)
 type Dollar = Parameters<Hook<'command.run'>>[0]
 type Typed = Parameters<Hook<'command.run'>>[1]
 
-/** What is showing: nothing, where the state holds a word that is no scene's name. */
-async function showing($: Dollar): Promise<Scene> {
+/** What the person picked: nothing, where the state holds a word that is none of the choices. */
+async function picked($: Dollar): Promise<Choice> {
   const kept = await read($, scene)
 
-  return isScene(kept) ? kept : 'off'
+  return isChoice(kept) ? kept : 'off'
+}
+
+/** What is showing: the scene that was picked, or for `auto` the one that is due. */
+async function showing($: Dollar): Promise<Scene> {
+  const choice = await picked($)
+  const shown = choice === 'auto' ? await read($, due) : choice
+
+  return isSceneName(shown) ? shown : 'off'
+}
+
+/** Looks at the clock, and notes the scene that is due where it is another. Returns the time. */
+async function tellTime($: Dollar): Promise<Date> {
+  const at = new Date(await $.clock.now())
+  const now = dueAt(at)
+  if ((await read($, due)) !== now) {
+    await update($, due, () => now)
+  }
+
+  return at
 }
 
 /** Shows `wanted` and keeps it for the next session. */
-async function show($: Dollar, wanted: Scene): Promise<void> {
+async function show($: Dollar, wanted: Choice): Promise<void> {
+  await tellTime($)
   await update($, scene, () => wanted)
   await $.store.set(SCENE_KEY, wanted)
 }
@@ -62,16 +85,16 @@ async function toggle($: Dollar, e: Typed, name: SceneName) {
   if (word !== '' && word !== 'on' && word !== 'off') {
     return { text: `Usage: /${name} [on|off]`, isTextDisplayOnly: true } as const
   }
-  const now = await showing($)
+  const now = await picked($)
   const isOn = word === '' ? now !== name : word === 'on'
   // Turning one scene off leaves another that is showing where it is.
-  if (isOn || now === name) {
+  if (isOn || (await showing($)) === name) {
     await show($, isOn ? name : 'off')
   }
   const hint = isOn && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
 
   return {
-    text: `${describe({ scene: await showing($), fall: await read($, fall) })}${hint}`,
+    text: `${describe({ scene: await picked($), fall: await read($, fall) }, await tellTime($))}${hint}`,
     isTextDisplayOnly: true,
   } as const
 }
@@ -79,8 +102,9 @@ async function toggle($: Dollar, e: Typed, name: SceneName) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // First, so that a refused command name still leaves the scene as it was kept.
+    await tellTime($)
     const kept = await $.store.get(SCENE_KEY)
-    if (isScene(kept)) {
+    if (isChoice(kept)) {
       await update($, scene, () => kept)
     }
     const keptFall = await $.store.get(FALL_KEY)
@@ -92,7 +116,7 @@ export const register: Register = on => {
     await $.command.register({
       name: COMMAND,
       description: `Scenes for the terminal: ${NAMES.join(', ')}`,
-      argumentHint: `scene [${NAMES.join('|')}|off] [${FALLS.join('|')}]`,
+      argumentHint: `scene [${CHOICES.join('|')}] [${FALLS.join('|')}]`,
     })
     // A shortcut whose name is taken is left out: `/clint scene` still reaches its scene.
     const refused = (error: unknown) => $.ui.log(`clint: a shortcut is left out: ${String(error)}`)
@@ -101,11 +125,12 @@ export const register: Register = on => {
     await $.command.register({ name: 'xmas', description: saidOf('xmas'), argumentHint: ON_OFF }).catch(refused)
     await $.command.register({ name: 'winter', description: saidOf('winter'), argumentHint: ON_OFF }).catch(refused)
     await $.command.register({ name: 'chatsubo', description: saidOf('chatsubo'), argumentHint: ON_OFF }).catch(refused)
-    // Started here, as work that outlives this dispatch. With no scene showing it writes nothing.
+    // Started here, as work that outlives this dispatch. With no scene showing the words stay where they are.
     $.clock.every(WORD_MS, () => {
-      void showing($).then(now =>
-        now === 'off' ? undefined : update($, beat, count => count + 1),
-      )
+      // The same clock sees that `auto` changes when its hour comes.
+      void tellTime($)
+        .then(() => showing($))
+        .then(now => (now === 'off' ? undefined : update($, beat, count => count + 1)))
     })
 
     return next(e)
@@ -123,30 +148,36 @@ export const register: Register = on => {
 
   on('command.run', { command: 'clint' }, async ($, e) => {
     const words = e.args.toLowerCase()
-    const now = { scene: await showing($), fall: await read($, fall) }
+    const now = { scene: await picked($), fall: await read($, fall) }
+    const at = await tellTime($)
     // The same words as on every other host: `scene` may be left out.
     const wanted = asked(words, now)
     if (wanted === 'usage') {
       return { text: USAGE, isTextDisplayOnly: true }
     }
     if (wanted === 'ask') {
-      const lines = NAMES.map(name => `  ${name}: ${SCENES[name].about}`)
+      const lines = [
+        ...NAMES.map(name => `  ${name}: ${SCENES[name].about}`),
+        '  auto: one of these, by the date and the hour',
+      ]
 
-      return { text: [describe(now), ...lines, USAGE].join('\n'), isTextDisplayOnly: true }
+      const rule = now.scene === 'auto' ? [ruling()] : []
+
+      return { text: [describe(now, at), ...rule, ...lines, USAGE].join('\n'), isTextDisplayOnly: true }
     }
     const isFallSaid = words.split(/\s+/).some(isFall)
     if (isFallSaid) {
       await update($, fall, () => wanted.fall)
       await $.store.set(FALL_KEY, wanted.fall)
     }
-    if (words.split(/\s+/).some(isScene)) {
+    if (words.split(/\s+/).some(isChoice)) {
       await show($, wanted.scene)
     }
     // With no scene showing, the fall just set would otherwise go unsaid.
     const kept = wanted.scene === 'off' && isFallSaid ? ` Fall: ${wanted.fall}.` : ''
     const hint = wanted.scene !== 'off' && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
 
-    return { text: `${describe(wanted)}${kept}${hint}`, isTextDisplayOnly: true }
+    return { text: `${describe(wanted, at)}${kept}${hint}`, isTextDisplayOnly: true }
   })
 
   on('command.run', { command: 'xmas' }, ($, e) => toggle($, e, 'xmas'))

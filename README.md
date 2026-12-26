@@ -281,10 +281,14 @@ including how to keep a status line command you already have.
 
 ```
 /clint                                   what is showing, and the scenes
-/clint scene <xmas|winter|chatsubo|off> [light|normal|heavy]
+/clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 
+- `auto` goes by the date and the hour on your computer's clock: `xmas` from 1
+  December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
+  changes by itself when the time comes. `clint scene`, or `/clint` in Claude
+  Code, says the rules and which scene they come to.
 - `light`, `normal` and `heavy` set how thick the backdrop falls. It starts at
   `normal`.
 - In Claude Code and OpenCode the backdrop follows the work: while a turn runs
@@ -325,8 +329,8 @@ In OpenCode:
 
 In Codex, Antigravity CLI and Cursor/Grok Build:
 
-- `clint scene <xmas|winter|chatsubo|off> [light|normal|heavy]` switches, from
-  any terminal. Inside any of them, start the line with `!` to run it where
+- `clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]` switches,
+  from any terminal. Inside any of them, start the line with `!` to run it where
   you are: `!clint scene winter heavy`.
 - A program running under `clint wrap` shows the change within about a second.
 - A status line shows it when its program next draws the line. Antigravity

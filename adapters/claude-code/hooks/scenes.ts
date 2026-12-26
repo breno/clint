@@ -15,7 +15,11 @@ export type SceneName = keyof typeof SCENES
 /** What is showing: one scene at a time, or none. */
 export type Scene = SceneName | 'off'
 
+/** What a person can pick: a scene, none, or `auto`, which goes by the clock (`lib/auto.ts`). */
+export type Choice = Scene | 'auto'
+
 export const NAMES = Object.keys(SCENES) as SceneName[]
+export const CHOICES: readonly Choice[] = [...NAMES, 'auto', 'off']
 export const FALLS: readonly Fall[] = ['light', 'normal', 'heavy']
 
 export function isFall(value: unknown): value is Fall {
@@ -26,8 +30,8 @@ export function isSceneName(value: unknown): value is SceneName {
   return NAMES.some(name => name === value)
 }
 
-export function isScene(value: unknown): value is Scene {
-  return value === 'off' || isSceneName(value)
+export function isChoice(value: unknown): value is Choice {
+  return CHOICES.some(choice => choice === value)
 }
 
 /**

@@ -86,7 +86,7 @@ them, and writes `… N more` in place of the rest.
 
 ```
 /clint                                   what is showing, and how to switch
-/clint scene <xmas|winter|chatsubo|off> [light|normal|heavy]
+/clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
 /xmas, /winter, /chatsubo                shortcuts: that scene on or off
 ```
 

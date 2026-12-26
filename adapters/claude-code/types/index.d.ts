@@ -5,10 +5,12 @@ declare module 'claude-code' {
   interface PluginState {
     clint: {
       /**
-       * What is showing: the name of a scene, or `off`. A word here, since the
-       * scenes are listed in `hooks/scenes.ts` and this file has to stand alone.
+       * What was picked: the name of a scene, `auto` or `off`. A word here, since
+       * the scenes are listed in `hooks/scenes.ts` and this file has to stand alone.
        */
       scene: string
+      /** The name of the scene that `auto` stands for now. */
+      due: string
       fall: Fall
       /** Counts up while a scene shows: each count moves the spinner on a word. */
       beat: number

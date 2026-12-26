@@ -3,7 +3,7 @@ import { appendFileSync, unwatchFile, watchFile } from 'node:fs'
 
 import pty from '@lydell/node-pty'
 
-import { FRAME_MS } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FRAME_MS, resolved } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { depthBy } from './ink.ts'
 import { isDarkBy, probe, withoutLate } from './probe.ts'
 import { Stage } from './stage.ts'
@@ -75,13 +75,20 @@ export async function session(path: string, args: string[]): Promise<number> {
 
   let frames: ReturnType<typeof setInterval> | undefined
   let release: ReturnType<typeof setTimeout> | undefined
+  let kept = readState()
   /** Starts or stops the frames to suit the scene now kept. */
   const show = () => {
-    const showing = readState()
-    act(() => stage.show(showing))
-    if (showing.scene !== 'off' && !frames) {
-      frames = setInterval(() => act(() => stage.tick(performance.now())), FRAME_MS)
-    } else if (showing.scene === 'off' && frames) {
+    kept = readState()
+    act(() => stage.show(resolved(kept, new Date())))
+    if (kept.scene !== 'off' && !frames) {
+      frames = setInterval(() => {
+        act(() => {
+          // Each frame, so that `auto` changes when its hour comes.
+          stage.show(resolved(kept, new Date()))
+          stage.tick(performance.now())
+        })
+      }, FRAME_MS)
+    } else if (kept.scene === 'off' && frames) {
       clearInterval(frames)
       frames = undefined
     }

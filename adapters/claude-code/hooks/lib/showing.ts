@@ -1,6 +1,7 @@
-import { FALLS, NAMES, SCENES, isFall, isScene } from '../scenes.ts'
-import type { Scene, SceneName } from '../scenes.ts'
+import { CHOICES, FALLS, SCENES, isChoice, isFall } from '../scenes.ts'
+import type { Choice, Scene, SceneName } from '../scenes.ts'
 import type { Fall } from '../../types'
+import { dueAt } from './auto.ts'
 import type { Backdrop, Drawing } from './spec.ts'
 import { lifted } from './work.ts'
 
@@ -11,25 +12,32 @@ import { lifted } from './work.ts'
 
 /** What is on, and how thick it falls. */
 export type Showing = { scene: Scene; fall: Fall }
+/** What the person picked, as it is kept: `auto` is kept as such. */
+export type Kept = { scene: Choice; fall: Fall }
 
 export const NOTHING: Showing = { scene: 'off', fall: 'normal' }
 
 /** How often a scene moves on. */
 export const FRAME_MS = 100
 
-export const USAGE = `Usage: /clint scene [${[...NAMES, 'off'].join('|')}] [${FALLS.join('|')}]`
+export const USAGE = `Usage: /clint scene [${CHOICES.join('|')}] [${FALLS.join('|')}]`
 
 /** What was kept from the last session, or nothing where it does not read as a scene. */
-export function showingOf(kept: unknown): Showing {
+export function showingOf(kept: unknown): Kept {
   if (typeof kept !== 'object' || kept === null) {
     return NOTHING
   }
   const { scene, fall } = kept as { scene?: unknown; fall?: unknown }
 
   return {
-    scene: isScene(scene) ? scene : NOTHING.scene,
+    scene: isChoice(scene) ? scene : NOTHING.scene,
     fall: isFall(fall) ? fall : NOTHING.fall,
   }
+}
+
+/** What shows at this moment: for `auto`, the scene that is due. Whatever draws a scene goes through here. */
+export function resolved({ scene, fall }: Kept, at: Date): Showing {
+  return { scene: scene === 'auto' ? dueAt(at) : scene, fall }
 }
 
 /** The colors of a backdrop's inks, on a dark or on a light theme. */
@@ -71,20 +79,23 @@ export function stripOf(scene: SceneName, columns: number, ms: number): Drawing 
 }
 
 /** One line on what is showing. */
-export function describe({ scene, fall }: Showing): string {
-  return scene === 'off' ? 'Scene: off.' : `Scene: ${scene}. Fall: ${fall}.`
+export function describe(kept: Kept, at = new Date()): string {
+  const { scene, fall } = kept
+  const now = scene === 'auto' ? `, now ${resolved(kept, at).scene}` : ''
+
+  return scene === 'off' ? 'Scene: off.' : `Scene: ${scene}${now}. Fall: ${fall}.`
 }
 
 /** The scene a shortcut leaves: its own, or none where its own was showing. */
-export function toggled(now: Showing, name: SceneName): Showing {
+export function toggled(now: Kept, name: SceneName): Kept {
   return { ...now, scene: now.scene === name ? 'off' : name }
 }
 
 /**
- * What `/clint` was asked for: `scene <name|off> [fall]`, with `scene`
+ * What `/clint` was asked for: `scene <name|auto|off> [fall]`, with `scene`
  * optional. Words that name nothing give `'usage'`; no words at all `'ask'`.
  */
-export function asked(input: string | undefined, now: Showing): Showing | 'ask' | 'usage' {
+export function asked(input: string | undefined, now: Kept): Kept | 'ask' | 'usage' {
   const words = (input ?? '').trim().split(/\s+/).filter(Boolean)
   // A host may hand over the whole line, the command's own name included.
   if (words[0]?.replace(/^\//, '') === 'clint') {
@@ -97,10 +108,10 @@ export function asked(input: string | undefined, now: Showing): Showing | 'ask' 
     return 'ask'
   }
   // One scene and one fall at most, in either order.
-  let scene: Showing['scene'] | undefined
-  let fall: Showing['fall'] | undefined
+  let scene: Kept['scene'] | undefined
+  let fall: Kept['fall'] | undefined
   for (const word of words) {
-    if (scene === undefined && isScene(word)) {
+    if (scene === undefined && isChoice(word)) {
       scene = word
     } else if (fall === undefined && isFall(word)) {
       fall = word

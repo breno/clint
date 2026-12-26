@@ -1,9 +1,9 @@
 ---
 name: clint
 description: >-
-  Switches the clint scene drawn in the terminal (xmas, winter, chatsubo or
-  off) and how thick it falls. Use only when the user types /clint.
-argument-hint: scene <xmas|winter|chatsubo|off> [light|normal|heavy]
+  Switches the clint scene drawn in the terminal (xmas, winter, chatsubo, auto
+  or off) and how thick it falls. Use only when the user types /clint.
+argument-hint: scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
 disable-model-invocation: true
 ---
 
@@ -17,7 +17,8 @@ still reads as a placeholder, it is the folder this SKILL.md was loaded from.
 Run `switch.ts` with Node, by its full path, followed by no words but the
 ones in this list:
 
-`scene`, `xmas`, `winter`, `chatsubo`, `off`, `light`, `normal`, `heavy`
+`scene`, `xmas`, `winter`, `chatsubo`, `auto`, `off`, `light`, `normal`,
+`heavy`
 
 ```
 node <full path to agy/switch.ts> <words from the list>

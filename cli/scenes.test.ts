@@ -19,7 +19,7 @@ const SIZES = [[COLUMNS, ROWS], [80, 24], [1, 1]] as const
 const TIMES = [0, 4000, 250_000]
 const COLOR = /^#[0-9a-f]{6}$/i
 /** Words that already mean something after `clint scene`, or as a command of their own. */
-const TAKEN = ['off', 'on', 'scene', 'toggle', 'clint', 'help', ...FALLS]
+const TAKEN = ['auto', 'off', 'on', 'scene', 'toggle', 'clint', 'help', ...FALLS]
 
 /** The cells that land in a window of this size: whoever draws leaves the rest out. */
 function inside(cells: readonly Cell[], columns: number, rows: number): Cell[] {

@@ -181,3 +181,14 @@ export class Rig {
     return differences(this.real, this.bare)
   }
 }
+
+/** What to put in `NODE_OPTIONS` for a Node whose clock says it is `at` when it starts, and runs on from there. */
+export function startingAt(at: Date): string {
+  const code = `const Real = Date, ahead = ${at.getTime()} - Real.now()
+    globalThis.Date = class extends Real {
+      constructor(...parts) { parts.length === 0 ? super(Real.now() + ahead) : super(...parts) }
+      static now() { return Real.now() + ahead }
+    }`
+
+  return `--import=data:text/javascript,${encodeURIComponent(code)}`
+}

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { WORDS } from '../../adapters/agy/switch.ts'
-import { FALLS, NAMES, SCENES } from '../../adapters/claude-code/hooks/scenes.ts'
+import { CHOICES, FALLS, NAMES, SCENES } from '../../adapters/claude-code/hooks/scenes.ts'
 
 /**
  * Writes the files agy and Grok Build need of each scene. A slash command is
@@ -44,7 +44,7 @@ const HOSTS = [
   },
   {
     folder: 'adapters/grok/skills',
-    hint: `argument-hint: scene <${[...NAMES, 'off'].join('|')}> [${FALLS.join('|')}]\n`,
+    hint: `argument-hint: scene <${CHOICES.join('|')}> [${FALLS.join('|')}]\n`,
     run:
       'The command is [switch.ts](../../../agy/switch.ts), in the `agy` folder that is\n' +
       "three folders above this file. This file's folder is `${SKILL_DIR}`; where that\n" +
@@ -84,7 +84,7 @@ const REPLY =
 /** Every skill file there should be, by its path from the repository's root. */
 export function skills(): Record<string, string> {
   const files: Record<string, string> = {}
-  const names = `${NAMES.join(', ')} or off`
+  const names = `${NAMES.join(', ')}, auto or off`
   const list = folded(WORDS.map(word => `\`${word}\``).join(', '), '')
   for (const { folder, hint, run, listed, typed, path } of HOSTS) {
     files[`${folder}/clint/SKILL.md`] = `---

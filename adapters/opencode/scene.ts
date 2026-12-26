@@ -11,10 +11,11 @@ export {
   showingOf,
   stripOf,
   stripRowsOf,
+  resolved,
   toggled,
 } from '../claude-code/hooks/lib/showing.ts'
 export { eased } from '../claude-code/hooks/lib/work.ts'
-export type { Showing } from '../claude-code/hooks/lib/showing.ts'
+export type { Kept, Showing } from '../claude-code/hooks/lib/showing.ts'
 
 /**
  * What the picker offers: every scene, none, and each fall. Its values read as
@@ -28,6 +29,7 @@ export function choices(): { title: string; value: string; description: string; 
       description: SCENES[name].aboutDrawings,
       category: 'Scene',
     })),
+    { title: 'auto', value: 'auto', description: 'a scene by the date and the hour', category: 'Scene' },
     { title: 'off', value: 'off', description: 'no scene', category: 'Scene' },
     ...FALLS.map(fall => ({
       title: fall,

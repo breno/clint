@@ -79,7 +79,7 @@ clint wrap codex                         run Codex with it falling around it
 
 ```
 clint scene                              what is showing, and how to switch
-clint scene <xmas|winter|chatsubo|off> [light|normal|heavy]
+clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
 ```
 
 To switch while Codex runs:

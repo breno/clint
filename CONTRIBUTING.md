@@ -78,6 +78,9 @@ Claude Code, where there is a fourth step:
    list, so that Claude Code can say which commands the plugin answers.
    `claude plugin test` fails, naming the scene, until they are there.
 
+To have `clint scene auto` show it at some hours or on some days, give it a line
+in `adapters/claude-code/hooks/lib/auto.ts`, above the last one.
+
 Then run the checks above: `cli/scenes.test.ts` holds every listed scene to
 what the programs need of it, so a new one is tested before a test is written
 for it.

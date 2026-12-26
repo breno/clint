@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { FALLS, NAMES, isSceneName } from '../claude-code/hooks/scenes.ts'
+import { CHOICES, FALLS, isSceneName } from '../claude-code/hooks/scenes.ts'
 import { toggled } from '../claude-code/hooks/lib/showing.ts'
-import type { Showing } from '../claude-code/hooks/lib/showing.ts'
+import type { Kept } from '../claude-code/hooks/lib/showing.ts'
 import { readState } from '../../cli/state.ts'
 
 /**
@@ -12,7 +12,7 @@ import { readState } from '../../cli/state.ts'
  * by running this. It turns what was typed into the words `clint scene` takes,
  * and leaves the switching, and what to say of it, to that command.
  *
- *   node switch.ts [scene] [<a scene's name>|off] [light|normal|heavy]
+ *   node switch.ts [scene] [<a scene's name>|auto|off] [light|normal|heavy]
  *   node switch.ts toggle <a scene's name>
  */
 
@@ -20,13 +20,13 @@ import { readState } from '../../cli/state.ts'
  * Every word `/clint` takes. The `clint` skills list them, and have the model
  * put no other word into the command it runs.
  */
-export const WORDS: readonly string[] = ['scene', ...NAMES, 'off', ...FALLS]
+export const WORDS: readonly string[] = ['scene', ...CHOICES, ...FALLS]
 
 /** The `clint` command line, which keeps the scene for every program that reads it. */
 const CLINT = fileURLToPath(new URL('../../cli/clint.ts', import.meta.url))
 
 /** The words to hand `clint scene` for what was typed, given what is showing. */
-export function wordsOf(typed: string, now: Showing): string[] {
+export function wordsOf(typed: string, now: Kept): string[] {
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
   // The model may hand over the whole line, the command's own name included.
   if (words[0]?.replace(/^\//, '') === 'clint') {

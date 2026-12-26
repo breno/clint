@@ -1,5 +1,5 @@
 import { isDarkBy } from '../../cli/probe.ts'
-import { readState } from '../../cli/state.ts'
+import { readShowing } from '../../cli/state.ts'
 import { statusOf } from '../agy/strip.ts'
 
 /**
@@ -67,7 +67,7 @@ function lineOf(line: string): Element {
 
 function footerOf({ thread }: Session): Element | null {
   const strip = statusOf({
-    showing: readState(),
+    showing: readShowing(),
     columns: COLUMNS,
     ms: Date.now(),
     isDark: isDarkBy(process.env, undefined),

@@ -15,12 +15,13 @@ import {
   choices,
   describe,
   eased,
+  resolved,
   showingOf,
   stripOf,
   stripRowsOf,
   toggled,
 } from './scene'
-import type { Showing } from './scene'
+import type { Kept, Showing } from './scene'
 import { isWorkingIn1, isWorkingIn2 } from './turn'
 
 /**
@@ -184,16 +185,16 @@ function stage(host: Host) {
 
 /** OpenCode 1: the scene is kept in the app's own store, and `/clint` opens a picker. */
 const tui: TuiPlugin = async api => {
-  const showing = () => showingOf(api.kv.get<unknown>(KEPT))
+  const picked = () => showingOf(api.kv.get<unknown>(KEPT))
   const scenes = stage({
     renderer: api.renderer,
-    showing,
+    showing: () => resolved(picked(), new Date()),
     isDark: () => api.theme.mode() === 'dark',
     isWorking: () => isWorkingIn1(api),
   })
   api.lifecycle.onDispose(scenes.stop)
 
-  const show = (next: Showing) => {
+  const show = (next: Kept) => {
     api.kv.set(KEPT, next)
     scenes.sync()
     api.ui.toast({ message: describe(next) })
@@ -204,10 +205,10 @@ const tui: TuiPlugin = async api => {
       <DialogSelect
         title="clint"
         options={choices()}
-        current={showing().scene}
-        onSelect={picked => {
+        current={picked().scene}
+        onSelect={choice => {
           api.ui.dialog.clear()
-          const next = asked(String(picked.value), showing())
+          const next = asked(String(choice.value), picked())
           if (next !== 'ask' && next !== 'usage') {
             show(next)
           }
@@ -233,7 +234,7 @@ const tui: TuiPlugin = async api => {
         namespace: 'palette',
         slashName: name,
         run() {
-          show(toggled(showing(), name))
+          show(toggled(picked(), name))
         },
       })),
     ],
@@ -247,18 +248,18 @@ const tui: TuiPlugin = async api => {
 
 /** OpenCode 2: the scene is kept in the plugin's store, and `/clint` takes words or opens a picker. */
 const setup: Plugin.Definition['setup'] = context => {
-  const [kept, keep] = context.storage.store<Showing>(KEPT, {
+  const [kept, keep] = context.storage.store<Kept>(KEPT, {
     initial: { ...NOTHING },
   })
-  const showing = () => showingOf(kept)
+  const picked = () => showingOf(kept)
   const scenes = stage({
     renderer: context.renderer,
-    showing,
+    showing: () => resolved(picked(), new Date()),
     isDark: () => context.themeMode === 'dark',
     isWorking: () => isWorkingIn2(context),
   })
 
-  const show = (next: Showing) => {
+  const show = (next: Kept) => {
     void keep(draft => {
       draft.scene = next.scene
       draft.fall = next.fall
@@ -266,12 +267,12 @@ const setup: Plugin.Definition['setup'] = context => {
     context.ui.toast.show({ message: describe(next) })
   }
   const choose = async () => {
-    const picked = await context.ui.dialog.select<string>({
+    const choice = await context.ui.dialog.select<string>({
       title: 'clint',
       options: choices(),
-      current: showing().scene,
+      current: picked().scene,
     })
-    const next = asked(picked, showing())
+    const next = asked(choice, picked())
     if (next !== 'ask' && next !== 'usage') {
       show(next)
     }
@@ -287,7 +288,7 @@ const setup: Plugin.Definition['setup'] = context => {
         palette: true as const,
         slash: { name: 'clint', arguments: true as const },
         run: (input?: string) => {
-          const next = asked(input, showing())
+          const next = asked(input, picked())
           if (next === 'ask') {
             void choose()
           } else if (next === 'usage') {
@@ -303,7 +304,7 @@ const setup: Plugin.Definition['setup'] = context => {
         group: 'clint',
         palette: true as const,
         slash: { name },
-        run: () => show(toggled(showing(), name)),
+        run: () => show(toggled(picked(), name)),
       })),
     ],
   }))

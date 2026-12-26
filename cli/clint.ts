@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+import { ruling } from '../adapters/claude-code/hooks/lib/auto.ts'
 import { USAGE, asked, describe } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { FALLS } from '../adapters/claude-code/hooks/scenes.ts'
 import { readState, statePath, writeState } from './state.ts'
@@ -19,6 +20,7 @@ const HELP = `clint: scenes for the terminal.
 
   ${SCENE.replace('Usage: ', '')}
                                   pick the scene and how thick it falls;
+                                  auto goes by the date and the hour;
                                   with no words, say what is showing
   clint wrap <command> [args...]  run a program with the scene falling around it
   clint play [scene] [${FALLS.join('|')}]
@@ -43,7 +45,8 @@ function scene(words: string[]): number {
     return 2
   }
   if (next === 'ask') {
-    process.stdout.write(`${describe(now)}\n${SCENE}\n`)
+    const rule = now.scene === 'auto' ? `${ruling()}\n` : ''
+    process.stdout.write(`${describe(now)}\n${rule}${SCENE}\n`)
 
     return 0
   }

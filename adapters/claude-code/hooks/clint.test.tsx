@@ -147,7 +147,7 @@ test('/clint says what is showing and what there is', async ($, on) => {
   for (const name of NAMES) {
     expect(text).toContain(`  ${name}: ${SCENES[name].about}`)
   }
-  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|off] [light|normal|heavy]`)
+  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|auto|off] [light|normal|heavy]`)
 
   // Before any scene is asked for, the engine draws alone.
   const bare = await $.ui.mount(UNDERLAY)
@@ -208,6 +208,32 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   for (const wrong of ['scene blizzard', 'scene xmas winter', 'scene heavy light', 'dance']) {
     expect((await $.command.run(typed('clint', wrong))).text).toMatch(/^Usage:/)
   }
+})
+
+test('auto shows the scene that is due, and changes by itself when the hour comes', async ($, on) => {
+  const clock = engine(on, { scene: 'auto' })
+  await clock.set(new Date(2028, 2, 3, 19, 58).getTime())
+  await $.session.start(START)
+  const backdrop = await $.ui.mount(UNDERLAY)
+  const band = await $.ui.mount(BAND)
+  const shown = async () => (await backdrop.find({ type: 'Client' }))?.props.key
+
+  expect(await shown()).toBe('winter')
+  expect(await band.find({ type: 'Client' })).toBeUndefined()
+  const { text } = await $.command.run(typed('clint'))
+  expect(text).toMatch(/^Scene: auto, now winter\. Fall: normal\.\nBy the date and the hour: xmas from 1 December/)
+
+  await clock.advance(150_000)
+  expect(await shown()).toBe('chatsubo')
+  expect((await band.find({ type: 'Client' }))?.props.key).toBe('chatsubo')
+  await backdrop.unmount()
+  await band.unmount()
+
+  // The shortcut of the scene that shows picks it by its name, and `off` turns it off, picked or not.
+  expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo. Fall: normal.')
+  expect((await $.command.run(typed('clint', 'scene auto light'))).text).toBe('Scene: auto, now chatsubo. Fall: light.')
+  expect((await $.command.run(typed('winter', 'off'))).text).toBe('Scene: auto, now chatsubo. Fall: light.')
+  expect((await $.command.run(typed('chatsubo', 'off'))).text).toBe('Scene: off.')
 })
 
 test('a session opens on the scene and the fall the last one left', async ($, on) => {

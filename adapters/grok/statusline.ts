@@ -78,13 +78,13 @@ const input = piped()
 let strip = ''
 try {
   // Loaded here, so that an install with a piece missing draws nothing rather than fail aloud.
-  const { readState } = await import('../../cli/state.ts')
+  const { readShowing } = await import('../../cli/state.ts')
   const { conversationOf, isWorking, rowOf } = await import('./row.ts')
   const { depthBy } = await import('../../cli/ink.ts')
   const { isDarkBy } = await import('../../cli/probe.ts')
   const session = sessionOf(input)
   strip = rowOf({
-    showing: readState(),
+    showing: readShowing(),
     columns: columns(),
     ms: Date.now(),
     // As the wrapper tells them: `CLINT_THEME`, else `COLORFGBG`, else dark; `NO_COLOR` and `COLORTERM`.

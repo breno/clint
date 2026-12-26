@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
-import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { resolved, showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import type { Kept, Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
 
 /**
  * Where the scene is kept for every program that has no store of its own: one
@@ -16,8 +16,8 @@ export function statePath(): string {
   return join(config, 'clint', 'state.json')
 }
 
-/** What is showing. A file that is missing, or does not read as a scene, is no scene. */
-export function readState(): Showing {
+/** What was picked. A file that is missing, or does not read as a scene, is no scene. */
+export function readState(): Kept {
   try {
     return showingOf(JSON.parse(readFileSync(statePath(), 'utf8')))
   } catch {
@@ -25,11 +25,16 @@ export function readState(): Showing {
   }
 }
 
-/** Keeps what is showing. Written whole, then moved into place, so a reader never sees half of it. */
-export function writeState(showing: Showing): void {
+/** What shows at this moment: for `auto`, the scene that is due. */
+export function readShowing(): Showing {
+  return resolved(readState(), new Date())
+}
+
+/** Keeps what was picked. Written whole, then moved into place, so a reader never sees half of it. */
+export function writeState(kept: Kept): void {
   const path = statePath()
   mkdirSync(dirname(path), { recursive: true })
   const draft = `${path}.${process.pid}.tmp`
-  writeFileSync(draft, `${JSON.stringify(showing)}\n`)
+  writeFileSync(draft, `${JSON.stringify(kept)}\n`)
   renameSync(draft, path)
 }

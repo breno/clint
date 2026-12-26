@@ -7,6 +7,7 @@ import {
   backdropOf,
   choices,
   describe,
+  resolved,
   showingOf,
   stripOf,
   stripRowsOf,
@@ -39,6 +40,15 @@ test('every choice the picker offers is a word /clint takes', () => {
     assert.notEqual(asked(value, NOTHING), 'usage', value)
     assert.notEqual(asked(value, NOTHING), 'ask', value)
   }
+})
+
+test('auto is offered and kept as such, and what is drawn is the scene that is due', () => {
+  const kept = asked('auto', NOTHING)
+
+  assert.ok(choices().some(({ value }) => value === 'auto'))
+  assert.deepEqual(kept, { scene: 'auto', fall: 'normal' })
+  assert.deepEqual(resolved(showingOf(kept), new Date(2028, 11, 24, 12)), { scene: 'xmas', fall: 'normal' })
+  assert.deepEqual(resolved(showingOf(kept), new Date(2028, 2, 3, 22)), { scene: 'chatsubo', fall: 'normal' })
 })
 
 test('what was kept reads back as a scene, and anything else as none', () => {

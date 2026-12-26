@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 import pty from '@lydell/node-pty'
 import type { Terminal } from '@xterm/headless'
 
-import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
-import { picture, screen, terminalOf, type } from './rig.ts'
+import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { picture, screen, startingAt, terminalOf, type } from './rig.ts'
 import { writeState } from './state.ts'
 
 /**
@@ -108,7 +108,7 @@ async function until(holds: () => boolean, what: string, ms = 5000): Promise<voi
   }
 }
 
-function show(showing: Showing): void {
+function show(showing: Kept): void {
   writeState(showing)
 }
 
@@ -174,6 +174,22 @@ test('with a scene on, it falls around the program, and none of it is left behin
     assert.match(all, new RegExp(`^line ${line}$`, 'm'))
   }
   assert.match(all, /^hello there$/m)
+})
+
+test('auto changes to the scene that is due when its hour comes, with the program still running', async () => {
+  show({ scene: 'auto', fall: 'heavy' })
+  // A few seconds before the evening: it snows until then, and then it rains.
+  process.env.NODE_OPTIONS = startingAt(new Date(2028, 2, 3, 19, 59, 57))
+  const under = wrapped(['/bin/sh', '-c', 'printf "hello there\\n"; read line'])
+  delete process.env.NODE_OPTIONS
+  const isThere = (glyphs: RegExp) => () => glyphs.test(screen(under.terminal).join('\n'))
+
+  await until(isThere(/[\u2745\u2746\u273b]/), 'it snows')
+  assert.equal(isThere(/[\u2575\u2577\u2502]/)(), false)
+  await until(isThere(/[\u2575\u2577\u2502]/), 'it rains', 10_000)
+  assert.equal(isThere(/[\u2745\u2746\u273b]/)(), false)
+  under.write('\r')
+  assert.equal(await under.exit, 0)
 })
 
 test('what is typed reaches the program byte for byte: keys, the mouse, a paste, half a character', async () => {
