@@ -88,7 +88,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'chatsubo', description: saidOf('chatsubo'), argumentHint: ON_OFF }).catch(refused)
     // Started here, as work that outlives this dispatch. With no scene showing it writes nothing.
     $.clock.every(WORD_MS, () => {
-      void read($, scene).then(now =>
+      void showing($).then(now =>
         now === 'off' ? undefined : update($, beat, count => count + 1),
       )
     })
