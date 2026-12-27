@@ -74,6 +74,7 @@ export class Shadow {
   private gone = 0
   private savedAt: { normal?: number; alt?: number } = {}
   private sheetNow: Sheet | undefined
+  private tailsNow: number[] | undefined
   private avoidsCursor = false
   /**
    * Since the screen was last cleared, something was done on it that the
@@ -232,6 +233,7 @@ export class Shadow {
     this.savedAt.normal = undefined
     this.hasDoubt = false
     this.sheetNow = undefined
+    this.tailsNow = undefined
   }
 
   /**
@@ -308,6 +310,7 @@ export class Shadow {
   write(bytes: Uint8Array): boolean {
     this.hasMoved = false
     this.sheetNow = undefined
+    this.tailsNow = undefined
     this.core.writeSync(bytes)
     this.skipsSwitch = false
 
@@ -327,6 +330,7 @@ export class Shadow {
     this.areas = { normal: lost(rows), alt: lost(rows) }
     this.savedAt = {}
     this.sheetNow = undefined
+    this.tailsNow = undefined
   }
 
   /** The open cell at a place, or nothing where the cell is written, styled, or not known. */
@@ -340,6 +344,31 @@ export class Shadow {
     return cell && isOpen(cell)
       ? { bg: groundOf(cell), pen: penOf(cell), isErased: cell.getCode() === 0 }
       : undefined
+  }
+
+  /**
+   * For each row, the column from which nothing was ever written on it, up to
+   * the edge: past the edge where there is none such, or the row is not known.
+   */
+  tails(): number[] {
+    if (this.tailsNow) {
+      return this.tailsNow
+    }
+    const buffer = this.buffer.active
+    this.tailsNow = Array.from(this.area.strange, (flag, y) => {
+      const line = flag === 0 ? buffer.getLine(buffer.baseY + y) : undefined
+      // Erased from its first column, a row would no longer run on from the one above.
+      const start = line?.isWrapped ? 1 : 0
+      let x = this.columns
+      while (line && x > start && isUntouched(line.getCell(x - 1, this.cell))) {
+        x--
+      }
+
+      // A wide character that lost its second half to an erase would lose the first to this one.
+      return line && x > 0 && line.getCell(x - 1, this.cell)?.getWidth() === 2 ? x + 1 : x
+    })
+
+    return this.tailsNow
   }
 
   /** The screen for the painter. A cell reads as written unless a fall may land on it. */
@@ -669,6 +698,11 @@ function isOpen(cell: IBufferCell): boolean {
     !cell.isStrikethrough() &&
     !cell.isOverline()
   )
+}
+
+/** The cell is as it is on a screen nothing was written on. */
+function isUntouched(cell: IBufferCell | undefined): boolean {
+  return cell !== undefined && cell.getCode() === 0 && isOpen(cell) && cell.isBgDefault()
 }
 
 /** Nothing set on the cell but, at most, its background. */

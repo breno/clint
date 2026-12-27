@@ -65,6 +65,8 @@ export class Stage {
   private isUnsure = false
   /** What goes around a drawing to leave the cursor and colors as the program has them now. */
   private around = { before: '\x1b7', after: '\x1b8' }
+  /** Where the text of each row ends on the screen as it is now, if that is sure. */
+  private tails: number[] = []
   private held: Uint8Array[] = []
   private heldAt = 0
   private heldMoves = false
@@ -243,6 +245,7 @@ export class Stage {
 
   /** Notes what must go around a drawing made now. */
   private aim(): void {
+    this.tails = this.stream.hasStrange ? [] : this.shadow.tails()
     const [hide, show] = this.veil
     if (!this.leans) {
       // The terminal's own save and restore: exact, and the slot is free.
@@ -353,11 +356,12 @@ export class Stage {
     return true
   }
 
-  /** Empties every row in the terminal's own background. Clearing the screen would add to the scrollback on some. */
+  /**
+   * Empties the screen in the terminal's own background: the first row, then
+   * the rest. Clearing it whole would add to the scrollback on some.
+   */
   private emptying(): string {
-    const rows = Array.from({ length: this.shadow.rows }, (_, y) => `\x1b[${y + 1};1H\x1b[2K`)
-
-    return `\x1b[0m${rows.join('')}`
+    return `\x1b[0m\x1b[1;1H\x1b[2K${this.shadow.rows > 1 ? '\x1b[2;1H\x1b[J' : ''}`
   }
 
   /**
@@ -435,9 +439,30 @@ export class Stage {
     return strokes
   }
 
-  /** Everything painted, taken away. */
+  /**
+   * Everything painted, taken away. Past the end of the text, all of each row
+   * and of the screen is erased at once, whatever was painted there: when the
+   * window changes size, some terminals take a cell that was written and
+   * erased by itself for text, and make room for it.
+   */
   private erasing(): Stroke[] {
-    return [...this.painted].map(([at, drop]) => erased(at, drop))
+    const { columns, rows } = this.shadow
+    const { tails } = this
+    const strokes = [...this.painted]
+      .filter(([at]) => at % columns < (tails[Math.floor(at / columns)] ?? columns))
+      .map(([at, drop]) => erased(at, drop))
+    // The first row keeps to itself: some terminals take all of the screen erased for a clear.
+    const below = Math.max(1, tails.findLastIndex(tail => tail > 0) + 1)
+    for (const [y, tail] of tails.slice(0, below).entries()) {
+      if (tail < columns) {
+        strokes.push({ at: y * columns + tail, pen: '0;49', text: '\x1b[K' })
+      }
+    }
+    if (tails.length > 0 && below < rows) {
+      strokes.push({ at: below * columns, pen: '0;49', text: '\x1b[J' })
+    }
+
+    return strokes
   }
 
   /** Writes strokes in one piece, and leaves the cursor and colors as they were. */

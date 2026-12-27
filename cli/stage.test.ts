@@ -456,6 +456,42 @@ test('a resize around a shell, which does not redraw, takes the scene off, keeps
   }
 })
 
+test('the scene leaves the cells past the text as if nothing was ever in them', () => {
+  // To GNOME Terminal and foot a cell that was erased by itself still counts as text when the window changes size: one
+  // past the end of the text, or in a row below it, is only as before once the row is erased to its end, or the screen.
+  const rig = new Rig({ columns: 60, rows: 12, before: ['$ before'] })
+  rig.feed('one\r\ntwo\x1b[2;50Hfar\x1b[4;3H> ')
+  rig.settle()
+  assert.ok(rig.stage.count > 5)
+  let from = rig.written.length
+  rig.stage.show(NOTHING)
+  const wiped = rig.ours(from)
+  assert.ok(wiped.includes('\x1b[3;4H') && wiped.includes('\x1b[5;1H\x1b[J'), JSON.stringify(wiped))
+  assert.equal(wiped.match(/\x1b\[K/g)?.length, 3, 'the rows with text, and none above where the program began')
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+
+  // The end of the text is where it was before the output that has the scene wiped.
+  rig.stage.show({ scene: 'chatsubo', fall: 'heavy' })
+  rig.feed('\x1b[4;5Hmore and more')
+  rig.settle()
+  rig.feed(`\x1b[12;1H${'\n'.repeat(11)}\x1b[2J`)
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+
+  // A wide character at the end of the text stays, also one whose second half was erased.
+  rig.feed('\x1b[H\x1b[2Jwide \u4e2d\r\nhalf \u4e2d\x1b[2;7H\x1b[X\r\n')
+  rig.settle()
+  rig.stage.show(NOTHING)
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+  rig.stage.show({ scene: 'chatsubo', fall: 'heavy' })
+
+  // Terminals differ on how wide this is, and so on where its row ends: cell by cell there.
+  rig.feed('\x1b[H\x1b[2J\u26a0\ufe0f careful')
+  rig.settle()
+  from = rig.written.length
+  rig.stage.show(NOTHING)
+  assert.doesNotMatch(rig.ours(from), /\x1b\[[KJ]/)
+})
+
 test('a window dragged to a new size, in many small steps, comes to the same', () => {
   const rig = new Rig({ columns: 100, rows: 32 })
   rig.feed(SHELL)
