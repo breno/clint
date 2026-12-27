@@ -49,7 +49,7 @@ export type SceneSpec = {
   about: string
   /** What is said of it where only its drawings show: by OpenCode's picker. */
   aboutDrawings: string
-  /** The share of the window's cells its backdrop fills, for each fall. */
+  /** How full of it the window is at each fall: a share of what `count` gives, up to 1, which a storm goes past. */
   amounts: Record<Fall, number>
   backdrop: Backdrop
   /** Left out by a scene with nothing above the prompt. */

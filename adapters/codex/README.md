@@ -13,6 +13,7 @@ itself. Either works without the other.
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection |
 | `inferno` | Embers that rise, cool and go out | A bed of coals with slow heat in it |
 | `swamp` | Will-o'-the-wisps low over the water, and fireflies | Cattails and lily pads in rippling water, and now and then a pair of eyes |
+| `construct` | Green glyphs that rain down behind bright heads, and fade | One row of the same glyphs |
 
 While a turn runs, the scene's word shows beside the strip. `clint words off`
 leaves it out, and the strip and Codex's own words stay.
@@ -83,7 +84,7 @@ clint wrap codex                         run Codex with it falling around it
 
 ```
 clint scene                              what is showing, and how to switch
-clint scene <name|auto|off> [light|normal|heavy]
+clint scene <name|auto|off> [light|normal|heavy|storm]
 clint words <on|off>                     the scene's word in the footer, or none
 ```
 
@@ -101,7 +102,8 @@ restart. The scene is kept in `~/.config/clint/state.json` (under
 Antigravity CLI and Cursor/Grok Build read. Claude Code and OpenCode each keep
 their own.
 
-`light`, `normal` and `heavy` set how thick it falls. It starts at `normal`.
+`light`, `normal`, `heavy` and `storm` set how thick it falls. It starts at
+`normal`, and a storm is faster too.
 
 ### The whole screen while you are away (experimental)
 

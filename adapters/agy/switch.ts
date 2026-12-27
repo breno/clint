@@ -9,7 +9,7 @@ import { CHOICES, FALLS } from '../claude-code/hooks/scenes.ts'
  * It turns what was typed into the words `clint` takes, and leaves the
  * switching, and what to say of it, to that command.
  *
- *   node switch.ts [scene] [<a scene's name>|auto|off] [light|normal|heavy]
+ *   node switch.ts [scene] [<a scene's name>|auto|off] [light|normal|heavy|storm]
  *   node switch.ts words [on|off]
  */
 

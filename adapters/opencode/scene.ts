@@ -33,7 +33,7 @@ export function choices(): { title: string; value: string; description: string; 
     ...FALLS.map(fall => ({
       title: fall,
       value: fall,
-      description: `a ${fall} fall`,
+      description: fall === 'storm' ? 'the thickest fall, and a faster one' : `a ${fall} fall`,
       category: 'Fall',
     })),
   ]

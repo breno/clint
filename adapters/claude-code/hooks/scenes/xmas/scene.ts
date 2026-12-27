@@ -6,7 +6,7 @@ import { LIGHTS_FRAME_MS, LIGHTS_INKS, LIGHTS_ROWS, lights } from './lights.ts'
 export const xmas: SceneSpec = {
   about: 'snow, lights above the prompt, festive words',
   aboutDrawings: 'snow and a strand of lights',
-  amounts: { light: 0.15, normal: 0.28, heavy: 0.5 },
+  amounts: { light: 0.15, normal: 0.28, heavy: 0.5, storm: 7 },
   backdrop: snowing(false),
   strip: {
     rows: LIGHTS_ROWS,

@@ -11,6 +11,7 @@ a scene shows.
 | `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
 | `inferno` | A bed of coals with slow heat in it | "Abandoning all hope…" |
 | `swamp` | Cattails and lily pads in rippling water, and now and then a pair of eyes | "Wading in…" |
+| `construct` | One row of green glyphs, which light up and fade | "Tracing the signal…" |
 
 While Grok works, one of the scene's words stands beside the strip.
 `clint words off` leaves it out, and the strip and Grok's own words stay.
@@ -92,7 +93,7 @@ them, and writes `… N more` in place of the rest.
 
 ```
 /clint                                   what is showing, and how to switch
-/clint scene <name|auto|off> [light|normal|heavy]
+/clint scene <name|auto|off> [light|normal|heavy|storm]
 /clint words <on|off>                    the scene's word beside the strip, or none
 ```
 
@@ -109,9 +110,9 @@ them, and writes `… N more` in place of the rest.
 - The scene is kept in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME`
   where that is set), where `clint wrap` reads it too. `clint scene xmas` in
   another terminal changes Grok's status line the next time Grok runs it.
-- `light`, `normal` and `heavy` set how thick winter's snow falls in the status
-  line, and how thick the backdrop falls under `clint wrap`. It starts at
-  `normal`.
+- `light`, `normal`, `heavy` and `storm` set how thick the row of `winter` or
+  `construct` is in the status line, and how thick the backdrop falls under
+  `clint wrap`. It starts at `normal`.
 - The strip is drawn for a dark terminal unless the terminal says it is a light
   one in `COLORFGBG`; `CLINT_THEME=light` or `CLINT_THEME=dark` settles it
   yourself. It is in 24-bit color where `COLORTERM` is `truecolor` or `24bit`
@@ -130,9 +131,10 @@ them, and writes `… N more` in place of the rest.
 - A long line. Grok keeps 1024 characters of each line, the codes that color it
   among them, and a strand of lights changes color every few cells. So on a
   wide terminal the strip is in the 256 colors, which take about half the
-  room: the lights from about 150 columns, heavy snow from about 190. Wider
-  still, it ends early, whole to its last bulb: the lights at 198 columns, from
-  a terminal of about 210. The bar sign is short, and is never touched.
+  room: the lights from about 150 columns, heavy snow or glyphs from about 190,
+  a storm of either from about 105. Wider still, it ends early, whole to its
+  last bulb: the lights at 198 columns, from a terminal of about 210, and a
+  storm from about 180. The bar sign is short, and is never touched.
 - A command of the plugin's own. Skills go through the model and spend tokens,
   as above.
 

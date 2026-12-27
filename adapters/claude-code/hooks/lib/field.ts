@@ -10,7 +10,7 @@ export type Running = { ms: number; lift: number; isWorking: boolean; stop: () =
 export const MOST_CELLS = 60_000
 /** Under the 100,000 characters at which a drawing is unmounted. */
 const MOST_CHARACTERS = 90_000
-/** What a row and a colored cell take beside their letters, once serialized. */
+/** What a row takes beside its letters, and a run of cells of one color, once serialized. */
 const ROW_CHARACTERS = 80
 const RUN_CHARACTERS = 70
 
@@ -62,7 +62,8 @@ function sizeOf(byRow: Cell[][]): { letters: number; colors: number } {
   let colors = 0
   for (const row of byRow) {
     letters += (row.at(-1)?.x ?? 0) + 1
-    colors += row.filter(({ ink }) => ink > 0).length * RUN_CHARACTERS
+    // As `draw` has it: neighbors of one ink are one run.
+    colors += row.filter(({ ink }, index) => ink > 0 && ink !== row[index - 1]?.ink).length * RUN_CHARACTERS
   }
 
   return { letters, colors }

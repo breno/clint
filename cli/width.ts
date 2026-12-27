@@ -1,10 +1,10 @@
 /**
  * One column wide on every terminal: letters, signs, arrows, lines and blocks,
- * braille, the private icons of a patched font. Not the trigrams and the like,
+ * braille, half-width katakana, the private icons of a patched font. Not the trigrams and the like,
  * such as U+2630, which Unicode 16 made two columns wide.
  */
 const NARROW =
-  /^[ -~\u00a0-\u00ac\u00ae-\u02ff\u0370-\u0482\u048a-\u052f\u1e00-\u1fff\u2010-\u2027\u2030-\u205e\u2070-\u20bf\u2100-\u2328\u232b-\u262f\u2638-\u2689\u2690-\u2bff\ue000-\uf8ff]$/u
+  /^[ -~\u00a0-\u00ac\u00ae-\u02ff\u0370-\u0482\u048a-\u052f\u1e00-\u1fff\u2010-\u2027\u2030-\u205e\u2070-\u20bf\u2100-\u2328\u232b-\u262f\u2638-\u2689\u2690-\u2bff\ue000-\uf8ff\uff66-\uff9d]$/u
 /** Two columns wide on every terminal: Chinese, Japanese, Korean, and what is written full width among them. */
 const WIDE = /^[\u2e80-\u2fd5\u3000-\u3029\u3030-\u303e\u3041-\u3096\u309b-\u31ba\u31f0-\u3247\u3250-\u4dbf\u4e00-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff01-\uff60\uffe0-\uffe6]$/u
 /** The emoji old enough that every terminal gives them two columns. The skin tones among them join the one before. */

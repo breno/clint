@@ -3,9 +3,10 @@ import { test } from 'node:test'
 
 import { statusOf } from '../adapters/agy/strip.ts'
 import type { Cell } from '../adapters/claude-code/hooks/lib/cells.ts'
-import { FRAME_MS, backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { FRAME_MS, backdropOf, paced, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { EASE_MS, eased, lifted } from '../adapters/claude-code/hooks/lib/work.ts'
 import { FALLS, NAMES, SCENES } from '../adapters/claude-code/hooks/scenes.ts'
+import { widthOf } from './width.ts'
 
 /**
  * What every scene keeps to, whichever it is. These name no scene: they run
@@ -35,6 +36,7 @@ function sound(cells: readonly Cell[], inks: readonly string[], of: string): voi
     const where = `${of}: ${JSON.stringify(cell)}`
     assert.ok(Number.isInteger(cell.x) && Number.isInteger(cell.y), `${where} is not at a whole column and row`)
     assert.ok([...cell.glyph].length === 1 && cell.glyph.trim() !== '', `${where} is not one letter`)
+    assert.equal(widthOf(cell.glyph.codePointAt(0) ?? 0), 1, `${where} is not one column wide on every terminal`)
     assert.ok(Number.isInteger(cell.ink) && cell.ink >= 0 && cell.ink < inks.length, `${where} has no color for its ink`)
   }
 }
@@ -56,16 +58,18 @@ test('every scene has a name a person can type, and says what it is', () => {
   }
 })
 
-test('every fall is a share of the window, and a heavier one is thicker', () => {
+test('every fall but a storm is a share of the window, and a heavier one is thicker', () => {
   for (const name of NAMES) {
     const { amounts, backdrop } = SCENES[name]
     const counts = FALLS.map(fall => backdrop.count(COLUMNS, ROWS, amounts[fall]))
     const seen = FALLS.map(fall => inside(backdropOf({ scene: name, fall }, COLUMNS, ROWS, 4000, true).cells, COLUMNS, ROWS).length)
 
     assert.ok(0 < amounts.light && amounts.light <= amounts.normal && amounts.normal <= amounts.heavy && amounts.heavy <= 1, name)
+    assert.ok(amounts.heavy < amounts.storm, `${name}: a storm of ${amounts.storm}, heavy ${amounts.heavy}`)
     assert.ok(counts.every(count => Number.isInteger(count) && count >= 0), `${name}: ${counts.join(', ')}`)
     assert.ok((seen[0] ?? 0) > 0, `${name}: a light fall shows nothing`)
     assert.ok((seen[2] ?? 0) > (seen[0] ?? 0), `${name}: heavy shows ${seen[2]} cells, light ${seen[0]}`)
+    assert.ok((seen[3] ?? 0) > (seen[2] ?? 0), `${name}: a storm shows ${seen[3]} cells, heavy ${seen[2]}`)
   }
 })
 
@@ -85,7 +89,7 @@ test('a turn adds to every backdrop, and leaves what fell where it was', () => {
   }
 })
 
-test('a turn lifts a fall over a couple of seconds, lets it down as slowly, and never past the whole', () => {
+test('a turn lifts a fall over a couple of seconds, lets it down as slowly, and takes only a storm past the whole', () => {
   let lift = 0
   const seen = [lift]
   for (const isWorking of [true, false]) {
@@ -102,6 +106,13 @@ test('a turn lifts a fall over a couple of seconds, lets it down as slowly, and 
   assert.equal(lifted(0.5, 0), 0.5)
   assert.equal(lifted(0.5, 1), 0.8)
   assert.equal(lifted(0.9, 1), 1)
+  assert.equal(lifted(5, 0), 5)
+  assert.equal(lifted(5, 1), 8)
+})
+
+test('a storm moves faster than the other falls, which keep one pace', () => {
+  assert.deepEqual(FALLS.filter(fall => paced(1000, fall) !== 1000), ['storm'])
+  assert.ok(paced(1000, 'storm') > 1000)
 })
 
 test('every backdrop draws whole cells in colors it has, the same each time, and moves', () => {

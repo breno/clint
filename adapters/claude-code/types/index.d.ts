@@ -1,5 +1,5 @@
 /** How thick a scene's backdrop falls. */
-export type Fall = 'light' | 'normal' | 'heavy'
+export type Fall = 'light' | 'normal' | 'heavy' | 'storm'
 
 /** Whose words show while a turn runs: with `on` the scene's, with `off` the program's own. */
 export type Words = 'on' | 'off'

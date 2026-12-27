@@ -19,6 +19,13 @@ export const NOTHING: Showing = { scene: 'off', fall: 'normal' }
 
 /** How often a scene moves on. */
 export const FRAME_MS = 100
+/** How much faster than at the other falls a scene moves in a storm. */
+const STORM_PACE = 1.7
+
+/** How long a scene has run by its own clock, which a storm speeds up, after `ms` on the wall's. */
+export function paced(ms: number, fall: Fall): number {
+  return fall === 'storm' ? ms * STORM_PACE : ms
+}
 
 export const USAGE = `Usage: /clint scene [${CHOICES.join('|')}] [${FALLS.join('|')}]`
 
@@ -68,7 +75,7 @@ export function backdropOf(
   const amount = amounts[showing.fall]
 
   return {
-    cells: backdrop.cells(columns, rows, ms, backdrop.count(columns, rows, lifted(amount, lift)), amount),
+    cells: backdrop.cells(columns, rows, paced(ms, showing.fall), backdrop.count(columns, rows, lifted(amount, lift)), amount),
     inks: inksOf(backdrop, isDark),
   }
 }

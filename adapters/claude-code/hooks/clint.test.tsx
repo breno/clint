@@ -146,7 +146,7 @@ test('/clint says what is showing and what there is', async ($, on) => {
   for (const name of NAMES) {
     expect(text).toContain(`  ${name}: ${SCENES[name].about}`)
   }
-  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|auto|off] [light|normal|heavy]`)
+  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|auto|off] [light|normal|heavy|storm]`)
   expect(text).toContain('/clint words [on|off]')
   expect(text).not.toContain('Words:')
 
@@ -168,7 +168,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   expect((await rain.find({ type: 'Client' }))?.props.key).toBe('chatsubo')
   expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'chatsubo',
-    amount: 0.55,
+    fall: 'heavy',
     isDark: true,
     isWorking: false,
   })
@@ -182,7 +182,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   const snow = await $.ui.mount(UNDERLAY)
   expect((await snow.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'xmas',
-    amount: 0.15,
+    fall: 'light',
     isDark: true,
     isWorking: false,
   })
@@ -243,7 +243,7 @@ test('a session opens on the scene and the fall the last one left', async ($, on
   const rain = await $.ui.mount(UNDERLAY)
   expect((await rain.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'chatsubo',
-    amount: 0.55,
+    fall: 'heavy',
     isDark: true,
     isWorking: false,
   })
@@ -598,12 +598,10 @@ test('a turn thins no fall: in a window too large for more, the most that fits s
   await ui.unmount()
 })
 
-test('a heavy fall in a very large window still fits one drawing', async ($, on) => {
-  engine(on, { fall: 'heavy' })
-  await $.session.start(START)
-
-  for (const name of NAMES) {
-    await $.command.run(typed(`scene ${name}`))
+for (const name of NAMES) {
+  test(`a storm of ${name} in a very large window still fits one drawing`, async ($, on) => {
+    engine(on, { scene: name, fall: 'storm' })
+    await $.session.start(START)
     const ui = await $.ui.mount(UNDERLAY)
     await ui.resize({ columns: 500, rows: 200, in: name })
     // Seconds in, by when a band or a beam that comes and goes has come.
@@ -614,8 +612,8 @@ test('a heavy fall in a very large window still fits one drawing', async ($, on)
       await ui.advance(1000)
     }
     await ui.unmount()
-  }
-})
+  })
+}
 
 test('chatsubo lights its sign above the prompt, and the sign flickers', async ($, on) => {
   engine(on, { scene: 'chatsubo' })
@@ -708,6 +706,38 @@ test('swamp has wisps of every color over water that ripples, and eyes that come
   expect([...looked].sort()).toEqual(['', '-', '.', 'o'])
   expect(looks).toBeGreaterThan(5)
   expect(looks).toBeLessThan(41)
+})
+
+test('construct rains green glyphs, with a bright head to a trail that fades behind it', async ($, on) => {
+  engine(on, { scene: 'construct' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'construct' })
+  const first = await ui.drawn({ in: 'construct' })
+  expect(textOf(first)).toMatch(/^[\uff66-\uff9d\d ]+$/)
+  // Head to end: the end is in the row's own color.
+  expect([...colorsIn(first)].sort()).toEqual(['#0d4a22', '#14752f', '#25b84a', '#6dff8f', '#e6ffec'])
+  await ui.advance(1000)
+  expect(textOf(await ui.drawn({ in: 'construct' }))).not.toBe(textOf(first))
+  await ui.unmount()
+
+  const band = await $.ui.mount(BAND)
+  expect(await band.find({ type: 'Client' })).toBeUndefined()
+  await band.unmount()
+})
+
+test('a storm falls many times thicker than heavy', async ($, on) => {
+  engine(on, { scene: 'xmas', fall: 'heavy' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'xmas' })
+  const flakes = async () => textOf(await ui.drawn({ in: 'xmas' })).replace(/\s/g, '').length
+
+  const heavy = await flakes()
+  expect((await $.command.run(typed('storm'))).text).toBe('Scene: xmas. Fall: storm.')
+  await ui.redraw(UNDERLAY.props)
+  expect(await flakes()).toBeGreaterThan(heavy * 5)
+  await ui.unmount()
 })
 
 test('each scene gives the spinner and the finished turn its own words', async ($, on) => {

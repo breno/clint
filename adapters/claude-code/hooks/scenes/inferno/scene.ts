@@ -6,7 +6,7 @@ import { EMBER_INKS, embers, embersIn } from './embers.ts'
 export const inferno: SceneSpec = {
   about: 'rising embers, a bed of coals above the prompt, words for the way down, after Dante',
   aboutDrawings: 'rising embers and a bed of coals',
-  amounts: { light: 0.2, normal: 0.4, heavy: 0.7 },
+  amounts: { light: 0.2, normal: 0.4, heavy: 0.7, storm: 14 },
   backdrop: { count: embersIn, cells: embers, inks: EMBER_INKS.dark, lightInks: EMBER_INKS.light },
   strip: { rows: COALS_ROWS, frameMs: COALS_FRAME_MS, cells: coals, inks: COAL_INKS },
   // In the order of the poem, from its first line to its last, with some work at the furnace.

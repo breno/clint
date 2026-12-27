@@ -107,7 +107,8 @@ export function statusOf(moment: Moment): string {
   const own = band ? undefined : row
   const strip = (width: number): Strip =>
     own
-      ? { ...own(width, ms, amounts[fall], isDark), rows: 1 }
+      ? // One row holds a whole share and no more: a storm would leave no blank in it.
+        { ...own(width, ms, Math.min(1, amounts[fall]), isDark), rows: 1 }
       : { ...stripOf(scene, width, ms), rows: band?.rows ?? 0 }
   const word =
     moment.isWorking && words !== 'off' && doing.length > 0

@@ -18,5 +18,8 @@ export function eased(lift: number, isWorking: boolean, ms: number): number {
 
 /** The share of the window that falls at this lift, where the person picked `amount`. */
 export function lifted(amount: number, lift: number): number {
-  return Math.min(1, amount * (1 + MORE * lift))
+  const more = amount * (1 + MORE * lift)
+
+  // A storm is past a whole share to begin with, and has no such end.
+  return amount > 1 ? more : Math.min(1, more)
 }

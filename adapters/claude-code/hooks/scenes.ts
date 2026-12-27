@@ -1,6 +1,7 @@
 import type { Fall } from '../types'
 import type { SceneSpec } from './lib/spec.ts'
 import { chatsubo } from './scenes/chatsubo/scene.ts'
+import { construct } from './scenes/construct/scene.ts'
 import { inferno } from './scenes/inferno/scene.ts'
 import { swamp } from './scenes/swamp/scene.ts'
 import { winter } from './scenes/winter/scene.ts'
@@ -10,7 +11,7 @@ import { xmas } from './scenes/xmas/scene.ts'
  * Every scene there is, in the order they are offered. A scene is its folder
  * under `scenes/` and its line here: its name is the one it has in this list.
  */
-export const SCENES = { xmas, winter, chatsubo, inferno, swamp } satisfies Record<string, SceneSpec>
+export const SCENES = { xmas, winter, chatsubo, inferno, swamp, construct } satisfies Record<string, SceneSpec>
 
 /** A scene the person can switch to. */
 export type SceneName = keyof typeof SCENES
@@ -22,7 +23,7 @@ export type Choice = Scene | 'auto'
 
 export const NAMES = Object.keys(SCENES) as SceneName[]
 export const CHOICES: readonly Choice[] = [...NAMES, 'auto', 'off']
-export const FALLS: readonly Fall[] = ['light', 'normal', 'heavy']
+export const FALLS: readonly Fall[] = ['light', 'normal', 'heavy', 'storm']
 
 export function isFall(value: unknown): value is Fall {
   return FALLS.some(fall => fall === value)

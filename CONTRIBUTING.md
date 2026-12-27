@@ -71,9 +71,10 @@ A scene is a folder, a line and one command. Say the new one is `harbor`:
    it, how full its backdrop is at each fall, the backdrop, a strip above the
    prompt if it wants one, and its words for the spinner. `lib/spec.ts` says
    what each part is.
-   - `amounts` go up from light to heavy, and are at most 1.
+   - `amounts` go up from light to heavy, and are at most 1. A storm goes past
+     that: several times heavy, and faster.
    - A drawing is a pure function that returns the cells for a size and a
-     time. Each cell is one character, one column wide.
+     time. Each cell is one character, one column wide on every terminal.
    - A backdrop falls heavier while a turn runs: its `count` goes up a few at a
      time, and `amount` stays. So one piece more must not move the others.
    - With no strip, a `row` gives a status line one line of the scene, as

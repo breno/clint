@@ -201,7 +201,6 @@ export const register: Register = on => {
     if (now === 'off' || e.surface !== 'terminal') {
       return next(e)
     }
-    const amount = SCENES[now].amounts[await read($, fall)]
     const { Box, Client } = $.ui.resolve(e)
 
     return (
@@ -209,7 +208,7 @@ export const register: Register = on => {
         <Client
           key={await keyOf($, now)}
           module="./backdrop-client.ts"
-          props={{ scene: now, amount, isDark: await read($, isDark), isWorking: e.props.isWorking }}
+          props={{ scene: now, fall: await read($, fall), isDark: await read($, isDark), isWorking: e.props.isWorking }}
           width="100%"
           height="100%"
         />

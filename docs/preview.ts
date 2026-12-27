@@ -1,13 +1,17 @@
-import { SCENES, isSceneName } from '../adapters/claude-code/hooks/scenes.ts'
+import { SCENES, isFall, isSceneName } from '../adapters/claude-code/hooks/scenes.ts'
 import type { SceneName } from '../adapters/claude-code/hooks/scenes.ts'
 import type { Cell } from '../adapters/claude-code/hooks/lib/cells.ts'
 import { FRAME_MS, backdropOf, stripOf, stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import type { Showing } from '../adapters/claude-code/hooks/lib/showing.ts'
 
 /**
  * Draws a scene's picture in the README: a few seconds of the scene, over and
- * over, around a line that a person begins and an agent ends, as an SVG.
+ * over, around a line that a person begins and an agent ends, as an SVG. A
+ * picture is named by what a person types for it: a scene, and a storm where
+ * it is one.
  *
  *   node docs/preview.ts xmas > docs/xmas.svg
+ *   node docs/preview.ts winter storm > docs/winter-storm.svg
  *
  * The cells are the ones the scene code makes for a terminal this size, so a
  * picture changes only when its scene does.
@@ -41,19 +45,21 @@ const TYPED = '#8fb4dc'
  * raining; at the bar the sign is whole, and the static rolls by at the end of
  * the film; in the swamp a pair of eyes is about to come up.
  */
-const STARTS: Partial<Record<SceneName, number>> = {
+const STARTS: Record<string, number> = {
   xmas: 2_770_500,
   winter: 2_335_200,
   chatsubo: 73_973_100,
   inferno: 31_788_600,
   swamp: 520_283_000,
+  'winter storm': 5_429_100,
+  construct: 92_701_600,
 }
 
 /**
  * What is said in each picture: a line that suits the scene, which the person
  * begins and the agent ends, and where the line is from.
  */
-const EXCHANGES: Partial<Record<SceneName, { asked: string; reply: string; from: string }>> = {
+const EXCHANGES: Record<string, { asked: string; reply: string; from: string }> = {
   xmas: {
     asked: "'Twas the night before Christmas, when all through the house",
     reply: 'Not a creature was stirring, not even a mouse;',
@@ -63,6 +69,11 @@ const EXCHANGES: Partial<Record<SceneName, { asked: string; reply: string; from:
     asked: 'Yes, the newspapers were right:',
     reply: 'snow was general all over Ireland.',
     from: 'James Joyce, The Dead',
+  },
+  'winter storm': {
+    asked: 'Blow, winds, and crack your cheeks!',
+    reply: 'Rage! Blow!',
+    from: 'William Shakespeare, King Lear',
   },
   chatsubo: {
     asked: 'The sky above the port',
@@ -79,13 +90,19 @@ const EXCHANGES: Partial<Record<SceneName, { asked: string; reply: string; from:
     reply: 'A ghost dressed in weeds.',
     from: 'Alan Moore, Swamp Thing',
   },
+  construct: {
+    asked: 'It may well be doubted whether human ingenuity can construct an enigma',
+    reply: 'of the kind which human ingenuity may not, by proper application, resolve.',
+    from: 'Edgar Allan Poe, The Gold-Bug',
+  },
 }
 
-const [name] = process.argv.slice(2)
-const exchange = isSceneName(name) ? EXCHANGES[name] : undefined
-const start = isSceneName(name) ? STARTS[name] : undefined
-if (!isSceneName(name) || !exchange || start === undefined) {
-  console.error(`usage: node docs/preview.ts <${Object.keys(EXCHANGES).join('|')}> > docs/<scene>.svg`)
+const [name, fall = 'heavy'] = process.argv.slice(2)
+const typed = process.argv.slice(2).join(' ')
+const exchange = EXCHANGES[typed]
+const start = STARTS[typed]
+if (!isSceneName(name) || !isFall(fall) || !exchange || start === undefined) {
+  console.error(`usage: node docs/preview.ts <${Object.keys(EXCHANGES).join('|')}> > docs/<picture>.svg`)
   process.exit(1)
 }
 
@@ -113,7 +130,7 @@ function inked({ cells, inks }: { cells: Cell[]; inks: readonly string[] }, top:
 /** What stays put: how the scene is asked for, the exchange, the scene's word, and a prompt. */
 function wordsOf(name: SceneName, { asked, reply, from }: { asked: string; reply: string; from: string }): Mark[] {
   return [
-    ...written(`scene ${name}`, 1, 1, BRIGHT).map(mark => ({ ...mark, isBold: true })),
+    ...written(`scene ${typed}`, 1, 1, BRIGHT).map(mark => ({ ...mark, isBold: true })),
     ...written('>', 1, 3, FAINT),
     ...written(asked, 3, 3, TYPED),
     ...written('\u25cf', 1, 5, PLAIN),
@@ -126,15 +143,15 @@ function wordsOf(name: SceneName, { asked, reply, from }: { asked: string; reply
 }
 
 /** What moves: the scene's backdrop and its strip after `ms`, around `words`. */
-function sceneOf(name: SceneName, ms: number, words: Mark[]): Mark[] {
-  const fall = ROWS - 1 - stripRowsOf(name)
+function sceneOf(name: SceneName, fall: Showing['fall'], ms: number, words: Mark[]): Mark[] {
+  const foot = ROWS - 1 - stripRowsOf(name)
   // As in a terminal: the fall keeps two cells clear of anything written.
-  const isOpen = ({ x, y }: Cell) => y < fall && !words.some(mark => mark.y === y && Math.abs(mark.x - x) <= 2)
-  const backdrop = backdropOf({ scene: name, fall: 'heavy' }, COLUMNS, fall, ms, true)
+  const isOpen = ({ x, y }: Cell) => y < foot && !words.some(mark => mark.y === y && Math.abs(mark.x - x) <= 2)
+  const backdrop = backdropOf({ scene: name, fall }, COLUMNS, foot, ms, true)
 
   return [
     ...inked({ ...backdrop, cells: backdrop.cells.filter(isOpen) }, 0),
-    ...inked(stripOf(name, COLUMNS, ms), fall),
+    ...inked(stripOf(name, COLUMNS, ms), foot),
   ]
 }
 
@@ -161,7 +178,7 @@ const seconds = (FRAMES * FRAME_MS) / 1_000
 
 const lines = [
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14" text-anchor="middle">`,
-  `  <title>The ${name} scene</title>`,
+  `  <title>The ${typed} scene</title>`,
   '  <style>',
   `    .film { animation: film ${seconds}s steps(${FRAMES}) infinite }`,
   `    @keyframes film { to { transform: translateX(-${FRAMES * width}px) } }`,
@@ -177,7 +194,7 @@ const lines = [
 ]
 const words = wordsOf(name, exchange)
 for (let frame = 0; frame < FRAMES; frame++) {
-  const marks = sceneOf(name, start + frame * FRAME_MS, words)
+  const marks = sceneOf(name, fall, start + frame * FRAME_MS, words)
   lines.push(`        <g transform="translate(${frame * width})">${drawn(marks)}</g>`)
 }
 lines.push('      </g>', `      ${drawn(words)}`, '    </g>', '  </g>', '</svg>')

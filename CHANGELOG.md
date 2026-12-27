@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A fourth fall, `storm`: several times as thick as `heavy`, and faster, as in
+  `clint scene winter storm`.
+- A new scene, `construct`: green glyphs that rain down behind bright heads and
+  fade.
+- In a very large window, Claude Code shows more of a thick fall than it did.
 - The scenes have no shortcuts of their own any more: `/clint` is the one slash
   command clint adds. What was `/xmas` is `/clint xmas`, and `/clint off` turns
   a scene off. In OpenCode 1, pick either from the list that `/clint` opens.
@@ -67,7 +72,7 @@
   versions of Node, clint and the five programs against the oldest that work,
   what of clint is set up in each, and what the terminal answers. It only reads,
   and its lines are made to paste into a report.
-- `clint play [scene] [light|normal|heavy]` shows a scene alone in the terminal,
+- `clint play [scene] [light|normal|heavy|storm]` shows a scene alone in the terminal,
   with no agent: to try one, or to see one while writing it. Any key ends it.
 - In Claude Code, a scene takes its colors for a light theme when you pick one
   in `/theme`. It used to keep the ones for a dark theme. With the "Auto" theme

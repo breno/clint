@@ -90,12 +90,12 @@ test('a row that fits is the strip as it is drawn anywhere', () => {
 })
 
 test('no line is longer than Grok keeps, at any width', () => {
-  for (const showing of NAMES.map(scene => ({ scene, fall: 'heavy' }) as const)) {
+  for (const showing of NAMES.flatMap(scene => (['heavy', 'storm'] as const).map(fall => ({ scene, fall })))) {
     for (const isWorking of [false, true]) {
       for (const columns of [1, 39, 80, 116, 150, 151, 199, 236, 316, 500, 1000]) {
         for (const ms of [0, 4321, 1_798_000_000_000]) {
           for (const line of rowOf(at({ showing, columns, ms, isWorking })).split('\n')) {
-            const where = `${showing.scene} at ${columns} columns and ${ms} ms`
+            const where = `${showing.scene} ${showing.fall} at ${columns} columns and ${ms} ms`
 
             assert.ok(line.length <= LINE_LIMIT, where)
             assert.ok([...plain(line)].length <= columns, where)
@@ -166,7 +166,7 @@ test('the colors a strip is in stay as they are when a turn starts', () => {
   for (const showing of [XMAS, WINTER]) {
     for (let columns = 120; columns <= 280; columns += 3) {
       const [idle = '', working = ''] = [false, true].map(isWorking => rowOf(at({ showing, columns, isWorking })))
-      const where = `${showing.scene} at ${columns} columns`
+      const where = `${showing.scene} ${showing.fall} at ${columns} columns`
 
       assert.equal(/38;5;/.test(working), /38;5;/.test(idle), where)
       // One or the other, never some of each.

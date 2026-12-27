@@ -65,6 +65,9 @@ Contributions are welcome.
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection | "Jacking in", "Flatlined" |
 | `inferno` | Embers that rise, cool and go out | A bed of coals with slow heat in it | "Abandoning all hope", "Rebeheld the stars", after Dante |
 | `swamp` | Will-o'-the-wisps low over the water, and fireflies | Cattails and lily pads in rippling water, and now and then a pair of eyes | "Wading in", "Bogged down" |
+| `construct` | Green glyphs that rain down behind bright heads, and fade | Nothing | "Tracing the signal", "Deciphered" |
+
+![The construct scene: green glyphs raining down the window](docs/construct.svg)
 
 How much of a scene shows depends on the program. Where a plugin cannot draw the
 backdrop, `clint wrap` draws it from outside:
@@ -319,10 +322,14 @@ clint words off     no word by the strip; on brings it back
   December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
   changes by itself when the time comes. While `auto` is picked, `clint scene`,
   or `/clint` in Claude Code, says the rules and which scene they come to.
-- The backdrop can fall thinner or thicker: add `light` or `heavy` after the
-  scene's name, as in `/clint xmas heavy`. `normal` puts it back.
+- The backdrop can fall thinner or thicker: add `light`, `heavy` or `storm`
+  after the scene's name, as in `/clint xmas heavy`. `normal` puts it back. A
+  storm is several times as thick as `heavy`, and faster:
+
+  ![The winter scene in a storm: the window full of driving snow](docs/winter-storm.svg)
+
 - In Claude Code and OpenCode the backdrop follows the work: while a turn runs
-  it falls a good half thicker than you picked, `heavy` too, and it calms when
+  it falls a good half thicker than you picked, and it calms when
   the agent is done. Under `clint wrap` the fall stays as you picked it.
 - `words off` keeps the scene and leaves your agent its own words, as in
   "Thinking"; `words on` brings the scene's back. It stays as you set it when
@@ -346,7 +353,8 @@ clint words off     no word by the strip; on brings it back
 
 - A program running under it shows a change of scene within about a second.
 - A scene costs 1 to 3% of one processor core and 100 to 200 MB of memory on an
-  Apple M1, and a little less on an M5 Pro.
+  Apple M1, and a little less on an M5 Pro. A storm costs more, the more so the
+  larger the window: 7 to 9% on the M1 at 200 columns by 60 rows.
 
 The scene can also take the whole screen while nobody is at work, like a
 screensaver. This is experimental: it is checked on emulated terminals and was
