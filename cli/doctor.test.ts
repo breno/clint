@@ -130,7 +130,10 @@ test('programs that are there with nothing of clint’s in them', () => {
   ])
 })
 
-/** A home set up as the README says, with the clone where the installer puts it. */
+/**
+ * A home set up as the READMEs say, with the clone where the installer puts it. The two status
+ * lines name the plugin's copy, as the adapters' READMEs do; the main README names the clone's.
+ */
 const CLONE = '.local/share/clint/adapters'
 const setUp = (home: string): Record<string, string> => ({
   [`${CLONE}/opencode/package.json`]: '{}',

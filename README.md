@@ -154,7 +154,8 @@ that works.
 
 - `/plugin install clint --marketplace breno/clint` at the prompt does the
   same. Either adds the repository as a marketplace named `clint` and installs
-  the plugin for you, in every project. It needs Claude Code 2.1.331 or later.
+  the plugin for you, in every project. The plugin needs Claude Code 2.1.331
+  or later.
 - A scene has colors for a light theme, and takes them when you pick one in
   `/theme`. With the "Auto" theme, or one of your own, Claude Code does not tell
   a plugin whether it is light. If the scene is then hard to see, start it as
@@ -318,8 +319,8 @@ clint words <on|off>                     the scene's word by the strip, or none
 
 - `auto` goes by the date and the hour on your computer's clock: `xmas` from 1
   December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
-  changes by itself when the time comes. `clint scene`, or `/clint` in Claude
-  Code, says the rules and which scene they come to.
+  changes by itself when the time comes. While `auto` is picked, `clint scene`,
+  or `/clint` in Claude Code, says the rules and which scene they come to.
 - `light`, `normal` and `heavy` set how thick the backdrop falls. It starts at
   `normal`.
 - In Claude Code and OpenCode the backdrop follows the work: while a turn runs
@@ -376,13 +377,18 @@ clint is set up there, and what your terminal answers. It only reads, and
 writes "not checked" where it cannot tell for sure. Paste it into a report:
 paths in your home folder are shown as `~`.
 
+In Claude Code, a backdrop or a strip can stop while its scene is on: the
+program drops a drawing when one draw of it runs past a second, as when the
+computer stalls. Turning the scene off and on brings it back: `/xmas` twice.
+
 ## Remove
 
 - Claude Code: `claude plugin uninstall clint`, then
   `claude plugin marketplace remove clint`.
 - OpenCode: take the line out of `cli.json` or `tui.json`.
-- Antigravity CLI: `/statusline delete` in agy, then
-  `agy plugin uninstall clint` if you added the plugin.
+- Antigravity CLI: take `statusLine` out of
+  `~/.gemini/antigravity-cli/settings.json`, or type `/statusline delete` at
+  its prompt. Then `agy plugin uninstall clint` if you added the plugin.
 - Cursor/Grok Build: take the `[ui.status_line]` section out of
   `~/.grok/config.toml`, then `grok plugin uninstall clint` if you added the
   plugin.
@@ -395,50 +401,48 @@ paths in your home folder are shown as `~`.
 
 ## Security
 
-**Only the wrapper passes along what you type.** `clint wrap` runs your agent
-inside clint, so everything you type and everything the agent prints passes
-through it. That is so for Codex, for the backdrop in Antigravity CLI and Cursor/Grok
-Build, and for any other program you wrap. Use the wrapper at your own risk:
-the license gives no warranty.
+**Only the wrapper passes along what you type.** `clint wrap` runs your program
+inside clint, so everything you type and everything the program prints passes
+through it. That is so for the backdrop in Codex, Antigravity CLI and
+Cursor/Grok Build, and for any other program you wrap. Use the wrapper at your
+own risk: the license gives no warranty.
 
 Everything else stays out of that path:
 
 - **Claude Code** draws the scene itself. The plugin hands it what to draw,
-  and never sees what you type. Of your settings it looks only for the theme's name.
+  and never sees what you type. Of your settings it looks only for the theme's
+  name.
 - **OpenCode** draws it too. There the plugin reads each finished screen to
   find the blank cells, so what is on the screen passes before it, your typing
   included. It keeps none of it.
 - **The status lines** in Antigravity CLI and Cursor/Grok Build are a small
-  command that the program runs, and whose one line it shows. It never sees
+  command that the program runs, and whose output it shows. It never sees
   what you type either.
-- **The footer** in Codex is a small server that Codex runs on your machine and
-  asks for the footer. Codex tells it about the session each time: the folder,
-  the model, the usage, and the session's name, which can be the first prompt
-  you typed. It uses only the session's id and whether a turn is running, and
-  keeps nothing.
+- **The footer** in Codex is a small server that Codex runs on your machine.
+  Codex tells it about the session each time: the folder, the model, the
+  usage, and the session's name, which can be the first prompt you typed. It
+  uses only the session's id and whether a turn is running, and keeps nothing.
 
 So that nothing passing through the wrapper has anywhere to go, clint is kept
 small and closed:
 
-- **No network.** Nothing clint runs opens a connection. A test reads every
-  source file and fails on a module, a call or a tool that could, and on a new
-  file that starts a program. Only the installer fetches: this repository, and
-  the packages below.
-- **Few packages, pinned.** Only `clint wrap` has any: a pseudo-terminal and a
-  terminal emulator, pinned to exact versions by a lockfile. Nothing else
-  needs a package. The pseudo-terminal comes already built: npm's signature
-  shows it is the file that was published, but nothing signed shows that it was
-  built from the source its author gives.
+- **No network.** Nothing clint runs opens a connection.
+  [`cli/offline.test.ts`](cli/offline.test.ts) reads every source file, and
+  fails on a module, a call or a tool that could, and on a new file that
+  starts a program. Only the installer fetches: this repository, and the
+  packages below.
+- **Few packages, pinned.** Only `clint wrap` has any: a pseudo-terminal, and
+  a terminal emulator with its Unicode add-on, pinned to exact versions by a
+  lockfile. The pseudo-terminal comes already built: npm's signature shows it
+  is the file that was published, but nothing signed shows that it was built
+  from the source its author gives.
 - **Little reach.** The `clint` command writes one file,
   `~/.config/clint/state.json`, and a log only where `CLINT_DEBUG` names one.
-  Node keeps its compiled copies of clint's own files in `~/.cache/clint`
-  (under `$XDG_CACHE_HOME` where that is set), so that clint starts faster and
-  takes less memory. clint uses that folder only if it is yours and nobody
-  else can write to it, and you can delete it at any time.
-  It starts the program you wrap, a status line command you ask it to keep,
-  and `stty`. `clint doctor` starts each of the five agents it finds, to ask for
-  its version. In Claude Code and OpenCode the scene is kept in the program's
-  own settings.
+  In Claude Code and OpenCode the program keeps the scene itself. Node keeps
+  its compiled copies of clint's own files in `~/.cache/clint`, which clint
+  uses only if the folder is yours and nobody else can write to it. clint
+  starts the program you wrap, a status line command you ask it to keep, and
+  `stty`. `clint doctor` starts each agent it finds, to ask for its version.
 - **Checked on every push.** The tests run with read-only access and no
   secrets, on actions pinned to a commit. clint's packages are installed as
   locked, with their install scripts off, and checked against npm's signatures
@@ -451,13 +455,13 @@ breno@breno.org.
 
 ![The swamp scene: will-o'-the-wisps over rippling water](docs/swamp.svg)
 
-These programs ship a new version every few days. "Checked on" is where clint
-was last seen to work, in December 2026, and no promise for the version after.
-If a newer one breaks a scene, open an issue with what `clint doctor` prints. A
-weekly run on the newest versions opens one by itself when it fails, but only on
-what it can see without signing in, and the fix is still made by hand. I expect
-a real break now and then: in September 2026, OpenCode 2 stopped every plugin
-written for version 1.
+These programs ship a new version every few days. "Needs" is the version in
+which what clint draws on arrived, and the month it came out; for OpenCode 2,
+it is the first that loads the plugin. "Checked on" is where clint was last
+seen to work, in December 2026, and no promise for the version after. Expect a
+break now and then: in September 2026, OpenCode 2 stopped every plugin written
+for version 1. If a newer version breaks a scene, open an issue with what
+`clint doctor` prints.
 
 | Program | Needs | Checked on |
 | --- | --- | --- |
@@ -467,120 +471,82 @@ written for version 1.
 | Cursor/Grok Build | 1.0.7 or later (August 2026); the words need 1.0.52 (October 2026) | `grok` 2.0.25 |
 | Codex | Any for `clint wrap codex`; the footer needs 0.178.0 (December 2026) | 0.180.0 |
 
-"Needs" is the version in which what clint draws on arrived, and the month it
-came out; for OpenCode 2, it is the first that loads the plugin. For Antigravity
-CLI and Cursor/Grok Build, that version and the one before it were run by hand,
-not signed in. The second workflow below can also be started on these oldest
-versions, and makes nearly the same checks of them. `clint wrap` uses nothing of
-the program it runs, only what that program writes to the terminal.
+`clint wrap` itself needs no version: it uses nothing of the program it runs,
+only what that program writes to the terminal.
 
-- Every push runs the tests on macOS and on Linux (Ubuntu), under Node 22 and
-  24.
-- By hand, on macOS: each program above (OpenCode 1 at 1.19.4 and Codex at
-  0.166.0), the last three without signing in, and the installer, in a home
-  folder of its own.
-- By hand, on macOS: the footer in Codex 0.180.0, not signed in, on an emulated
-  terminal, for every scene and with none. A command run with `!` and a turn
-  answered by a stand-in for the model both brought the word up.
-- On every push, on Linux (Ubuntu) and macOS, a second workflow runs the
-  programs themselves, in the versions above, not signed in, on an emulated
-  terminal. At the first screen of Codex, Claude Code, Antigravity CLI and
-  Cursor/Grok Build, `clint wrap` with no scene matches the program alone, cell
-  for cell. With a scene, only blank cells change, none within two cells of
-  text. In OpenCode 1 and 2, the plugin draws the scene on the first screen
+Checked:
+
+- **The tests**, on every push to `main` and every pull request: on Linux
+  (Ubuntu) under Node 22 and 24, and on macOS under Node 24.
+- **The programs themselves**, on every push to `main`: a second workflow runs
+  them on Linux (Ubuntu) and macOS, in the versions above, not signed in, on an
+  emulated terminal. At the first screen of Codex, Claude Code, Antigravity CLI
+  and Cursor/Grok Build, `clint wrap` with no scene matches the program alone,
+  cell for cell. With a scene, only blank cells change, none within two cells
+  of text. In OpenCode 1 and 2, the plugin draws the scene on the first screen
   once it is picked, and nothing before that or with it off.
-- Once a week, the same workflow runs on the newest version of each program, so
-  that a version that breaks clint shows.
+- **Their newest versions**, once a week, in the same workflow. An issue opens
+  by itself when it fails. It sees only what shows without signing in, and the
+  fix is still made by hand. The workflow can also be started on the oldest
+  versions in the table, for nearly the same checks.
+- **By hand**, on macOS: each program above (OpenCode 1 at 1.19.4 and Codex at
+  0.166.0), the last three without signing in; the installer, in a home folder
+  of its own; and the footer in Codex 0.180.0, for every scene and with none.
 
-Not checked: the wrapper, the status lines and Codex's footer by eye on a real
-terminal, since they were checked on emulated ones; a signed-in Codex,
-Antigravity or Grok session, so no slash command there has been run through a
-model; Codex's footer on Linux; OpenCode and Cursor/Grok Build on Linux, past
-their first screens. The wrapper does not support Windows, and nothing else was
-checked there.
+Not checked:
+
+- The wrapper, the status lines and Codex's footer by eye on a real terminal:
+  they were checked on emulated ones.
+- A signed-in Codex, Antigravity CLI or Cursor/Grok Build session: so no slash
+  command there has been run through a model, nor `!` at Antigravity CLI's
+  prompt.
+- On Linux: a scene in a Claude Code session, where only the plugin's tests
+  ran; Codex's footer; and OpenCode and Cursor/Grok Build past their first
+  screens.
+- Windows: the wrapper does not support it, and nothing else was checked
+  there.
+
 [`adapters/codex/README.md`](adapters/codex/README.md),
 [`adapters/agy/README.md`](adapters/agy/README.md) and
-[`adapters/grok/README.md`](adapters/grok/README.md) say more.
+[`adapters/grok/README.md`](adapters/grok/README.md) say more on both lists.
 
 ## Add a scene
 
-Scenes are meant to be added. One is a folder: a name, a list of words for the
-spinner, and a pure function that says which cells to draw at a moment.
-[`CONTRIBUTING.md`](CONTRIBUTING.md) gives the steps. It is written for a coding
-agent, so in a clone "add a scene called harbor" is a fair thing to ask yours.
-`clint play` shows it while it is being written.
+A scene is one folder: its words for the spinner, and functions that say which
+cells to draw at a moment. [`CONTRIBUTING.md`](CONTRIBUTING.md) gives the
+steps. It is written for a coding agent, so in a clone "add a scene called
+harbor" is a fair thing to ask yours. `clint play` shows it while it is being
+written.
 
 ![The winter scene: snow that turns to rain in spells](docs/winter.svg)
 
 ## Develop
 
-Each program's adapter is a folder under `adapters/`. The `clint` command and
-the wrapper are in `cli/`.
+Everything runs under plain Node 22.18 or later, with no build step.
 
-Everything runs under plain Node, with no build step. Every scene is drawn by
-pure functions of the window's size and the time. Each scene has a folder under
-`adapters/claude-code/hooks/scenes/`: `chatsubo/street.ts` is the neon rain and
-static, `chatsubo/neon.ts` the bar sign, `xmas/lights.ts` the strand. What
-scenes share is in `adapters/claude-code/hooks/lib/`, as `weather.ts` is, the
-snow and its rain. Each returns cells, and knows nothing of the program that
-shows them. The adapters only place those cells. `node docs/preview.ts xmas >
-docs/xmas.svg` redraws a scene's picture from them.
+- The scenes are in `adapters/claude-code/hooks/scenes/`, a folder each, and
+  what they share in `adapters/claude-code/hooks/lib/`. They are in the Claude
+  Code adapter because its folder alone is what Claude Code installs as the
+  plugin. The other adapters read them from there.
+- A scene is drawn by pure functions of the window's size and the time. They
+  return cells, and know nothing of the program that shows them.
+- Each program's adapter is a folder under `adapters/`. It only places those
+  cells.
+- The `clint` command and the wrapper are in `cli/`.
 
-The Claude Code plugin is in `adapters/claude-code/`. `hooks/scenes.ts` lists
-the scenes, and `hooks/register.tsx` shows the one that is on through two
-surface modules: one draws any backdrop, the other any strip.
+To check a change, from the repository's root:
 
 ```
-claude --plugin-dir ./adapters/claude-code     run a session with it loaded from disk
-claude plugin validate ./adapters/claude-code
-claude plugin test ./adapters/claude-code
+(cd cli && npm ci --ignore-scripts && node --test)
+node --test adapters/agy/*.test.ts adapters/grok/*.test.ts adapters/codex/*.test.ts
+(cd adapters/opencode/dev && npm ci --ignore-scripts && npm run check && npm test)
+claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/claude-code
 ```
 
-The OpenCode adapter is in `adapters/opencode/`, and `tui.tsx` is its one entry
-for OpenCode 1 and 2. What checking it needs is installed under
-`adapters/opencode/dev/`, a folder of its own so that OpenCode never loads those
-copies of its libraries in place of its own.
-
-```
-cd adapters/opencode/dev
-npm ci --ignore-scripts
-npm run check                            type-check against both OpenCode APIs
-npm test
-```
-
-The `clint` command and its wrapper are in `cli/`.
-[`adapters/codex/README.md`](adapters/codex/README.md) says how they are laid
-out.
-
-```
-cd cli
-npm ci --ignore-scripts
-node --test
-```
-
-The Antigravity adapter is in `adapters/agy/`, and its manifest in
-`.antigravity-plugin/` at the repository's root.
-[`adapters/agy/README.md`](adapters/agy/README.md) says why.
-
-```
-node --test adapters/agy/*.test.ts                from the repository's root
-```
-
-The Cursor/Grok Build adapter is in `adapters/grok/`, and its manifest in
-`.grok-plugin/`. It draws with the Antigravity adapter's `strip.ts`, and adds
-what Grok does its own way.
-
-```
-node --test adapters/grok/*.test.ts               from the repository's root
-```
-
-Codex's footer is `adapters/codex/footer.ts`, and draws with that `strip.ts`
-too.
-
-```
-node --test adapters/codex/*.test.ts              from the repository's root
-```
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the rules a change is held to, and
+says where each part is. How the wrapper is laid out is in
+[`adapters/codex/README.md`](adapters/codex/README.md).
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [`LICENSE`](LICENSE).

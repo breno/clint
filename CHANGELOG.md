@@ -7,6 +7,8 @@
   turned off and on again.
 - The installer opens with the chatsubo bar sign coming on, where it runs on a
   terminal.
+- The installer ends on what to type to pick a scene: `/xmas` in a new session
+  of Claude Code or OpenCode, and `clint scene xmas` everywhere else.
 - `clint wrap` ends when its terminal is closed. It used to stay behind, doing
   nothing.
 - `clint wrap` leaves the terminal as it found it when it is sent SIGQUIT, and

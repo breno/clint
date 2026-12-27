@@ -296,7 +296,7 @@ rest only when there is a terminal to paint on.
 
 ```
 cd cli
-npm install
+npm ci --ignore-scripts
 node --test
 ```
 

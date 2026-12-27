@@ -132,6 +132,9 @@ plugin validates with `--strict`, the status line command draws the strip and
 draws nothing with the scene off, and under `clint wrap agy` the sign-in screen
 is as above.
 
+The oldest agy that the main README says is enough, and the version before it,
+were run by hand, not signed in.
+
 Not checked:
 
 - In a signed-in session: the slash commands and `!`, the word while agy

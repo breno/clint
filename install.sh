@@ -145,7 +145,7 @@ main() {
   say ''
   if has claude; then
     if claude plugin install clint --marketplace "$home" >/dev/null 2>&1; then
-      say 'Claude Code: the plugin is added. In a new session: /clint xmas'
+      say 'Claude Code: the plugin is added. In a new session, pick a scene: /xmas'
     else
       say 'Claude Code: the plugin could not be added. It needs Claude Code 2.1.331 or later. To try again:'
       say "  claude plugin install clint --marketplace $home"
@@ -153,6 +153,7 @@ main() {
   fi
   if has opencode; then
     say "OpenCode: name this folder in its config, as README.md says under OpenCode: $home/adapters/opencode"
+    say '  Then, in a new session, pick a scene: /xmas'
   fi
   if has agy; then
     say 'Antigravity CLI: start it as `clint wrap agy`. For the strip, set its status line command,'
@@ -169,7 +170,8 @@ main() {
   say 'Any other program: clint wrap <command>'
   say ''
   say 'A session that is already open does not have clint: start your agent again.'
-  say 'Nothing shows until you pick a scene: clint scene xmas. `clint scene` lists them all.'
+  say 'Nothing shows until you pick a scene. Where no line above says how: clint scene xmas'
+  say '`clint scene` lists them all.'
 }
 
 main "$@"

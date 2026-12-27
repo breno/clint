@@ -4,10 +4,28 @@ clint draws animated scenes in terminal coding agents. `README.md` says what it
 does and how to install it. This file says how to change it, and is written so
 that a coding agent can follow it.
 
+## Where things are
+
+- `adapters/claude-code/` is the Claude Code plugin, and holds the scenes.
+  `hooks/scenes.ts` lists them, and `hooks/register.tsx` shows the one that is
+  on through two surface modules: `hooks/backdrop-client.ts` draws any
+  backdrop, and `hooks/strip-client.ts` any strip.
+- `adapters/opencode/` is the OpenCode adapter, and `tui.tsx` is its one entry
+  for OpenCode 1 and 2. What checking it needs is installed under
+  `adapters/opencode/dev/`, a folder of its own so that OpenCode never loads
+  those copies of its libraries in place of its own.
+- `adapters/agy/` is the Antigravity CLI adapter, and `adapters/grok/` the
+  Cursor/Grok Build one. For those two programs the plugin is the whole
+  repository, so their manifests are at its root, in `.antigravity-plugin/` and
+  `.grok-plugin/`. The README in each adapter's folder says why.
+- `adapters/agy/strip.ts` draws a scene as lines of colored text. Both status
+  lines use it, and so does Codex's footer, `adapters/codex/footer.ts`.
+- `cli/` is the `clint` command and the wrapper.
+  [`adapters/codex/README.md`](adapters/codex/README.md) says how it is laid
+  out.
+
 ## Rules
 
-- Each program's adapter is a folder under `adapters/`. The `clint` command and
-  the wrapper are in `cli/`.
 - Plain Node 22.18 or later, and no build step. Imports keep the `.ts` on, and
   only TypeScript that can be erased is used: no enums, no parameter
   properties.
@@ -32,12 +50,18 @@ that a coding agent can follow it.
 
 ## Check a change
 
+From the repository's root:
+
 ```
-cd cli && npm ci --ignore-scripts && node --test
-node --test adapters/agy/*.test.ts adapters/grok/*.test.ts adapters/codex/*.test.ts     from the root
-cd adapters/opencode/dev && npm ci --ignore-scripts && npm run check && npm test
+(cd cli && npm ci --ignore-scripts && node --test)
+node --test adapters/agy/*.test.ts adapters/grok/*.test.ts adapters/codex/*.test.ts
+(cd adapters/opencode/dev && npm ci --ignore-scripts && npm run check && npm test)
 claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/claude-code
 ```
+
+- `npm run check` type-checks the OpenCode adapter against both OpenCode APIs.
+- `claude --plugin-dir ./adapters/claude-code` runs a Claude Code session with
+  the plugin loaded from disk.
 
 ## Add a scene
 

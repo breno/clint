@@ -167,6 +167,9 @@ the plugin validates, the status line command draws the strip and draws nothing
 with the scene off, and under `clint wrap grok` the sign-in screen is as above,
 with no key pressed.
 
+The oldest `grok` that the main README says is enough, and the version before
+it, were run by hand, not signed in.
+
 Not checked:
 
 - The slash commands themselves, which need a model: that it runs the one
