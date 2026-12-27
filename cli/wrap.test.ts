@@ -338,6 +338,32 @@ test('the program’s terminal follows the window’s size', async () => {
   assert.deepEqual(screen(under.terminal).filter(row => row !== ''), ['now 70x20'])
 })
 
+test('around a program that does not redraw, the scene goes on after a resize, and keys like an answer go through', async () => {
+  show({ scene: 'chatsubo', fall: 'heavy' })
+  const program = `process.stdin.setRawMode(true)
+    process.stdout.write('\\x1b[2J\\x1b[Hone\\r\\ntwo\\r\\n> ')
+    process.stdin.on('data', bytes => {
+      if (bytes.includes('q')) process.exit(0)
+      process.stdout.write('<' + bytes.toString('hex') + '>')
+    })`
+  const under = wrapped([process.execPath, '-e', program], 60, 16, false)
+  await until(() => under.raw().includes(PROBE), 'the wrapper asks')
+  // It says where the cursor is, and never its color.
+  under.write('\x1b[1;1R')
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene shows')
+  const written = under.raw().length
+  under.resize(50, 12)
+  await until(() => under.raw().slice(written).includes('two'), 'the screen is written again, with no output to wake it')
+  await until(() => dropsOn(under.terminal).count > 3, 'the scene is back')
+  assert.deepEqual(screen(under.terminal).slice(0, 3).map(row => row.replace(/[^\w>].*/, '')), ['one', 'two', '>'])
+
+  // Alt with a bracket, and a digit, in one piece.
+  under.write('\x1b]1')
+  await until(() => under.raw().includes('<1b5d31>'), 'the program hears the keys')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+})
+
 test('Ctrl-C is the program’s: it ends it, and the wrapper exits as the program did', async () => {
   show({ scene: 'chatsubo', fall: 'heavy' })
   const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hbusy\\n"; exec sleep 30'])

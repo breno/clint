@@ -506,6 +506,9 @@ Not checked:
 - The status lines and Codex's footer by eye on a real terminal: they were
   checked on emulated ones.
 - On macOS, terminals other than Terminal and Ghostty.
+- By eye, what `clint wrap` does around a shell once a window has been dragged
+  to a new size: that was changed after the terminals above were seen, and
+  checked on an emulated one.
 - A signed-in Codex, Antigravity CLI or Cursor/Grok Build session: so no slash
   command there has been run through a model, nor `!` at Antigravity CLI's
   prompt.

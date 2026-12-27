@@ -138,13 +138,7 @@ export async function session(path: string, args: string[]): Promise<number> {
    * paste. The library takes them so, though it only says it takes text.
    */
   const send = (bytes: Buffer) => child.write(bytes as unknown as string)
-  // The answers to the second time of asking may be late as well.
-  const own = withoutLate({ ...(other ?? probed), isDark }, other !== undefined, () => stage.stream.isColorAsked())
-  const typed = (received: Buffer) => {
-    const bytes = own(received)
-    if (bytes.length === 0) {
-      return
-    }
+  const pass = (bytes: Buffer) => {
     if (stage.stream.tellsFocus) {
       // The terminal says so when the window goes to the background; anything else means it is back.
       const isFocused = bytes.toString('latin1') !== FOCUS_OUT
@@ -155,6 +149,8 @@ export async function session(path: string, args: string[]): Promise<number> {
       send(passed)
     }
   }
+  // The answers to the second time of asking may be late as well.
+  const typed = withoutLate({ ...(other ?? probed), isDark }, pass, other !== undefined, () => stage.stream.isColorAsked())
   // What came in during the wait goes first. It may end in an answer cut short.
   typed(other ? Buffer.concat([probed.typed, other.typed]) : probed.typed)
   stdin.on('data', typed)

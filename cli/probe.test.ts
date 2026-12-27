@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 
 import { isDarkTheme } from '../adapters/claude-code/hooks/lib/theme.ts'
-import { answersIn, isDarkBy, withoutLate } from './probe.ts'
+import { CUT_MS, answersIn, isDarkBy, withoutLate } from './probe.ts'
 
 test('a terminal’s answers say where the cursor is and whether its background is dark', () => {
   const dark = answersIn(Buffer.from('\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\\x1b[12;1R'))
@@ -38,11 +38,22 @@ test('what was typed meanwhile is kept for the program, byte for byte', () => {
 
 const [COLOR, CURSOR] = ['\x1b]11;rgb:1010/1010/2020\x1b\\', '\x1b[12;1R']
 
+/** Hands in one piece, where this came in time, and says what of it the program gets at once. */
+function sifter(first: string, asked = 0, isOfOther = false): (piece: string) => string {
+  let got = ''
+  const own = withoutLate(answersIn(Buffer.from(first)), bytes => (got += bytes.toString('latin1')), isOfOther, () => asked-- > 0)
+
+  return piece => {
+    got = ''
+    own(Buffer.from(piece, 'latin1'))
+
+    return got
+  }
+}
+
 /** What of these pieces the program gets, where this came in time and the program asked for the color so many times. */
 function sifted(first: string, pieces: string[], asked = 0, isOfOther = false): string[] {
-  const own = withoutLate(answersIn(Buffer.from(first)), isOfOther, () => asked-- > 0)
-
-  return pieces.map(piece => own(Buffer.from(piece, 'latin1')).toString('latin1'))
+  return pieces.map(sifter(first, asked, isOfOther))
 }
 
 test('an answer that comes late is taken out of what is typed, in whatever order, and the next of its kind is not', () => {
@@ -95,8 +106,7 @@ test('whether the terminal was on its other screen is heard, in time or late, an
 })
 
 test('a late answer that comes in pieces is taken out whole, and a key is not held back', () => {
-  const own = withoutLate(answersIn(Buffer.alloc(0)))
-  const sift = (piece: string): string => own(Buffer.from(piece, 'latin1')).toString('latin1')
+  const sift = sifter('')
 
   assert.deepEqual(['a\x1b]11;rgb:10', '10/1010/2020\x1b', '\\b'].map(sift), ['a', '', 'b'])
   // Escape, Alt with a bracket, an arrow, F5, the mouse.
@@ -110,6 +120,42 @@ test('a late answer that comes in pieces is taken out whole, and a key is not he
   for (let at = 3; at < COLOR.length; at++) {
     assert.deepEqual(sifted(CURSOR, [`a${COLOR.slice(0, at)}`, `${COLOR.slice(at)}b`]), ['a', 'b'], `cut at ${at}`)
   }
+})
+
+test('keys that look like the start of an answer wait a moment and no longer, on a terminal that never answers', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    for (const start of ['\x1b]1', '\x1b[1', '\x1b[?1']) {
+      let got = ''
+      const own = withoutLate({}, bytes => (got += bytes.toString('latin1')), true)
+      own(Buffer.from(start))
+      assert.equal(got, '')
+      mock.timers.tick(CUT_MS)
+      assert.equal(got, start)
+      own(Buffer.from('a'))
+      assert.equal(got, `${start}a`)
+      // An answer that comes after is known all the same.
+      own(Buffer.from(`${COLOR}b`))
+      assert.equal(got, `${start}ab`)
+    }
+  } finally {
+    mock.timers.reset()
+  }
+  // What no answer begins with does not wait at all.
+  for (const keys of ['\x1b]12', '\x1b]1x', '\x1b]11;?', '\x1b[?2', '\x1b[1;2;3', '\x1b[12345']) {
+    assert.deepEqual(sifted('', [keys]), [keys])
+  }
+})
+
+test('what is pasted reaches the program whole, though it says what a terminal would answer', () => {
+  const paste = `\x1b[200~a ${COLOR} b${CURSOR}\x1b]1\x1b[201~`
+  assert.deepEqual(sifted('', [`x${paste}y`]), [`x${paste}y`])
+  for (let at = 1; at < paste.length; at++) {
+    assert.equal(sifted('', [paste.slice(0, at), paste.slice(at), ' ']).join(''), `${paste} `, `cut at ${at}`)
+  }
+  assert.equal(sifted(CURSOR, [...paste]).join(''), paste)
+  // Around it an answer is still taken out.
+  assert.deepEqual(sifted(CURSOR, [`x${paste}`, `${COLOR}y`]), [`x${paste}`, 'y'])
 })
 
 test('dark or light: what is asked for, then what the terminal said, then what it set, then dark', () => {

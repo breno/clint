@@ -191,14 +191,14 @@ export class Shadow {
     return true
   }
 
-  /** Every row of the screen is known, and where the cursor is. */
+  /** Every row of the screen is known. */
   get isKnown(): boolean {
-    return this.area.isCursorKnown && !this.area.strange.includes(1)
+    return !this.area.strange.includes(1)
   }
 
   /** Every row of the screen is known, and nothing on it is in doubt. */
   get isWhole(): boolean {
-    return !this.hasDoubt && !this.area.strange.includes(1)
+    return !this.hasDoubt && this.isKnown
   }
 
   /** What sets the scroll region again, which sends the cursor home. Empty where it is the whole screen. */
@@ -288,7 +288,7 @@ export class Shadow {
           pen = own
         }
         text += chars || '\x1b[X'
-        there = chars !== '' && chars <= '~' ? x + 1 : -1
+        there = /^[ -~]$/.test(chars) ? x + 1 : -1
       }
     }
 

@@ -270,6 +270,15 @@ test('F3 with Shift held is not taken for where the cursor is, unless it may be 
   assert.deepEqual(heard('\x1b[4;9H\x1b[u\x1b[6n', key), [true])
 })
 
+test('written again, what follows a character terminals give different widths is sent to its place', () => {
+  for (const wide of ['1\ufe0f\u20e3', '\u26a0\ufe0f']) {
+    const shadow = new Shadow(40, 4, { row: 0, column: 0 })
+    shadow.write(Buffer.from(`${wide} abc`))
+    const text = shadow.repaint(false) ?? ''
+    assert.ok(text.split(wide)[1]?.startsWith('\x1b[1;'), JSON.stringify(text))
+  }
+})
+
 test('a full row keeps the cursor past its end as the window grows', () => {
   const shadow = new Shadow(20, 6, { row: 0, column: 0 })
   shadow.write(Buffer.from('x'.repeat(20)))

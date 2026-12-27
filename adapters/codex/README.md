@@ -164,8 +164,9 @@ drawn faint, in the terminal's own color.
   beside it, and never under the cursor.
 - Before anything that can move what is on the screen (a scroll, a clear, a
   line inserted, the other screen) the scene is taken away, so none of it is
-  carried into the scrollback, but for a window that changes size. It comes back once the screen has been still
-  for a third of a second, or a second if it keeps moving.
+  carried into the scrollback, but for a window that changes size. It comes
+  back once the screen has been still for a third of a second, or a second if
+  it keeps moving.
 - It never writes in the middle of one of Codex's sequences, nor inside a
   frame Codex has open. The cursor, the colors and a wrap owed at the right
   edge are left as Codex had them.
@@ -203,17 +204,19 @@ drawn faint, in the terminal's own color.
 
 - **A window that changes size.** The terminal moves what is on it before the
   wrapper hears, drops included. Codex, `vim` and `less` draw themselves again.
-  Around a shell the wrapper writes the screen again itself, and the scene
-  carries on. The scrollback may keep a copy of the screen with bits of the
-  scene in it, and links on the screen are lost.
+  Around a shell the wrapper writes the screen again itself, a third of a
+  second after the window has stopped changing, and the scene carries on. The
+  scrollback may keep a copy of the screen with bits of the scene in it, and
+  links on the screen are lost.
 - **Ctrl-Z.** Codex cannot be suspended under the wrapper. It redraws and
   carries on.
 - **`kill -9`.** If the wrapper itself is killed that way, it cannot put the
   terminal back as it was, and what you type may not show: type `reset` and
   press Enter.
 - **Pictures.** While a program has a picture on the screen (Codex's `/pets`
-  draws one), the scene rests until the screen is cleared, since the cells
-  cannot say what a picture covers.
+  draws one), the scene rests until that screen is cleared, since the cells
+  cannot say what a picture covers. Nor does the wrapper then write the screen
+  again after a change of size.
 - **A selection.** Text selected with the mouse in the terminal may lose its
   highlight when a drop is painted near it.
 - **A cursor restored that was never saved.** A program that restores the
@@ -224,9 +227,11 @@ drawn faint, in the terminal's own color.
   The answers do not reach Codex and nothing shows. A terminal that answers
   neither costs a second, once, and the scene then waits for the program to
   clear the screen. An answer that comes later than that, as over a slow
-  connection, is dropped too, in whatever order they come: the first answer to each question is the
-  wrapper's, and any after it goes to the program, which may have asked the
-  same. With `clint idle` set there is one more: the wrapper goes to the
+  connection, is dropped too, in whatever order they come: the first answer to
+  each question is the wrapper's, and any after it goes to the program, which
+  may have asked the same. Until then, keys that look like the start of an
+  answer (Alt with a bracket, and a digit right after) wait a seventh of a
+  second. With `clint idle` set there is one more: the wrapper goes to the
   terminal's second screen and back, and asks whether it was there and where the
   cursor is.
 - **A slow line.** A scene is 3 to 24 kilobytes a second of drawing in a

@@ -49,17 +49,30 @@ export function answersIn(received: Buffer): Probed {
 
 /** An answer, and the start of one with the rest still to come. Any shorter, that could be a key held with Alt. */
 type Kind = { whole: RegExp; cut: RegExp }
-const COLOR: Kind = { whole: BACKGROUND, cut: /\x1b\]1[\w;:/]{0,30}\x1b?$/ }
-const OTHER: Kind = { whole: THERE, cut: /\x1b\[\?(?:1[\d;]{0,5}\$?)?$/ }
-const PLACE: Kind = { whole: CURSOR, cut: /\x1b\[\d[\d;]{0,10}$/ }
+const COLOR: Kind = { whole: BACKGROUND, cut: startOf('\\x1b\\]1', '1;rgb', 'a?(?::[\\da-f/]{0,20}\\x1b?)?') }
+const OTHER: Kind = { whole: THERE, cut: startOf('\\x1b\\[\\?', '1049;', '(?:\\d\\$?)?') }
+const PLACE: Kind = { whole: CURSOR, cut: startOf('\\x1b\\[\\d{1,4}', ';', '\\d{0,4}') }
+
+/** Matches a text that ends in `head`, then as much of `middle` as has come, and once that is all there, `rest`. */
+function startOf(head: string, middle: string, rest: string): RegExp {
+  return new RegExp(`${head}${[...middle].reduceRight((more, next) => `(?:${next}${more})?`, rest)}$`, 'i')
+}
 
 /**
- * Takes the answers that come after the wait out of what is typed. The program
- * may ask the same things itself, and those answers are its own: a terminal
- * answers a question as often as it is asked, so the first answer to each is
- * the one still owed here, however late. Which question is answered first is
- * another matter: GNU screen says at once where its cursor is, and passes the
- * color on when the terminal around it has told.
+ * How long the start of an answer waits for the rest. It may be typed: Alt
+ * with a bracket and a digit, in one piece. A terminal sends its answer whole.
+ */
+export const CUT_MS = 150
+const [PASTE, PASTED] = ['\x1b[200~', '\x1b[201~']
+
+/**
+ * Takes the answers that come after the wait out of what is typed, and hands
+ * the rest to `pass`. The program may ask the same things itself, and those
+ * answers are its own: a terminal answers a question as often as it is asked,
+ * so the first answer to each is the one still owed here, however late. Which
+ * question is answered first is another matter: GNU screen says at once where
+ * its cursor is, and passes the color on when the terminal around it has told.
+ * What is pasted is nobody's answer, whatever it says.
  *
  * A terminal may also never answer the wrapper about the color, and answer the
  * program later on. `isAsked` says, once for each time the program asked, that
@@ -68,24 +81,30 @@ const PLACE: Kind = { whole: CURSOR, cut: /\x1b\[\d[\d;]{0,10}$/ }
  */
 export function withoutLate(
   { at, isDark, wasThere }: Omit<Probed, 'typed'>,
+  pass: (bytes: Buffer) => void,
   isOfOther = false,
   isAsked: () => boolean = () => false,
-): (bytes: Buffer) => Buffer {
+): (bytes: Buffer) => void {
   const owed = new Set<Kind>([
     ...(at === undefined ? [PLACE] : []),
     ...(isDark === undefined ? [COLOR] : []),
     ...(isOfOther && wasThere === undefined ? [OTHER] : []),
   ])
   let cut = ''
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  let isPasting = false
+  /** The last of what came before, which may hold the first part of a paste's mark. */
+  let before = ''
 
-  return bytes => {
-    if (owed.size === 0) {
-      return bytes
+  const send = (text: string) => {
+    if (text !== '') {
+      pass(Buffer.from(text, 'latin1'))
     }
-    let text = cut + bytes.toString('latin1')
-    cut = ''
+  }
+  const sift = (text: string): string => {
+    let rest = text
     for (const kind of [...owed]) {
-      text = text.replace(new RegExp(kind.whole, `${kind.whole.flags}g`), answer => {
+      rest = rest.replace(new RegExp(kind.whole, `${kind.whole.flags}g`), answer => {
         if (!owed.has(kind) || (kind === COLOR && isAsked())) {
           return answer
         }
@@ -94,11 +113,46 @@ export function withoutLate(
         return ''
       })
     }
-    for (const kind of owed) {
-      cut ||= kind.cut.exec(text)?.[0] ?? ''
-    }
 
-    return Buffer.from(text.slice(0, text.length - cut.length), 'latin1')
+    return rest
+  }
+
+  return bytes => {
+    if (owed.size === 0 && cut === '') {
+      if (bytes.length > 0) {
+        pass(bytes)
+      }
+
+      return
+    }
+    clearTimeout(waiting)
+    let text = cut + bytes.toString('latin1')
+    let passed = ''
+    while (text !== '') {
+      const mark = (before + text).indexOf(isPasting ? PASTED : PASTE)
+      const end = mark < 0 ? text.length : mark + PASTE.length - before.length
+      const piece = text.slice(0, end)
+      passed += isPasting ? piece : sift(piece)
+      before = mark < 0 ? (before + piece).slice(1 - PASTE.length) : ''
+      isPasting = mark < 0 ? isPasting : !isPasting
+      text = text.slice(end)
+    }
+    cut = ''
+    for (const kind of isPasting ? [] : owed) {
+      cut ||= kind.cut.exec(passed)?.[0] ?? ''
+    }
+    if (cut !== '') {
+      passed = passed.slice(0, -cut.length)
+      before = ''
+      waiting = setTimeout(() => {
+        const held = cut
+        cut = ''
+        before = held.slice(1 - PASTE.length)
+        send(held)
+      }, CUT_MS)
+      waiting.unref()
+    }
+    send(passed)
   }
 }
 

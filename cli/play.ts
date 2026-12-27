@@ -109,12 +109,7 @@ export async function play(words: string[]): Promise<number> {
   stdin.setRawMode(true)
   const probed = await probe(stdin, stdout, PROBE_MS)
 
-  const own = withoutLate(probed)
-  const typed = (bytes: Buffer) => {
-    if (own(bytes).length > 0) {
-      end(0)
-    }
-  }
+  const typed = withoutLate(probed, () => end(0))
   typed(probed.typed)
   stdin.on('data', typed)
   stdin.resume()

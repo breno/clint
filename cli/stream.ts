@@ -27,8 +27,8 @@ export class Stream {
   isAlt = false
   /** A hyperlink is open: whatever is printed joins it. */
   isLinked = false
-  /** The program drew a picture; what it covers cannot be read from the cells. */
-  hasImages = false
+  /** The program drew a picture on a screen; what it covers cannot be read from the cells. */
+  private readonly images = { normal: false, alt: false }
   /** Left and right margins are on. */
   hasMargins = false
   /** The program saved or restored the cursor itself, on each screen. */
@@ -55,12 +55,7 @@ export class Stream {
   private otherKeys = false
   private moves = false
 
-  /**
-   * Something is on the alternate screen that cannot be written again from
-   * what an emulator keeps of it: a link, an underline of another style, a
-   * character terminals give different widths, a sequence not known here.
-   */
-  hasStrange = false
+  private readonly strange = { normal: false, alt: false }
   /** How many times the program asked for the background color, less the times it was told. */
   private colorAsks = 0
   /** The cursor was sent to a place since the last character that may have left it elsewhere on some terminals. */
@@ -137,6 +132,28 @@ export class Stream {
 
   private get screen(): 'normal' | 'alt' {
     return this.isAlt ? 'alt' : 'normal'
+  }
+
+  /** There is a picture on the screen; the other one may have its own. */
+  get hasImages(): boolean {
+    return this.images[this.screen]
+  }
+
+  private set hasImages(has: boolean) {
+    this.images[this.screen] = has
+  }
+
+  /**
+   * Something is on the screen that cannot be written again from what an
+   * emulator keeps of it: a link, an underline of another style, a character
+   * terminals give different widths, a sequence not known here.
+   */
+  get hasStrange(): boolean {
+    return this.strange[this.screen]
+  }
+
+  private set hasStrange(has: boolean) {
+    this.strange[this.screen] = has
   }
 
   /**
@@ -226,7 +243,7 @@ export class Stream {
     this.hasStrange ||= this.sgr.hasLines || (isMoved && this.sgr.hasGround)
   }
 
-  /** The alternate screen was emptied: what is on it from here on is what is written from here on. */
+  /** The screen was emptied: what is on it from here on is what is written from here on. */
   private emptied(): void {
     this.hasStrange = !this.isPlaced || this.isLinked || !this.sgr.isKept
   }
@@ -485,12 +502,15 @@ export class Stream {
       case 1047:
       case 1049:
         this.moves = true
+        this.isLost ||= mode === 1049 && isOn && this.isAlt
+        this.isAlt = isOn
+        this.altMode = mode
         if (mode === 1049 && isOn) {
           // It saves the cursor as it leaves the main screen, and finds the other one empty.
           this.isLent = true
           this.keep('normal')
           this.emptied()
-          this.isLost ||= this.isAlt
+          this.hasImages = false
         } else if (mode === 1049) {
           // And restores it on the way back. Not every terminal brings the colors back with it.
           const was = this.sgr.replay()
@@ -504,9 +524,6 @@ export class Stream {
         }
         // By the older two, terminals differ on what is there.
         this.hasStrange ||= isOn && mode !== 1049
-        this.isAlt = isOn
-        this.altMode = mode
-        this.hasImages = false
         break
       case 1048:
         if (isOn) {
@@ -716,7 +733,10 @@ export class Stream {
     this.isSynced = false
     this.isAlt = false
     this.isLinked = false
-    this.hasImages = false
+    this.images.normal = false
+    this.images.alt = false
+    this.strange.normal = false
+    this.strange.alt = false
     this.hasMargins = false
     this.saved.normal = false
     this.saved.alt = false
@@ -729,7 +749,6 @@ export class Stream {
     this.keptLinks.alt = undefined
     this.keptPlaces.normal = undefined
     this.keptPlaces.alt = undefined
-    this.hasStrange = false
     this.isPlaced = true
     this.isLost ||= wasAlt
     this.sgr = new Sgr()

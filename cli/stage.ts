@@ -33,6 +33,8 @@ export const HOLD_MS = 16
 const REST_MS = 300
 const LONG_REST_MS = 1000
 const CALM_MS = 2000
+/** How long the window has to keep its size before the main screen is written again: one that is dragged changes at every step. */
+export const SIZED_MS = 300
 /** How long the scene moves once it has the whole screen. Then it holds still, which costs nothing. */
 export const STILL_MS = 5 * 60_000
 
@@ -86,6 +88,10 @@ export class Stage {
    * how many of the terminal's rows go up into the scrollback first.
    */
   private mending: number | undefined
+  /** When the window last changed size. */
+  private sizedAt = -Infinity
+  /** Paint was on the main screen as the window changed size, and is wherever the terminal moved it. */
+  private isLittered = false
   /** Something failed in here: from then on the program's output only passes through. */
   private isBroken = false
   /** What it was that failed, for whoever asks. */
@@ -119,6 +125,8 @@ export class Stage {
   /** The program wrote this. */
   feed(bytes: Uint8Array, now: number): void {
     if (this.isBroken) {
+      // What the program sets and asks still counts, for its keys and for the way out.
+      this.stream.scan(bytes)
       this.options.write(bytes, false)
 
       return
@@ -273,6 +281,7 @@ export class Stage {
     }
     this.quietSince ??= now
     try {
+      this.mend(now)
       if (this.cover || this.takes(now)) {
         this.fill(now)
 
@@ -547,11 +556,12 @@ export class Stage {
    * The window changed size. The terminal has already moved what was on it,
    * paint included, to places only it knows, so the paint is given up for
    * lost. A program with the whole screen redraws it, and nothing is painted
-   * until it has. The main screen is written again here, since a shell never
-   * does that. A screen the scene had whole is given back first, at the size
-   * it has now.
+   * until it has. A shell never does that, so the main screen is written again
+   * once the size has settled. A screen the scene had whole is given back
+   * first, at the size it has now.
    */
   resize(columns: number, rows: number, now: number): void {
+    this.isLittered ||= this.painted.size > 0 && !this.cover && !this.shadow.isAlt
     this.painted.clear()
     if (this.held.length > 0) {
       this.pass(now)
@@ -560,51 +570,55 @@ export class Stage {
     try {
       const { shadow } = this
       if (this.mending !== undefined) {
-        this.mending = Math.min(rows, this.mending + Math.max(0, rows - shadow.rows))
+        // By a second change of width a terminal may have folded rows, joined them, and brought back others.
+        this.mending = columns === shadow.columns ? Math.min(rows, this.mending + Math.max(0, rows - shadow.rows)) : rows
       } else if (this.showing.scene !== 'off') {
         this.mending = shadow.foreignAt(columns, rows)
       }
       shadow.resize(columns, rows)
+      this.sizedAt = now
       if (this.cover) {
         const { isOther } = this.cover
         const own = isOther ? `\x1b[?1049l${this.stream.sgr.replay()}` : `${shadow.repaint() ?? ''}${this.placing()}`
         this.cover.back = `${this.emptying()}${own}`
         this.clear()
       }
-      this.mend(now)
     } catch (error) {
       this.fail(new Uint8Array(), error)
     }
   }
 
   /**
-   * Writes the main screen again after the window changed size, as soon as the
-   * terminal is free for it. To a terminal the paint was text like any other:
-   * it folded it into new rows, and pushed the program's away to make room. So
-   * the whole screen is written from the emulator, which never had any paint.
+   * Writes the main screen again after the window changed size, once it has
+   * kept that size for a while and the terminal is free for it. To a terminal
+   * the paint was text like any other: it folded it into new rows, and pushed
+   * the program's away to make room. So the whole screen is written from the emulator, which never had any paint.
    * Every place is given by row and column: the terminal has nothing to be
    * asked. Rows it may hold and the emulator does not go up into the
    * scrollback first, and so are not lost.
    */
   private mend(now: number): void {
     const { shadow, stream, mending } = this
-    if (mending === undefined || shadow.isAlt || stream.isAlt) {
+    if (this.isBroken || mending === undefined || shadow.isAlt || stream.isAlt) {
       return
     }
-    if (shadow.isKnown) {
-      // The program has cleared it meanwhile.
+    if (shadow.isKnown || (this.showing.scene === 'off' && !this.isLittered)) {
+      // The program has cleared it meanwhile, or there is no scene any more, nor anything left of it.
       this.mending = undefined
+      this.isLittered = false
 
       return
     }
-    if (!this.isPlain || stream.hasImages || shadow.region !== '') {
+    if (now < this.sizedAt + SIZED_MS || !this.isPlain || stream.hasImages || shadow.region !== '') {
       return
     }
     const [hide, show] = this.veil
-    const up = `\x1b[0m\x1b[r\x1b[${shadow.rows};1H${'\n'.repeat(mending)}`
+    // What the emulator cannot hold, or not surely in its place, goes up with the rest.
+    const up = `\x1b[0m\x1b[r\x1b[${shadow.rows};1H${'\n'.repeat(stream.hasStrange ? shadow.rows : mending)}`
     const own = `${shadow.repaint(false) ?? ''}${this.placing()}`
     this.painted.clear()
     this.mending = undefined
+    this.isLittered = false
     this.options.write(`\x1b[?2026h${hide}${up}${this.emptying()}${own}${show}\x1b[?2026l`, true)
     shadow.matched()
     this.rest(now)
@@ -625,6 +639,10 @@ export class Stage {
     if (this.painted.size > 0) {
       this.draw(this.erasing())
       this.painted.clear()
+    }
+    if (this.isLittered) {
+      // What the window moved as it changed size has to go too, settled or not.
+      this.mend(this.sizedAt + SIZED_MS)
     }
   }
 }
