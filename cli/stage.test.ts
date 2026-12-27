@@ -677,6 +677,35 @@ test('a drop goes in the color that an erase from the last cell of the screen le
   }
 })
 
+test('a last cell is not printed again where terminals may have printed it in different character sets', () => {
+  // Seed 90800 came to this: a letter at the end of a full row turned into a line.
+  const full = 'x'.repeat(40)
+  const cases = {
+    'after the other screen': `\x1b[?1049h\x1b(0\x1b[?1049l\x0f${full}`,
+    'after a cursor restored': `\x1b7\x1b(0\x1b8\x0f${full}`,
+    'with the plain set chosen since': `\x1b7\x1b(0\x1b8\x0f${full}\x1b(B`,
+    'one character from another set': `\x1b*0${full.slice(1)}\x1bNx`,
+  }
+  for (const [what, said] of Object.entries(cases)) {
+    const rig = new Rig()
+    rig.feed(`\x1b[H\x1b[2J${said}`)
+    rig.settle()
+    rig.tick()
+    assert.doesNotMatch(rig.ours(), /[x\u2502]\x1b/, what)
+    assert.equal(rig.stage.count, 0, what)
+    // The program goes on in a set of its own choice, and the scene is back.
+    rig.feed('\x1b(B\x0f\r\n')
+    rig.settle()
+    assert.ok(rig.stage.count > 0, what)
+    rig.stage.clear()
+    assert.deepEqual(apart(rig.real, rig.bare), [], what)
+  }
+  const plain = new Rig()
+  plain.feed(`\x1b[H\x1b[2J${full}`)
+  plain.settle()
+  assert.match(plain.ours(), /x\x1b\[0m/, 'and is where they all print it the same')
+})
+
 test('nothing the stage writes sets more than sixteen numbers of color in one sequence', () => {
   const pen = '\x1b[1;2;3;5;8;7;9;53;38;2;1;2;3;48;2;4;5;6m'
   const cases = {

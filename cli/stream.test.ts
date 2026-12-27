@@ -138,6 +138,34 @@ test('it knows what a drawing must put back: colors, a link, a character set', (
   assert.equal(stream.isCharsetPlain, true)
 })
 
+test('a character set that terminals do not agree on is not taken for the plain one, until the program chooses', () => {
+  const isPlain = (text: string) => streamOf(text).isCharsetPlain
+  // With the cursor some bring back every set, some the one in use, and some none.
+  for (const unsure of [
+    '\x1b7\x1b(0\x1b8',
+    '\x1b7\x1b(0\x1b8\x0f',
+    '\x1b(0\x1b7\x1b(B\x1b8',
+    '\x1b)0\x1b7\x0e\x1b8',
+    '\x1b)0\x1b7\x0e\x0f\x1b)B\x1b8\x0e',
+    // Some keep to the set that came back until the program shifts, though it makes the first one plain.
+    '\x1b(0\x1b7\x0e\x1b8\x1b(B',
+    '\x1b[?1049h\x1b(0\x1b[?1049l',
+    '\x1b[?1048h\x1b(0\x1b[?1048l',
+    // To some, choosing UTF-8 also goes back to the first set, and makes it the plain one.
+    '\x0e\x1b%G\x1b(0',
+    // A set with a longer name, which some do not know; and one character from another.
+    '\x1b(%5',
+    '\x1b*0\x1bN',
+  ]) {
+    assert.equal(isPlain(unsure), false, JSON.stringify(unsure))
+    assert.equal(isPlain(`${unsure}x\x1b(B\x1b)B\x0f`), true, `${JSON.stringify(unsure)}, then chosen`)
+  }
+  // What was the same as it was saved is the same on all of them, and so is what no text is printed in.
+  for (const sure of ['\x1b7\x1b(0\x1b(B\x1b8', '\x0e\x1b7\x0f\x0e\x1b8', '\x1b[?1049h\x1b(B\x1b)0\x1b[?1049l', '\x1b7\x1b(0\x1b8\x1b[!p']) {
+    assert.equal(isPlain(sure), true, JSON.stringify(sure))
+  }
+})
+
 test('the colors come back with a cursor the program restores', () => {
   const stream = streamOf('\x1b[31m\x1b7\x1b[0;44m')
   assert.equal(stream.sgr.replay(), '\x1b[0;44m')

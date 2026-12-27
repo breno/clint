@@ -40,9 +40,12 @@ export class Stream {
   private readonly kept: { normal?: Sgr; alt?: Sgr } = {}
   private readonly keptLinks: { normal?: boolean; alt?: boolean } = {}
   /** The character set each of G0 to G3 holds, and the one in use. */
+  /** The four character sets, `B` for the plain one, and which is in use; `UNSURE` and nothing where terminals differ. */
   private sets = ['B', 'B', 'B', 'B']
-  private shift = 0
-  private readonly keptSets: { normal?: [string[], number]; alt?: [string[], number] } = {}
+  private shift: number | undefined = 0
+  /** The next character alone comes from another set. */
+  private isShiftedOnce = false
+  private readonly keptSets: { normal?: [string[], number | undefined]; alt?: [string[], number | undefined] } = {}
   /** The private modes the program has on, for putting a terminal right after it died. */
   readonly modes = new Set<number>()
   /** How the program entered the alternate screen. */
@@ -90,9 +93,15 @@ export class Stream {
     return this.saved.normal || this.saved.alt || this.isLent
   }
 
-  /** Text printed now would come out as plain ASCII, not in another character set. */
+  /** Text printed now would come out as plain ASCII on every terminal, not in another character set. */
   get isCharsetPlain(): boolean {
-    return this.sets[this.shift] === 'B'
+    return this.charset === 'B' && !this.isShiftedOnce
+  }
+
+  /** The character set in use. */
+  private get charset(): string {
+    // While it is not sure which that is, choosing one of the four settles nothing: some keep to what came back.
+    return this.shift === undefined ? UNSURE : (this.sets[this.shift] ?? UNSURE)
   }
 
   /** The other screen is entered and left the one way that every terminal with one knows. */
@@ -162,12 +171,13 @@ export class Stream {
   }
 
   private print(byte: number): void {
-    // A character printed in a link could not be printed again just like it.
-    this.isJustPrinted = !this.isLinked && byte !== 0x7f
-    const set = this.sets[this.shift]
     // The lines of the graphics set are the same everywhere. A character cut short is not.
+    const isCharsetKnown = (this.charset === 'B' || this.charset === '0') && !this.isShiftedOnce
+    this.isShiftedOnce = false
+    // A character printed in a link, or in nobody knows which set, could not be printed again just like it.
+    this.isJustPrinted = !this.isLinked && byte !== 0x7f && (isCharsetKnown || byte >= 0x80)
     const isCut = this.owed > 0 && (byte < 0x80 || byte >= 0xc0)
-    if (isCut || (set !== 'B' && set !== '0') || byte === 0x7f || byte >= 0xf5) {
+    if (isCut || !isCharsetKnown || byte === 0x7f || byte >= 0xf5) {
       this.strayed()
     }
     if (byte < 0x80) {
@@ -320,6 +330,7 @@ export class Stream {
       // One character from another set.
       case 'N':
       case 'O':
+        this.isShiftedOnce = true
         this.hasStrange = true
         break
       default:
@@ -337,11 +348,26 @@ export class Stream {
     } else if (wide >= 0) {
       this.sets[wide + 1] = `96${final}`
     } else if (intermediates !== ' ' && intermediates !== '%') {
+      // Among them the sets with a longer name, which some terminals do not know.
+      const longer = '()*+'.indexOf(intermediates.charAt(0))
+      if (longer >= 0) {
+        this.sets[longer] = UNSURE
+      }
       this.moves = true
       this.hasStrange = true
-    } else if (intermediates === '%' && final !== 'G') {
-      this.strayed()
+    } else if (intermediates === '%') {
+      // To some, choosing UTF-8 or not also sets the first of the four, and goes back to it.
+      this.unsettle(['B', ...this.sets.slice(1)], 0)
+      if (final !== 'G') {
+        this.strayed()
+      }
     }
+  }
+
+  /** On some terminals the character sets are now these, and on some they are as they were: only what is the same is sure. */
+  private unsettle(sets: string[], shift: number | undefined): void {
+    this.sets = this.sets.map((set, at) => (set === sets[at] ? set : UNSURE))
+    this.shift = this.shift === shift ? shift : undefined
   }
 
   private inCsi(byte: number): void {
@@ -654,7 +680,7 @@ export class Stream {
     this.recall(this.screen)
   }
 
-  /** The colors and character sets come back as they were when the cursor was saved on a screen. */
+  /** The colors come back as they were when the cursor was saved on a screen, and on some terminals the character sets. */
   private recall(screen: 'normal' | 'alt'): void {
     const was = this.sgr
     this.sgr = this.kept[screen]?.copy() ?? new Sgr()
@@ -665,8 +691,7 @@ export class Stream {
     this.isLinked = isLinked
     const [sets, shift] = this.keptSets[screen] ?? [['B', 'B', 'B', 'B'], 0]
     this.isLost ||= this.shift !== shift || this.sets.some((set, at) => set !== sets[at])
-    this.sets = [...sets]
-    this.shift = shift
+    this.unsettle(sets, shift)
     this.isPlaced = this.keptPlaces[screen] ?? false
     this.hasStrange ||= isLinked || !this.sgr.isKept
   }
@@ -758,6 +783,8 @@ const OSC = 4
 const APC = 5
 const TEXT = 6
 
+/** A character set that is one thing on some terminals and another on others. */
+const UNSURE = '?'
 /** As much of a sequence's parameters, or of a string's start, as is kept. */
 const LONGEST = 64
 
