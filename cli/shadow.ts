@@ -190,9 +190,14 @@ export class Shadow {
     return true
   }
 
-  /** Every row of the screen is known. */
+  /** Every row of the screen is known, and where the cursor is. */
+  get isKnown(): boolean {
+    return this.area.isCursorKnown && !this.area.strange.includes(1)
+  }
+
+  /** Every row of the screen is known, and nothing on it is in doubt. */
   get isWhole(): boolean {
-    return !this.hasDoubt && this.area.strange.every(flag => flag === 0)
+    return !this.hasDoubt && !this.area.strange.includes(1)
   }
 
   /** What sets the scroll region again, which sends the cursor home. Empty where it is the whole screen. */
@@ -203,22 +208,52 @@ export class Shadow {
   }
 
   /**
+   * How many rows at the top of the terminal's main screen may hold something
+   * this does not, once the window has a new size: the rows it brought back
+   * from the scrollback as it grew, or all of them where some are not known or
+   * text runs on, which terminals fold and join in ways of their own. Nothing
+   * where it is not known how the two compare. To be asked before `resize`.
+   */
+  foreignAt(columns: number, rows: number): number | undefined {
+    const { isCursorKnown, strange } = this.areas.normal
+    if (!isCursorKnown) {
+      return undefined
+    }
+    const isFolded = Array.from({ length: this.rows }, (_, y) => this.buffer.normal.getLine(y)).some(
+      line => line?.isWrapped || line?.translateToString(true, columns) !== '',
+    )
+
+    return strange.includes(1) || (columns !== this.columns && isFolded) ? rows : Math.max(0, rows - this.rows)
+  }
+
+  /** The terminal's main screen was written again from this one, which it now matches. Its rows may have moved up for it. */
+  matched(): void {
+    this.areas.normal = found(this.rows)
+    this.savedAt.normal = undefined
+    this.hasDoubt = false
+    this.sheetNow = undefined
+  }
+
+  /**
    * What writes the whole screen again on one that was erased: every cell as
    * it is, a blank that was written and one that never was told apart. Nothing
    * where a cell cannot be made again just so: one of several characters, what
-   * is left of a wide one, a row that runs on from the one above.
+   * is left of a wide one, a row that runs on from the one above. Where it need
+   * not be `isExact`, those are written as nearly as can be.
    */
-  repaint(): string | undefined {
+  repaint(isExact = true): string | undefined {
     const buffer = this.buffer.active
     let text = ''
     let pen = ''
+    /** The column the terminal's cursor is in, where that is certain. */
+    let there = -1
     for (let y = 0; y < this.rows; y++) {
       const line = buffer.getLine(buffer.baseY + y)
-      if (!line || line.isWrapped) {
+      if (!line || (isExact && line.isWrapped)) {
         return undefined
       }
-      /** The column the terminal's cursor is in, where that is certain. */
-      let there = -1
+      // From the end of a full row the text runs on by itself, and the terminal knows the two for one line.
+      there = line.isWrapped && there === this.columns && this.terminal.modes.wraparoundMode ? 0 : -1
       for (let x = 0; x < this.columns; x++) {
         const start = x
         const cell = line.getCell(x, this.cell)
@@ -228,19 +263,22 @@ export class Shadow {
         const [chars, width] = [cell.getChars(), cell.getWidth()]
         const own = settingOf([`0${linesOf(cell)}${cell.isUnderline() ? ';4' : ''}`, penOf(cell)])
         if (chars === '') {
-          if (width !== 1 || own !== `\x1b[0;${groundOf(cell)}m`) {
+          if (isExact && (width !== 1 || own !== `\x1b[0;${groundOf(cell)}m`)) {
             return undefined
           }
-          if (groundOf(cell) === '49') {
+          if (width === 0 || groundOf(cell) === '49') {
             continue
           }
         } else if (width === 2 && x === this.columns - 1) {
           // The window shrank over the middle of it.
           continue
-        } else if ([...chars].length !== 1 || (width === 2 && line.getCell(++x, this.cell)?.getWidth() !== 0)) {
-          return undefined
+        } else if ((width === 2 && line.getCell(++x, this.cell)?.getWidth() !== 0) || [...chars].length !== 1) {
+          if (isExact) {
+            return undefined
+          }
         }
-        if (there !== start) {
+        // Only a character goes on to the next row by itself: an erase there would take the end of the full one.
+        if (there !== start || (start === 0 && chars === '')) {
           text += `\x1b[${y + 1};${start + 1}H`
         }
         if (own !== pen) {
@@ -278,7 +316,14 @@ export class Shadow {
 
   /** The window changed size: the terminal has moved its text in ways this cannot follow. */
   resize(columns: number, rows: number): void {
+    // Text that runs on folds into more rows. With no room above for them this emulator loses count of its rows, and
+    // of the one the cursor is in, and falls over later on.
+    const { x } = this.core.buffer
+    this.terminal.options.scrollback = this.rows * Math.ceil(this.columns / columns)
+    // Given the room, it brings a cursor past the end of a full row back onto it.
+    this.core.buffer.x = x
     this.terminal.resize(columns, rows)
+    this.terminal.options.scrollback = 0
     this.areas = { normal: lost(rows), alt: lost(rows) }
     this.savedAt = {}
     this.sheetNow = undefined

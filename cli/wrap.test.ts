@@ -304,7 +304,8 @@ test('the program’s terminal follows the window’s size', async () => {
   // The program redraws at the new size, and the scene comes back around it.
   await until(() => /now 70x20/.test(screen(under.terminal).join('\n')), 'the program hears of the new size')
   assert.equal(await under.exit, 0)
-  assert.doesNotMatch(everything(under.terminal), DROPS)
+  // The rows a terminal may have brought back as it grew went up into the scrollback, as they were.
+  assert.deepEqual(screen(under.terminal).filter(row => row !== ''), ['now 70x20'])
 })
 
 test('Ctrl-C is the program’s: it ends it, and the wrapper exits as the program did', async () => {

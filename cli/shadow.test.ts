@@ -269,3 +269,36 @@ test('F3 with Shift held is not taken for where the cursor is, unless it may be 
   assert.deepEqual(heard('\x1b[4;8r\x1b[?6h\x1b[1;2H\x1b[6n', key), [true])
   assert.deepEqual(heard('\x1b[4;9H\x1b[u\x1b[6n', key), [true])
 })
+
+test('a full row keeps the cursor past its end as the window grows', () => {
+  const shadow = new Shadow(20, 6, { row: 0, column: 0 })
+  shadow.write(Buffer.from('x'.repeat(20)))
+  shadow.resize(30, 6)
+  assert.deepEqual([shadow.cursor.x, shadow.cursor.y], [20, 0])
+})
+
+test('after any number of resizes it still has every row of the window, and each only once', () => {
+  // Left to itself, the emulator comes to have too few rows as it folds and joins them, and throws at a line feed.
+  let state = 7
+  const roll = (below: number): number => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+
+    return Math.floor((state / 4294967296) * below)
+  }
+  for (let run = 0; run < 30; run++) {
+    const shadow = new Shadow(80, 24, { row: 0, column: 0 })
+    for (let step = 0; step < 30; step++) {
+      for (let line = roll(12); line > 0; line--) {
+        shadow.write(Buffer.from(`${'w'.repeat(roll(2) * roll(200))}\r\n`))
+      }
+      shadow.write(Buffer.from(`box ${step}$ `))
+      const [columns, rows] = [20 + roll(80), 5 + roll(30)]
+      shadow.resize(columns, rows)
+      // As a shell does when it hears of it.
+      shadow.write(Buffer.from(`\r\x1b[Kbox ${step}$ `))
+      const where = `run ${run}, step ${step}, ${columns} by ${rows}`
+      assert.equal(shadow.text()[shadow.cursor.y], `box ${step}$ `, where)
+      assert.equal(shadow.text().filter(row => row === `box ${step}$ `).length, 1, where)
+    }
+  }
+})

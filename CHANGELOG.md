@@ -5,6 +5,8 @@
 - The scenes have no shortcuts of their own any more: `/clint` is the one slash
   command clint adds. What was `/xmas` is `/clint xmas`, and `/clint off` turns
   a scene off. In OpenCode 1, pick either from the list that `/clint` opens.
+- Under `clint wrap`, a window that changes size around a plain shell no longer
+  keeps bits of the scene, loses text from the screen, or stops the scene.
 - In Claude Code, a backdrop or strip that the program stopped drawing, as it
   does when the computer stalls for a second, comes back when the scene is
   turned off and on again.

@@ -399,7 +399,7 @@ test('a cell the program writes again on another background is put back with the
   }
 })
 
-test('after a resize nothing is painted until the program has cleared the screen', () => {
+test('after a resize nothing is painted on the other screen until the program has cleared it', () => {
   const rig = fullScreen()
   rig.settle()
   const from = rig.written.length
@@ -413,6 +413,136 @@ test('after a resize nothing is painted until the program has cleared the screen
   rig.feed('\x1b[H\x1b[2J\x1b[2;3Hredrawn')
   rig.settle()
   assert.ok(rig.stage.count > 0)
+})
+
+/** What a shell leaves after `clear; seq 12`: rows to read, a prompt, and room below. */
+const SHELL = `\x1b[H\x1b[2J${Array.from({ length: 12 }, (_, row) => `${row + 1}\r\n`).join('')}\x1b[32mbox\x1b[0m$ `
+const SHOWN = [...Array.from({ length: 12 }, (_, row) => String(row + 1)), 'box$']
+
+/** The text on a terminal's screen, without the empty rows below it. */
+function shown(rig: Rig): string[] {
+  const rows = screen(rig.real).map(row => row.trimEnd())
+
+  return rows.slice(0, rows.findLastIndex(row => row !== '') + 1)
+}
+
+/** All the text a terminal holds, scrollback first. */
+function held(rig: Rig): string {
+  const buffer = rig.real.buffer.active
+
+  return Array.from({ length: buffer.length }, (_, y) => buffer.getLine(y)?.translateToString(true) ?? '').join('\n')
+}
+
+test('a resize around a shell, which does not redraw, takes the scene off, keeps the text in place, and the scene goes on', () => {
+  const sizes = { smaller: [70, 19], narrower: [70, 32], lower: [100, 19], larger: [120, 40], wider: [120, 32], higher: [100, 40] } as const
+  for (const [what, [columns, rows]] of Object.entries(sizes)) {
+    const rig = new Rig({ columns: 100, rows: 32, before: ['$ before'] })
+    rig.feed(SHELL)
+    rig.settle()
+    // There, and as large as before.
+    for (const [c, r] of [[columns, rows], [100, 32]] as const) {
+      assert.ok(rig.stage.count > 10, `${what}: ${rig.stage.count} drops`)
+      rig.resize(c, r)
+      assert.deepEqual(shown(rig), SHOWN, `${what}, at ${c} by ${r}`)
+      const { cursorX, cursorY } = rig.real.buffer.active
+      assert.deepEqual([cursorX, cursorY], [5, 12], what)
+      rig.settle()
+    }
+    assert.ok(rig.stage.count > 10, `${what}: the scene goes on`)
+    rig.feed('ls\r\nfile\r\n')
+    rig.stage.show(NOTHING)
+    assert.deepEqual(shown(rig), [...SHOWN.slice(0, -1), 'box$ ls', 'file'], what)
+    assert.equal(rig.theirs(), bytesOf(`${SHELL}ls\r\nfile\r\n`), what)
+  }
+})
+
+test('a window dragged to a new size, in many small steps, comes to the same', () => {
+  const rig = new Rig({ columns: 100, rows: 32 })
+  rig.feed(SHELL)
+  rig.settle()
+  for (let step = 1; step <= 40; step++) {
+    const by = step <= 20 ? step : 40 - step
+    rig.resize(100 - 2 * by, 32 - Math.floor(by / 2))
+    rig.tick(20)
+    assert.deepEqual(shown(rig), SHOWN, `step ${step}`)
+  }
+  rig.settle()
+  assert.ok(rig.stage.count > 10)
+})
+
+test('what the terminal holds that is not the program\u2019s, or that nobody here knows, is never lost to a resize', () => {
+  // The terminal brings rows back from the scrollback as it grows, and joins rows that ran on as it widens.
+  const before = Array.from({ length: 50 }, (_, row) => `$ before ${row} ${'.'.repeat(row)}`)
+  for (const said of ['hello\r\n$ ', `\x1b[H\x1b[2J${'long '.repeat(40)}\r\n$ `, `${'long '.repeat(90)}\r\n$ `]) {
+    for (const sizes of [[[60, 20]], [[60, 6]], [[25, 10]], [[25, 6], [60, 20], [30, 14]], [[40, 20], [40, 24]]] as const) {
+      const rig = new Rig({ before })
+      rig.feed(said)
+      rig.settle()
+      // What a clear of the screen takes away is the program's doing.
+      const kept = before.filter(row => held(rig).replaceAll('\n', '').includes(row))
+      for (const [columns, rows] of sizes) {
+        rig.resize(columns, rows)
+        rig.settle()
+      }
+      rig.stage.clear()
+      const all = held(rig).replaceAll('\n', '')
+      assert.deepEqual(kept.filter(row => !all.includes(row)), [], `${JSON.stringify(said.slice(0, 20))} at ${sizes.join(' then ')}`)
+      assert.match(all, /(hello|long )\$ *$/)
+    }
+  }
+})
+
+test('text that runs on, in colors, wide or of several parts, is there after a resize as it was', () => {
+  const rig = new Rig()
+  const lines = ['\x1b[1;31mred\x1b[0m and \x1b[44m blue \x1b[0m', 'x'.repeat(55), '\u4e2d\u6587 \u26a0\ufe0f cafe\u0301', '\x1b[7mreverse\x1b[0m \x1b[4mline\x1b[0m']
+  rig.feed(`\x1b[H\x1b[2J${lines.join('\r\n')}\r\n$ `)
+  rig.settle()
+  rig.resize(48, 12)
+  assert.deepEqual(screen(rig.real), screen(rig.bare))
+  assert.deepEqual(picture(rig.real).slice(-13), picture(rig.bare).slice(-13).map(row => row.replace(/\d+ rows above/, `${rig.real.buffer.active.baseY} rows above`)))
+  // The rows still run on: a terminal that widens joins them.
+  for (const terminal of [rig.real, rig.bare]) {
+    terminal.resize(70, 12)
+  }
+  assert.ok(shown(rig).includes('x'.repeat(55)))
+})
+
+test('a resize in the middle of a sequence or a block waits for its end, and one behind the other screen for the way back', () => {
+  const cases: Record<string, [string, string]> = {
+    'a block': [BEGIN, END],
+    'a sequence': ['\x1b[', '0m'],
+    'the other screen': [`${ALT}a menu`, '\x1b[?1049l\x1b[0m'],
+  }
+  for (const [what, [start, end]] of Object.entries(cases)) {
+    const rig = new Rig({ columns: 100, rows: 32 })
+    rig.feed(SHELL)
+    rig.settle()
+    rig.feed(start)
+    if (what === 'the other screen') {
+      rig.settle()
+    }
+    const from = rig.written.length
+    rig.resize(70, 19)
+    assert.equal(rig.ours(from), '', what)
+    rig.feed(end)
+    assert.deepEqual(shown(rig), SHOWN, what)
+    rig.settle()
+    assert.ok(rig.stage.count > 5, what)
+    rig.stage.clear()
+    assert.deepEqual(shown(rig), SHOWN, what)
+  }
+})
+
+test('with no scene, a resize is the terminal\u2019s and the program\u2019s alone', () => {
+  const rig = new Rig({ scene: NOTHING, before: ['$ before'] })
+  rig.feed(SHELL)
+  rig.resize(30, 8)
+  rig.settle()
+  rig.resize(60, 20)
+  rig.settle()
+
+  assert.equal(rig.ours(), '')
+  assert.deepEqual(apart(rig.real, rig.bare), [])
 })
 
 test('the scene rests in the background, and comes back with the focus', () => {
@@ -519,14 +649,12 @@ test('a cursor saved where nobody knows it is, and restored, is left where the t
 
   const resized = new Rig({ before: ['long ago '.repeat(9), '$ run'] })
   resized.feed('hello\x1b7')
-  for (const terminal of [resized.real, resized.bare]) {
-    terminal.resize(20, 10)
-  }
-  resized.stage.resize(20, 10, resized.now)
+  resized.resize(20, 10)
   resized.feed('\x1b[H\x1b[J\x1b8')
+  const where = picture(resized.real).at(-1)
   resized.settle()
   resized.tick()
-  assert.equal(picture(resized.real).at(-1), picture(resized.bare).at(-1))
+  assert.equal(picture(resized.real).at(-1), where)
   assert.equal(resized.stage.count, 0)
 })
 
@@ -879,15 +1007,24 @@ test('a window that changes size gets the screen back at its new size', () => {
       const rig = idling(`${start}hello\r\n${'long '.repeat(7)}\r\n\x1b[1;36m> `)
       assert.equal(rig.stage.isCovered, true)
 
-      rig.real.resize(columns, rows)
-      rig.bare.resize(columns, rows)
-      rig.stage.resize(columns, rows, rig.now)
+      const where = `${columns} by ${rows}`
+      rig.resize(columns, rows)
 
       assert.equal(rig.stage.isCovered, false)
-      assert.deepEqual(apart(rig.real, rig.bare), [], `${columns} by ${rows}`)
+      if (start === ALT) {
+        assert.deepEqual(apart(rig.real, rig.bare), [], where)
+      } else {
+        // Written again from what the program wrote; what was there before it is in the scrollback.
+        const all = held(rig).replaceAll('\n', '')
+        for (const said of ['$ before', 'long ago '.repeat(6).trimEnd(), '$ run', 'hello', 'long '.repeat(7).trimEnd()]) {
+          assert.ok(all.includes(said), `${where}: ${said}`)
+        }
+        assert.equal(shown(rig).at(-1), '>', where)
+        assert.equal(rig.real.buffer.active.cursorX, 2, where)
+      }
       rig.tick(IDLE_MS * 2)
       rig.tick(IDLE_MS * 2)
-      assert.equal(rig.stage.isCovered, false, 'nobody knows what is on it until the program has cleared it')
+      assert.equal(rig.stage.isCovered, start !== ALT, 'nobody knows what is on the other screen until the program has cleared it')
     }
   }
 })
@@ -1050,7 +1187,7 @@ test('whatever a program writes, and however the scene gives the screen back, it
     const rig = new Rig({ columns, rows, before: seed % 3 === 0 ? [] : ['$ before', '$ run'] })
     rig.stage.idleAfter(IDLE_MS)
     const write = writer(roll, columns, rows)
-    let draw = drawer(roll, columns, rows)
+    const draw = drawer(roll, columns, rows)
     let said = ''
     let isSpoiled = false
     for (let step = 0; step < 100; step++) {
@@ -1097,20 +1234,26 @@ test('whatever a program writes, and however the scene gives the screen back, it
         rig.stage.focus(false)
         rig.stage.focus(true)
       } else if (end === 3 && roll() < 0.3) {
+        const wasWide = columns
         ;[columns, rows] = [24 + Math.floor(roll() * 30), 6 + Math.floor(roll() * 10)]
-        rig.real.resize(columns, rows)
-        rig.bare.resize(columns, rows)
-        rig.stage.resize(columns, rows, rig.now)
-        draw = drawer(roll, columns, rows)
+        // Another size in any case.
+        columns += columns === wasWide ? 1 : 0
+        const isAlt = rig.bare.buffer.active.type === 'alternate'
+        rig.resize(columns, rows)
+        assert.equal(rig.stage.isCovered, false)
+        // A window that shrinks over the middle of a wide character leaves this emulator a half, which nothing can write.
+        const odd = apart(rig.real, rig.bare).filter(place => !/ not \S+ 2 /.test(place))
+        assert.deepEqual(isAlt ? odd : [], [], `${where}: given back at another size`)
+        // The main screen is written again there, or on the way back to it: another test looks at that.
+        isSpoiled = true
+        break
       } else {
         assert.equal(rig.stage.isCovered, true)
         rig.stage.stir()
         assert.equal(rig.stage.isCovered, false)
       }
       assert.equal(rig.stage.isCovered, false)
-      // A window that shrinks over the middle of a wide character leaves this emulator a half, which nothing can write.
-      const odd = apart(rig.real, rig.bare).filter(place => !(end === 3 && / not \S+ 2 /.test(place)))
-      assert.deepEqual(odd, [], `${where}: given back by way ${end}`)
+      assert.deepEqual(apart(rig.real, rig.bare), [], `${where}: given back by way ${end}`)
     }
     if (!isSpoiled) {
       rig.stage.clear()
@@ -1124,4 +1267,59 @@ test('whatever a program writes, and however the scene gives the screen back, it
 
   const seeds = LAST - FIRST + 1
   assert.ok(taken.normal > seeds * 3 && taken.alternate > seeds * 3, `taken ${JSON.stringify(taken)} times`)
+})
+
+test('whatever a program writes, and however the window changes, the main screen holds what the program wrote', () => {
+  let [checked, painted] = [0, 0]
+  for (let seed = FIRST; seed <= LAST; seed++) {
+    const roll = dice(seed)
+    let [columns, rows] = [24 + Math.floor(roll() * 30), 6 + Math.floor(roll() * 10)]
+    const rig = new Rig({ columns, rows, before: seed % 3 === 0 ? [] : ['$ before', '$ run'] })
+    const write = writer(roll, columns, rows)
+    let said = ''
+    for (let step = 0; step < 100; step++) {
+      const piece = `${write()}${write()}`
+      try {
+        rig.feed(piece)
+      } catch {
+        // The terminal with the program alone fell over: this emulator can be left with too few rows by a resize.
+        break
+      }
+      said += piece
+      const isResized = roll() < 0.2
+      if (isResized) {
+        ;[columns, rows] = [Math.max(10, columns + Math.floor(roll() * 21) - 10), Math.max(3, rows + Math.floor(roll() * 9) - 4)]
+        try {
+          rig.resize(columns, rows)
+        } catch {
+          // So can this. The stage gives up by itself, and says so.
+          break
+        }
+      }
+      if (roll() < 0.5) {
+        rig.tick(2500)
+      }
+      painted += rig.stage.count > 0 ? 1 : 0
+      const { shadow } = rig.stage
+      if (shadow.isAlt || !shadow.isKnown) {
+        continue
+      }
+      checked += isResized ? 1 : 0
+      const where = `seed ${seed}, step ${step}, after ${JSON.stringify(piece)}${isResized ? ` at ${columns} by ${rows}` : ''}`
+      rig.stage.release(rig.now + 100)
+      rig.stage.clear()
+      if (shadow.text().some(row => row.replace(/[\u4e2d\u6587]/g, 'xx').length > columns)) {
+        // A window that shrinks over the middle of a wide character leaves the emulator a half, which nothing can write.
+        break
+      }
+      assert.deepEqual(screen(rig.real).map(row => row.trimEnd()), shadow.text().map(row => row.trimEnd()), where)
+      const { cursorX, cursorY } = rig.real.buffer.active
+      assert.deepEqual({ x: cursorX, y: cursorY }, shadow.cursor, `${where}: the cursor`)
+    }
+    rig.stage.release(rig.now + 100)
+    assert.equal(rig.theirs(), bytesOf(said), `seed ${seed}: the program's bytes were changed`)
+    assert.equal(rig.stage.hasFailed, false, `seed ${seed}: the stage gave up: ${rig.stage.failure}`)
+  }
+  const seeds = LAST - FIRST + 1
+  assert.ok(checked > seeds * 3 && painted > seeds * 10, `checked after ${checked} resizes, painted in ${painted} steps`)
 })

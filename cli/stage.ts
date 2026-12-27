@@ -79,6 +79,11 @@ export class Stage {
   private quietSince: number | undefined
   /** The scene has the whole screen: since when, and what gives it back. `isOther` where that is the terminal's other one. */
   private cover: { since: number; back: string; isOther: boolean } | undefined
+  /**
+   * The window changed size, and the main screen is still to be written again:
+   * how many of the terminal's rows go up into the scrollback first.
+   */
+  private mending: number | undefined
   /** Something failed in here: from then on the program's output only passes through. */
   private isBroken = false
   /** What it was that failed, for whoever asks. */
@@ -170,6 +175,7 @@ export class Stage {
       } else if (this.painted.size > 0) {
         this.reconcile()
       }
+      this.mend(now)
     } catch (error) {
       this.fail(new Uint8Array(), error)
     }
@@ -193,15 +199,17 @@ export class Stage {
 
   /** The terminal is in a state a drawing can leave exactly as it found it. */
   private get isSettled(): boolean {
-    const { stream, shadow } = this
-    const isPlain = stream.isOpen && stream.isCharsetPlain && !stream.isLinked && !stream.hasMargins
     // Where the terminal's own save and restore will not do, putting things back leans on the emulator.
-    const canRestore =
-      stream.sgr.isSure &&
-      (!this.leans || shadow.isCursorKnown) &&
-      (!shadow.owesWrap || (stream.isJustPrinted && shadow.lastCell !== undefined))
+    return this.isPlain && (!this.leans || this.shadow.isCursorKnown)
+  }
 
-    return isPlain && shadow.isSettled && canRestore
+  /** Nothing the program set bends what is written now, and all of it can be set again. */
+  private get isPlain(): boolean {
+    const { stream, shadow } = this
+    const isBetween = stream.isOpen && stream.isCharsetPlain && !stream.isLinked && !stream.hasMargins
+    const canRestore = stream.sgr.isSure && (!shadow.owesWrap || (stream.isJustPrinted && shadow.lastCell !== undefined))
+
+    return isBetween && shadow.isSettled && canRestore
   }
 
   /**
@@ -228,11 +236,14 @@ export class Stage {
     return this.stream.holdsSlot || this.stream.sgr.hasUnderline || this.shadow.owesWrap
   }
 
+  /** Has the cursor out of sight meanwhile, or a terminal that draws as it reads would show it at every cell. */
+  private get veil(): [hide: string, show: string] {
+    return this.stream.isCursorShown && this.stream.isCursorSure ? ['\x1b[?25l', '\x1b[?25h'] : ['', '']
+  }
+
   /** Notes what must go around a drawing made now. */
   private aim(): void {
-    const { stream, shadow } = this
-    // Out of sight meanwhile, or a terminal that draws as it reads would show it at every cell.
-    const [hide, show] = stream.isCursorShown && stream.isCursorSure ? ['\x1b[?25l', '\x1b[?25h'] : ['', '']
+    const [hide, show] = this.veil
     if (!this.leans) {
       // The terminal's own save and restore: exact, and the slot is free.
       this.around = { before: `${hide}\x1b7`, after: `\x1b8${show}` }
@@ -510,26 +521,68 @@ export class Stage {
   /**
    * The window changed size. The terminal has already moved what was on it,
    * paint included, to places only it knows, so the paint is given up for
-   * lost, and nothing is painted until the program has redrawn. A screen the
-   * scene had whole is given back first, at the size it has now.
+   * lost. A program with the whole screen redraws it, and nothing is painted
+   * until it has. The main screen is written again here, since a shell never
+   * does that. A screen the scene had whole is given back first, at the size
+   * it has now.
    */
   resize(columns: number, rows: number, now: number): void {
+    this.painted.clear()
     if (this.held.length > 0) {
       this.pass(now)
     }
-    this.painted.clear()
     this.quietSince = undefined
     try {
-      this.shadow.resize(columns, rows)
+      const { shadow } = this
+      if (this.mending !== undefined) {
+        this.mending = Math.min(rows, this.mending + Math.max(0, rows - shadow.rows))
+      } else if (this.showing.scene !== 'off') {
+        this.mending = shadow.foreignAt(columns, rows)
+      }
+      shadow.resize(columns, rows)
       if (this.cover) {
         const { isOther } = this.cover
-        const own = isOther ? `\x1b[?1049l${this.stream.sgr.replay()}` : `${this.shadow.repaint() ?? ''}${this.placing()}`
+        const own = isOther ? `\x1b[?1049l${this.stream.sgr.replay()}` : `${shadow.repaint() ?? ''}${this.placing()}`
         this.cover.back = `${this.emptying()}${own}`
         this.clear()
       }
+      this.mend(now)
     } catch (error) {
       this.fail(new Uint8Array(), error)
     }
+  }
+
+  /**
+   * Writes the main screen again after the window changed size, as soon as the
+   * terminal is free for it. To a terminal the paint was text like any other:
+   * it folded it into new rows, and pushed the program's away to make room. So
+   * the whole screen is written from the emulator, which never had any paint.
+   * Every place is given by row and column: the terminal has nothing to be
+   * asked. Rows it may hold and the emulator does not go up into the
+   * scrollback first, and so are not lost.
+   */
+  private mend(now: number): void {
+    const { shadow, stream, mending } = this
+    if (mending === undefined || shadow.isAlt || stream.isAlt) {
+      return
+    }
+    if (shadow.isKnown) {
+      // The program has cleared it meanwhile.
+      this.mending = undefined
+
+      return
+    }
+    if (!this.isPlain || stream.hasImages || shadow.region !== '') {
+      return
+    }
+    const [hide, show] = this.veil
+    const up = `\x1b[0m\x1b[r\x1b[${shadow.rows};1H${'\n'.repeat(mending)}`
+    const own = `${shadow.repaint(false) ?? ''}${this.placing()}`
+    this.painted.clear()
+    this.mending = undefined
+    this.options.write(`\x1b[?2026h${hide}${up}${this.emptying()}${own}${show}\x1b[?2026l`, true)
+    shadow.matched()
+    this.rest(now)
   }
 
   /** Takes away everything painted. The terminal is then as the program alone left it. */

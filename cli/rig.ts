@@ -210,6 +210,16 @@ export class Rig {
     this.stage.feed(bytes, this.now)
   }
 
+  /** The window changes size: the terminals move what is on them in their own way, then the stage hears of it. */
+  resize(columns: number, rows: number): void {
+    if (columns === this.real.cols && rows === this.real.rows) {
+      return
+    }
+    this.real.resize(columns, rows)
+    this.bare.resize(columns, rows)
+    this.stage.resize(columns, rows, this.now)
+  }
+
   /** Time passes, and a frame comes due. */
   tick(ms = 100): void {
     this.now += ms
