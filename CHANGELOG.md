@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - A fourth fall, `storm`: several times as thick as `heavy`, and faster, as in
   `clint scene winter storm`.
