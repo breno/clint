@@ -102,8 +102,10 @@ export async function play(words: string[]): Promise<number> {
   }
   // A window that closed takes the terminal with it. Made now, since making this stream blocks once it is gone.
   void process.stderr
-  stdout.on('error', () => end(1))
-  stdin.on('error', () => end(1))
+  // That is a hang-up, whether the signal is first to say so or a write that fails.
+  const gone = 128 + os.signals.SIGHUP
+  stdout.on('error', () => end(gone))
+  stdin.on('error', () => end(gone))
   stdin.setRawMode(true)
   const probed = await probe(stdin, stdout, PROBE_MS)
 
@@ -125,14 +127,21 @@ export async function play(words: string[]): Promise<number> {
     if (stdout.writableNeedDrain) {
       return
     }
+    let frame: string[]
     try {
       const { columns, rows } = stdout
-      const frame = frameOf({ scene, fall, columns, rows, ms: performance.now() - since, ...look })
-      stdout.write(`\x1b[?2026h${frame.map((row, y) => `\x1b[${y + 1}H${row}`).join('')}\x1b[?2026l`)
+      frame = frameOf({ scene, fall, columns, rows, ms: performance.now() - since, ...look })
     } catch (error) {
       // Most likely a scene that is still being written.
       failure = error
       end(1)
+
+      return
+    }
+    try {
+      stdout.write(`\x1b[?2026h${frame.map((row, y) => `\x1b[${y + 1}H${row}`).join('')}\x1b[?2026l`)
+    } catch {
+      end(gone)
     }
   }
   // The other screen, with the cursor out of sight.
@@ -145,8 +154,12 @@ export async function play(words: string[]): Promise<number> {
   clearInterval(frames)
   stdout.off('resize', draw)
   stdin.off('data', typed)
-  stdout.write('\x1b[?25h\x1b[0m\x1b[?1049l')
-  stdin.setRawMode(false)
+  try {
+    stdout.write('\x1b[?25h\x1b[0m\x1b[?1049l')
+    stdin.setRawMode(false)
+  } catch {
+    // The terminal is gone, and there is nothing to put back.
+  }
   stdin.pause()
   if (failure !== undefined) {
     process.stderr.write(`clint: ${scene} could not be drawn: ${failure instanceof Error ? failure.stack : String(failure)}\n`)
