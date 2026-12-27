@@ -725,12 +725,14 @@ for (const name of NAMES) {
     engine(on, { scene: name, fall: 'storm' })
     await $.session.start(START)
     const ui = await $.ui.mount(UNDERLAY)
-    await ui.resize({ columns: 500, rows: 200, in: name })
     // Seconds in, by when a band or a beam that comes and goes has come.
     for (let second = 0; second < 8; second++) {
+      await ui.resize({ columns: 500, rows: 200, in: name })
       const drawn = await ui.drawn({ in: name })
       expect(textOf(drawn).trim()).not.toBe('')
       expect(JSON.stringify(drawn).length).toBeLessThan(100_000)
+      // The time between goes by in a small window, where its frames cost little.
+      await ui.resize({ ...WINDOW, in: name })
       await ui.advance(1000)
     }
     await ui.unmount()
