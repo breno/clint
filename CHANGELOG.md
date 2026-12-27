@@ -89,6 +89,9 @@
   when a program restores a cursor it saved before a resize or a reset, or
   while clint could not tell where it was. The scene waits until the program
   places the cursor again.
+- Under `clint wrap`, a letter at the end of a full row no longer turns into a
+  line after a program that uses line drawing restores the cursor or leaves the
+  other screen.
 
 ## 1.0.0
 
