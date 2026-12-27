@@ -4,7 +4,7 @@
 
 - A fourth fall, `storm`: several times as thick as `heavy`, and faster, as in
   `clint scene winter storm`.
-- A new scene, `construct`: green glyphs that rain down behind bright heads and
+- A new scene, `matrix`: green glyphs that rain down behind bright heads and
   fade.
 - In a very large window, Claude Code shows more of a thick fall than it did.
 - `clint pick` shows the scenes one at a time, as `clint play` shows one. The

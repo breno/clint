@@ -1,7 +1,7 @@
 {
   "name": "clint",
   "version": "1.0.0",
-  "description": "Scenes for the terminal: a backdrop in the cells the interface leaves blank, a strip above the prompt, and words for the spinner. Ships with xmas, winter, chatsubo, inferno, swamp and construct. /clint scene <name> switches.",
+  "description": "Scenes for the terminal: a backdrop in the cells the interface leaves blank, a strip above the prompt, and words for the spinner. Ships with xmas, winter, chatsubo, inferno, swamp and matrix. /clint scene <name> switches.",
   "icon": "./icon.png",
   "author": {
     "name": "Breno Colom",

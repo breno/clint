@@ -10,7 +10,7 @@ place, the status line under the prompt, so that is where a scene shows.
 | `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
 | `inferno` | A bed of coals with slow heat in it | "Abandoning all hope…" |
 | `swamp` | Cattails and lily pads in rippling water, and now and then a pair of eyes | "Wading in…" |
-| `construct` | One row of green glyphs, which light up and fade | "Tracing the signal…" |
+| `matrix` | One row of green glyphs, which light up and fade | "Tracing the signal…" |
 
 While agy works, one of the scene's words stands beside the strip.
 `clint words off` leaves it out, and the strip and agy's own words stay.
@@ -94,7 +94,7 @@ A command that is more than a program and its words, such as a pipe, goes in
   where that is set), where `clint wrap` reads it too. `clint scene xmas` in
   another terminal changes agy's status line the next time agy runs it.
 - `light`, `normal`, `heavy` and `storm` set how thick the row of `winter` or
-  `construct` is in the status line, and how thick the backdrop falls under
+  `matrix` is in the status line, and how thick the backdrop falls under
   `clint wrap`. It starts at `normal`.
 - The strip is drawn for a dark terminal unless the terminal says it is a light
   one in `COLORFGBG`; `CLINT_THEME=light` or `CLINT_THEME=dark` settles it

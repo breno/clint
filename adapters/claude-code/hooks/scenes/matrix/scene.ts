@@ -15,7 +15,7 @@ function row(columns: number, ms: number, amount: number, isDark: boolean): Draw
 }
 
 /** Green glyphs that rain down the window, and an operator's words. Nothing above the prompt. */
-export const construct: SceneSpec = {
+export const matrix: SceneSpec = {
   about: "green glyph rain, a signal operator's words",
   aboutDrawings: 'green glyph rain',
   amounts: { light: 0.12, normal: 0.25, heavy: 0.45, storm: 1.6 },

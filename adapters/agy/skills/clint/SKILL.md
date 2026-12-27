@@ -2,7 +2,7 @@
 name: clint
 description: >-
   Switches the clint scene drawn in the terminal (xmas, winter, chatsubo,
-  inferno, swamp, construct, auto or off), how thick it falls, and whether its
+  inferno, swamp, matrix, auto or off), how thick it falls, and whether its
   words show. Use only when the user types /clint.
 disable-model-invocation: true
 ---
@@ -14,8 +14,8 @@ Run one command and say what it printed.
 [switch.ts](../../switch.ts) is two folders above this file. Run it with Node,
 by its full path, followed by no words but the ones in this list:
 
-`scene`, `xmas`, `winter`, `chatsubo`, `inferno`, `swamp`, `construct`,
-`next`, `auto`, `off`, `light`, `normal`, `heavy`, `storm`, `words`, `on`
+`scene`, `xmas`, `winter`, `chatsubo`, `inferno`, `swamp`, `matrix`, `next`,
+`auto`, `off`, `light`, `normal`, `heavy`, `storm`, `words`, `on`
 
 ```
 node <full path to switch.ts> <words from the list>

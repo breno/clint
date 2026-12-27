@@ -13,7 +13,7 @@ itself. Either works without the other.
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection |
 | `inferno` | Embers that rise, cool and go out | A bed of coals with slow heat in it |
 | `swamp` | Will-o'-the-wisps low over the water, and fireflies | Cattails and lily pads in rippling water, and now and then a pair of eyes |
-| `construct` | Green glyphs that rain down behind bright heads, and fade | One row of the same glyphs |
+| `matrix` | Green glyphs that rain down behind bright heads, and fade | One row of the same glyphs |
 
 While a turn runs, the scene's word shows beside the strip. `clint words off`
 leaves it out, and the strip and Codex's own words stay.

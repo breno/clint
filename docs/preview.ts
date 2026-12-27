@@ -52,7 +52,7 @@ const STARTS: Record<string, number> = {
   inferno: 31_788_600,
   swamp: 520_283_000,
   'winter storm': 5_429_100,
-  construct: 92_701_600,
+  matrix: 92_701_600,
 }
 
 /**
@@ -90,7 +90,7 @@ const EXCHANGES: Record<string, { asked: string; reply: string; from: string }> 
     reply: 'A ghost dressed in weeds.',
     from: 'Alan Moore, Swamp Thing',
   },
-  construct: {
+  matrix: {
     asked: 'It may well be doubted whether human ingenuity can construct an enigma',
     reply: 'of the kind which human ingenuity may not, by proper application, resolve.',
     from: 'Edgar Allan Poe, The Gold-Bug',

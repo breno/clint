@@ -836,17 +836,17 @@ test('swamp has wisps of every color over water that ripples, and eyes that come
   expect(looks).toBeLessThan(41)
 })
 
-test('construct rains green glyphs, with a bright head to a trail that fades behind it', async ($, on) => {
-  engine(on, { scene: 'construct' })
+test('matrix rains green glyphs, with a bright head to a trail that fades behind it', async ($, on) => {
+  engine(on, { scene: 'matrix' })
   await $.session.start(START)
   const ui = await $.ui.mount(UNDERLAY)
-  await ui.resize({ ...WINDOW, in: 'construct' })
-  const first = await ui.drawn({ in: 'construct' })
+  await ui.resize({ ...WINDOW, in: 'matrix' })
+  const first = await ui.drawn({ in: 'matrix' })
   expect(textOf(first)).toMatch(/^[\uff66-\uff9d\d ]+$/)
   // Head to end: the end is in the row's own color.
   expect([...colorsIn(first)].sort()).toEqual(['#0d4a22', '#14752f', '#25b84a', '#6dff8f', '#e6ffec'])
   await ui.advance(1000)
-  expect(textOf(await ui.drawn({ in: 'construct' }))).not.toBe(textOf(first))
+  expect(textOf(await ui.drawn({ in: 'matrix' }))).not.toBe(textOf(first))
   await ui.unmount()
 
   const band = await $.ui.mount(BAND)
