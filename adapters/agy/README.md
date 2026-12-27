@@ -53,6 +53,9 @@ It needs Node 22.18 or later on your `PATH`.
      quicker, start the command with `NODE_COMPILE_CACHE=~/.cache/clint`, a
      space, then `node` as above. Node then keeps its compiled copy of the
      scripts in that folder, which roughly halved a run here.
+   - After the main README's quick install, the command can name its clone
+     instead: `node ~/.local/share/clint/adapters/agy/statusline.ts`. The
+     plugin then adds only the slash commands.
 
 Nothing shows until you pick a scene.
 

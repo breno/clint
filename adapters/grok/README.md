@@ -63,6 +63,9 @@ It needs Node 22.18 or later on your `PATH`.
      whatever the interval. To make each run quicker, start the command with
      `NODE_COMPILE_CACHE=~/.cache/clint`, a space, then `node` as above. Node
      then keeps its compiled copy of the scripts in that folder.
+   - After the main README's quick install, the command can name its clone
+     instead: `node ~/.local/share/clint/adapters/grok/statusline.ts`. The
+     plugin then adds only the slash commands.
    - Grok reads the section when it starts, so restart it.
 
 Nothing shows until you pick a scene, and Grok's welcome screen has no status

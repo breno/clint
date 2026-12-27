@@ -18,24 +18,34 @@ curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | sh
 ```
 
 On macOS or Linux, with git and Node 22.18 or later. Then start your agent
-again: a session that is already open does not have clint. The steps for each
-agent are [below](#install).
+again: a session that is already open does not have clint.
 
 ![The xmas scene: snow falling, and a strand of lights above the prompt](docs/xmas.svg)
 
+## Quick start
+
+Claude Code and OpenCode need the least setup.
+
+- **Claude Code:** the quick install has added the plugin.
+- **OpenCode:** name clint's folder in its config first. It is one line, which
+  [OpenCode](#opencode) shows.
+
+Then, in a new session of either, type a scene's name:
+
+```
+/xmas
+```
+
+That is the scene in the picture above. In Claude Code the backdrop shows in
+the fullscreen layout only: `/tui fullscreen`. `/xmas` again turns it off, and
+`/clint` lists the scenes.
+
+Antigravity CLI, Cursor/Grok Build and Codex take a step or two more:
+[Set up your program](#set-up-your-program) has each. And `clint wrap` draws
+the backdrop around any other terminal program: `clint scene xmas`, then
+`clint wrap vim`.
+
 ## How it works
-
-Pick a scene:
-
-```
-/xmas, or any scene's name      in Claude Code and OpenCode; the same again turns it off
-clint scene xmas                for every other program, which you start through clint:
-clint wrap codex                  Codex
-clint wrap agy                    Antigravity CLI, `grok`, or any other program
-clint scene off                 stops it
-```
-
-More under [Use](#use).
 
 Everything is drawn on your machine: through each program's own plugin surface
 where it has one, and around the program with `clint wrap` where it has none.
@@ -61,96 +71,41 @@ backdrop, `clint wrap` draws it from outside:
 
 | In | Backdrop | Strip | Words | Switch with |
 | --- | --- | --- | --- | --- |
-| Claude Code | ✅ in the fullscreen layout | ✅ above the prompt | ✅ on the spinner | `/clint` |
-| OpenCode | ✅ | ✅ above the prompt, or at the window's foot | ❌ | `/clint` |
-| Antigravity CLI | ✅ with `clint wrap agy` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
-| Cursor/Grok Build | ✅ with `clint wrap grok` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
-| Codex | ✅ with `clint wrap codex` | ✅ in the footer | ✅ in the footer | `!clint scene ...` |
-| Any other terminal program | ✅ with `clint wrap <command>` | ❌ | ❌ | `clint scene ...` in another terminal |
+| [Claude Code](#claude-code) | ✅ in the fullscreen layout | ✅ above the prompt | ✅ on the spinner | `/clint` |
+| [OpenCode](#opencode) | ✅ | ✅ above the prompt, or at the window's foot | ❌ | `/clint` |
+| [Antigravity CLI](#antigravity-cli) | ✅ with `clint wrap agy` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
+| [Cursor/Grok Build](#cursorgrok-build) | ✅ with `clint wrap grok` | ✅ in the status line | ✅ in the status line | `!clint scene ...`, or `/clint` through the model |
+| [Codex](#codex) | ✅ with `clint wrap codex` | ✅ in the footer | ✅ in the footer | `!clint scene ...` |
+| [Any other terminal program](#any-other-program) | ✅ with `clint wrap <command>` | ❌ | ❌ | `clint scene ...` in another terminal |
 
 ## Install
 
-The quick way, on macOS or Linux with git and Node 22.18 or later:
-
-```
-curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | sh
-```
-
-[`install.sh`](install.sh) is short, and worth reading first. It:
+The quick install runs [`install.sh`](install.sh), which is short, and worth
+reading first. It:
 
 1. clones this repository into `~/.local/share/clint`, or updates it where it
    is there already;
 2. fetches the packages `clint wrap` draws with, as their lockfile pins them;
 3. links the `clint` command into `~/.local/bin`;
 4. adds the plugin to Claude Code, where that is installed;
-5. prints the step left for each other program it finds: the steps below.
+5. prints the step left for each other program it finds: the steps under
+   [Set up your program](#set-up-your-program).
 
 It needs no password and no sudo, and edits no settings file itself. Run it
-again to update. To install by hand, or for one program only, follow that
-program's section below.
-
-**Then start your agent again.** A session that is already open does not have
-clint: a plugin and a status line are loaded when their program starts, and a
-wrapped program has to be started through `clint`. After that, switching
-scenes needs no restart.
+again to update. Where `~/.local/bin` is not on your `PATH`, it says so: add
+it, or type `~/.local/bin/clint` for `clint`.
 
 ### With your coding agent
 
 Say: "Install clint from https://github.com/breno/clint". The agent runs the
-line above, then does the step it printed for your program, which that
-program's section below shows in full. Where you already have a status line,
-it should ask you first.
+quick install, then does the step it printed for your program, which
+[Set up your program](#set-up-your-program) shows in full. Where you already
+have a status line, it should ask you first.
 
-### Claude Code
+### By hand
 
-From a shell:
-
-```
-claude plugin install clint --marketplace breno/clint
-```
-
-Or at the prompt of a terminal session:
-
-```
-/plugin install clint --marketplace breno/clint
-```
-
-This adds the repository as a marketplace named `clint` and installs the plugin
-for you, in every project. Start a new session to load it. The backdrop needs
-Claude Code 2.1.331 or later.
-
-### OpenCode
-
-Clone this repository anywhere, then name its `adapters/opencode` folder in
-OpenCode's config, by its full path. The installer's clone is
-`~/.local/share/clint`, so the folder is then
-`/Users/you/.local/share/clint/adapters/opencode`, or `/home/you/...` on Linux.
-
-OpenCode 2, in `~/.config/opencode/cli.json`:
-
-```json
-{
-  "plugins": ["/full/path/to/clint/adapters/opencode"]
-}
-```
-
-OpenCode 1, in `~/.config/opencode/tui.json`:
-
-```json
-{
-  "$schema": "https://opencode.ai/tui.json",
-  "plugin": ["/full/path/to/clint/adapters/opencode"]
-}
-```
-
-Start OpenCode again.
-
-### The `clint` command
-
-Codex, Antigravity CLI and Cursor/Grok Build switch scenes with it, and it draws
-the backdrop around any terminal program. It needs Node 22.18 or later, on macOS
-or Linux. A scene under `clint wrap` costs 1 to 3% of one processor core and 100
-to 200 MB of memory on an Apple M1, and a little less on an M5 Pro.
+These are the installer's first three steps, for the `clint` command. It needs
+Node 22.18 or later, on macOS or Linux:
 
 ```
 git clone https://github.com/breno/clint
@@ -160,12 +115,11 @@ mkdir -p ~/.local/bin
 ln -s "$PWD/bin/clint" ~/.local/bin/clint
 ```
 
-- These are the installer's steps, by hand.
-- `npm ci --ignore-scripts` fetches the two libraries `clint wrap` draws with,
-  as the lockfile pins them, into `cli/node_modules`. `clint scene` and
-  `clint play` need neither.
 - The last two lines put `clint` on your `PATH`, where `~/.local/bin` is on it.
   Any other folder on your `PATH` does as well.
+- Where a section below says `~/.local/share/clint`, name your clone.
+
+### Try a scene
 
 To watch a scene alone in the terminal, with no agent and nothing set up:
 
@@ -174,140 +128,192 @@ clint play chatsubo heavy
 ```
 
 It shows the backdrop, the strip above a prompt, and the scene's words in turn.
-Any key ends it. With no scene named it plays the one that is showing, and it
-never changes which one that is.
+Any key ends it, and it never changes which scene is showing.
 
 ![The chatsubo scene: neon rain, and a bar sign above the prompt](docs/chatsubo.svg)
 
-The scene can also take the whole screen while nobody is at work, like a
-screensaver. This is experimental: it is checked on emulated terminals, and
-not yet by eye on real ones.
+## Set up your program
 
-```
-clint idle 5
-```
+Each section starts from the quick install, and has the same four steps.
+[What was checked](#what-was-checked) gives the oldest version of each program
+that works.
 
-Under `clint wrap`, after five minutes with no key typed and no output from the
-program, the scene fills the window, over whatever is there, a question the
-program is waiting on included. A key brings the work back, and output from the
-program does too. That key is not passed on to the program, and nor is anything
-else typed until the keyboard has been still for a second. `clint idle off`
-stops it, which is how it starts, and `clint idle` says what is set. The scene
-moves for five minutes, then holds still. Where clint cannot be sure of giving
-the screen back as it was, it leaves it alone; more on that in
-[`adapters/codex/README.md`](adapters/codex/README.md).
+### Claude Code
 
-When a scene does not show, start with:
+1. **Install.** The quick install adds the plugin. So does this alone, from a
+   shell:
 
-```
-clint doctor
-```
+   ```
+   claude plugin install clint --marketplace breno/clint
+   ```
 
-It says which of the five programs it finds, whether each is new enough, what of
-clint is set up there, and what your terminal answers. Paste it into a report:
-paths in your home folder are shown as `~`. It only reads, writes "not checked"
-where it cannot tell for sure, and exits with 0 whatever it finds.
+2. **Start it again.** A new session loads the plugin.
+3. **Pick a scene:** `/xmas`. The backdrop shows in the fullscreen layout only
+   (`/tui fullscreen`), and the strip and the words in either layout.
+4. **Turn it off:** `/xmas` again, or `/clint scene off`
 
-### Codex
+- `/plugin install clint --marketplace breno/clint` at the prompt does the
+  same. Either adds the repository as a marketplace named `clint` and installs
+  the plugin for you, in every project. It needs Claude Code 2.1.331 or later.
+- A scene has colors for a light theme, and takes them when you pick one in
+  `/theme`. With the "Auto" theme, or one of your own, Claude Code does not tell
+  a plugin whether it is light. If the scene is then hard to see, start it as
+  `CLINT_THEME=light claude`.
 
-Codex gives a plugin no place for a backdrop, so it is painted around it from
-outside. With the `clint` command installed:
+### OpenCode
 
-```
-clint scene chatsubo
-clint wrap codex
-```
+1. **Install.** After the quick install, name clint's folder in OpenCode's
+   config, by its full path. The installer prints it:
+   `/Users/you/.local/share/clint/adapters/opencode`, or `/home/you/...` on
+   Linux. `opencode --version` says which OpenCode you have.
 
-`alias codex='clint wrap codex'` in your shell's profile does it every time.
+   OpenCode 2, in `~/.config/opencode/cli.json`:
 
-For the strip and the words, Codex 0.178.0 or later (December 2026) can show a
-footer that an MCP server gives it. Add clint's, by the path of your clone:
+   ```json
+   {
+     "plugins": ["/full/path/to/clint/adapters/opencode"]
+   }
+   ```
 
-```
-codex mcp add clint -- node ~/.local/share/clint/adapters/codex/footer.ts
-```
+   OpenCode 1, in `~/.config/opencode/tui.json`:
 
-Then start Codex again, type `/statusline`, choose "Choose a status line
-provider", and pick `clint`. It takes the place of the line where Codex shows
-the model and the folder; "Default status line", in the same list, brings that
-back. More in [`adapters/codex/README.md`](adapters/codex/README.md).
+   ```json
+   {
+     "$schema": "https://opencode.ai/tui.json",
+     "plugin": ["/full/path/to/clint/adapters/opencode"]
+   }
+   ```
+
+2. **Start it again.** OpenCode loads the plugin as it starts.
+3. **Pick a scene:** `/xmas`, or `/clint` for a list to pick from
+4. **Turn it off:** `/xmas` again, or `off` in that list
+
+- OpenCode 2 also takes `/clint` typed out, as in
+  `/clint scene chatsubo heavy`. OpenCode 1 has the list only.
+- The backdrop falls on the open background, and keeps off the sidebar, the
+  prompt and any dialog.
+- The strip sits above the prompt in OpenCode 2, and along the foot of the
+  window in OpenCode 1.
+- OpenCode draws the scene itself. One costs it 1 to 4% of one processor core,
+  measured with OpenCode 1 on an Apple M1.
 
 ### Antigravity CLI
 
-It needs Node 22.18 or later.
+`clint wrap agy` draws the backdrop, and agy's status line shows the strip and
+the words. Either works without the other.
 
-```
-agy plugin install https://github.com/breno/clint
-```
+1. **Install.** After the quick install, name the status line command in
+   `~/.gemini/antigravity-cli/settings.json`:
 
-Then name the status line command in `~/.gemini/antigravity-cli/settings.json`,
-which a plugin cannot do for you:
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "node ~/.local/share/clint/adapters/agy/statusline.ts",
+       "stack_with_default": true
+     }
+   }
+   ```
 
-```json
-{
-  "statusLine": {
-    "type": "command",
-    "command": "node ~/.gemini/config/plugins/clint/adapters/agy/statusline.ts",
-    "stack_with_default": true
-  }
-}
-```
+2. **Start it again**, through clint: `clint wrap agy`
+3. **Pick a scene**, at agy's prompt: `!clint scene xmas`. The `!` runs the
+   line in your shell, with no model.
+4. **Turn it off:** `!clint scene off`
 
-After the installer, the command can name its clone instead: `node
-~/.local/share/clint/adapters/agy/statusline.ts`. The plugin then adds only the
-slash commands. Start agy again.
-
-Those slash commands (`/clint`, and each scene's name) spend tokens.
-In agy a plugin's command is a skill that the model runs, so each one takes a
-turn. To switch for nothing, type `!clint scene chatsubo`: the `!` runs it in
-your shell, with no model.
-
-For the backdrop as well, install the `clint` command and start agy as `clint
-wrap agy`. More in [`adapters/agy/README.md`](adapters/agy/README.md), including
-how to keep a status line command you already have.
+- For `/clint` and each scene's name as slash commands, add the plugin:
+  `agy plugin install https://github.com/breno/clint`. They spend tokens: in
+  agy a plugin's command is a skill that the model runs, so each one takes a
+  turn.
+- The strip of an idle agy stands still: agy draws its status line only while
+  something happens in it.
+- More in [`adapters/agy/README.md`](adapters/agy/README.md): how to keep a
+  status line command you already have, and how to set it up from the plugin
+  alone, which agy keeps in `~/.gemini/config/plugins/clint`.
 
 ### Cursor/Grok Build
 
-For the `grok` command. It needs Node 22.18 or later.
+For the `grok` command. `clint wrap grok` draws the backdrop, and Grok's status
+line shows the strip and the words. Either works without the other.
 
-```
-grok plugin install https://github.com/breno/clint --trust
-```
+1. **Install.** After the quick install, name the status line command in
+   `~/.grok/config.toml`:
 
-Then name the status line command in `~/.grok/config.toml`, which a plugin
-cannot do for you, and start Grok again:
+   ```toml
+   [ui.status_line]
+   type = "command"
+   command = "node ~/.local/share/clint/adapters/grok/statusline.ts"
+   refresh_interval = 1
+   ```
 
-```toml
-[ui.status_line]
-type = "command"
-command = "node ~/.grok/installed-plugins/clint-d9b738cf/adapters/grok/statusline.ts"
-refresh_interval = 1
-```
+2. **Start it again**, through clint: `clint wrap grok`
+3. **Pick a scene**, at Grok's prompt: `!clint scene xmas`. The `!` runs the
+   line in your shell, with no model.
+4. **Turn it off:** `!clint scene off`
 
-`clint-d9b738cf` is the folder Grok makes for a plugin installed from that
-address. Installed from any other, it has another name, which `grok plugin
-details clint` prints as `path:`.
+- For `/clint` and each scene's name as slash commands, add the plugin:
+  `grok plugin install https://github.com/breno/clint --trust`. They spend
+  tokens: in Grok they are skills that the model runs, so each one takes a
+  turn.
+- The strip shows once a session is open: Grok's welcome screen has no status
+  line.
+- More in [`adapters/grok/README.md`](adapters/grok/README.md): how to keep a
+  status line command you already have, and how to set it up from the plugin
+  alone, which Grok keeps in `~/.grok/installed-plugins/clint-d9b738cf/`.
 
-After the installer, the command can name its clone instead: `node
-~/.local/share/clint/adapters/grok/statusline.ts`. The plugin then adds only the
-slash commands.
+### Codex
 
-Those slash commands spend tokens here too: in Grok they are skills that the
-model runs. `!clint scene chatsubo` switches with no model.
+`clint wrap codex` draws the backdrop, and Codex's footer shows the strip and
+the words. Either works without the other.
 
-For the backdrop as well, install the `clint` command and start Grok as `clint
-wrap grok`. More in [`adapters/grok/README.md`](adapters/grok/README.md),
-including how to keep a status line command you already have.
+1. **Install.** The quick install is enough for the backdrop. For the footer,
+   in Codex 0.178.0 or later (December 2026), add clint's server:
+
+   ```
+   codex mcp add clint -- node ~/.local/share/clint/adapters/codex/footer.ts
+   ```
+
+2. **Start it again**, through clint: `clint wrap codex`. For the footer, type
+   `/statusline` there, choose "Choose a status line provider", and pick
+   `clint`.
+3. **Pick a scene**, at Codex's prompt: `!clint scene xmas`. The `!` runs the
+   line in your shell, with no model.
+4. **Turn it off:** `!clint scene off`
+
+- The footer takes the place of the line where Codex shows the model and the
+  folder. "Default status line", in the same list, brings that back.
+- `alias codex='clint wrap codex'` in your shell's profile starts it through
+  clint every time.
+- More in [`adapters/codex/README.md`](adapters/codex/README.md).
+
+### Any other program
+
+`clint wrap` draws the backdrop around any terminal program. There is no strip
+and there are no words.
+
+1. **Install.** The quick install is all it needs.
+2. **Start it**, through clint: `clint wrap vim`
+3. **Pick a scene**, before you start or in another terminal: `clint scene xmas`
+4. **Turn it off:** `clint scene off`
 
 ## Use
 
 ![The inferno scene: embers rising over a bed of coals](docs/inferno.svg)
+
+Switching needs no restart. In Claude Code and OpenCode:
 
 ```
 /clint                                   what is showing, and the scenes
 /clint scene <name|auto|off> [light|normal|heavy]
 /clint words <on|off>                    the scene's words, or your agent's own
 /xmas, or any scene's name               a shortcut: that scene on or off
+```
+
+Everywhere else, from any terminal, or after a `!` at the program's prompt:
+
+```
+clint scene                              what is showing, and the scenes
+clint scene <name|auto|off> [light|normal|heavy]
+clint words <on|off>                     the scene's word by the strip, or none
 ```
 
 - `auto` goes by the date and the hour on your computer's clock: `xmas` from 1
@@ -318,65 +324,57 @@ including how to keep a status line command you already have.
   `normal`.
 - In Claude Code and OpenCode the backdrop follows the work: while a turn runs
   it falls a good half thicker than you picked, `heavy` too, and it calms when
-  the agent is done. `clint wrap` cannot see a turn, so under it the fall stays
-  as you picked it.
+  the agent is done. Under `clint wrap` the fall stays as you picked it.
 - `words off` keeps the scene and leaves your agent its own words, as in
-  "Thinking"; `words on` brings the scene's back. It stays as you set it when the
-  scene changes or goes off. OpenCode does not take it: it has no words to change.
+  "Thinking"; `words on` brings the scene's back. It stays as you set it when
+  the scene changes or goes off. In a status line or a footer it takes the
+  scene's word out, and the strip has the line to itself. OpenCode does not
+  take it: it has no words to change.
 - The scene, how thick it falls and the words setting are kept for the next
-  session.
-- A scene rests while the window is in the background.
+  session. Claude Code and OpenCode each keep their own. Every other program
+  shares one, in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME` where
+  that is set).
+- A scene rests while the window is in the background. Under `clint wrap` it
+  can only where the program has the terminal report the window's focus, as
+  Codex does.
 - Reduced motion is a setting that asks for less movement on screen. Only
   Claude Code tells a plugin of it: with it on, the backdrop is left out and the
-  strip holds still. Everywhere else, switching the scene `off` is the way to
-  stop it.
+  strip holds still. It is in `/config` there, and where it is unset, the
+  setting on your computer counts. Everywhere else, switching the scene `off`
+  is the way to stop it.
 
-In Claude Code:
+### Under `clint wrap`
 
-- The backdrop shows in the fullscreen layout only (`/tui fullscreen`). The
-  strip and the words show in either layout.
-- During a long turn the spinner moves on to the scene's next word every 30
-  seconds.
-- Reduce motion is in `/config`. Where it is unset there, the setting on your
-  computer counts.
-- A scene has colors for a light theme, and takes them when you pick one in
-  `/theme`. With the "Auto" theme, or one of your own, Claude Code does not tell
-  a plugin whether it is light. If the scene is then hard to see, start it as
-  `CLINT_THEME=light claude`.
+- A program running under it shows a change of scene within about a second.
+- A scene costs 1 to 3% of one processor core and 100 to 200 MB of memory on an
+  Apple M1, and a little less on an M5 Pro.
 
-In OpenCode:
+The scene can also take the whole screen while nobody is at work, like a
+screensaver. This is experimental: it is checked on emulated terminals, and
+not yet by eye on real ones.
 
-- `/clint` opens a list to pick from. OpenCode 2 also takes it typed out, as in
-  `/clint scene chatsubo heavy`; OpenCode 1 has the list only.
-- The backdrop falls on the open background, and keeps off the sidebar, the
-  prompt and any dialog.
-- The strip sits above the prompt in OpenCode 2, and along the foot of the
-  window in OpenCode 1.
-- There are no words: OpenCode has no spinner word to change.
-- OpenCode draws the scene itself. One costs it 1 to 4% of one processor core,
-  measured with OpenCode 1 on an Apple M1.
+```
+clint idle 5
+```
 
-In Codex, Antigravity CLI and Cursor/Grok Build:
+After five minutes with no key typed and no output from the program, the scene
+fills the window, over whatever is there, a question the program is waiting on
+included. A key brings the work back, and is not passed on to the program.
+`clint idle off` stops it, which is how it starts.
 
-- `clint scene <name|auto|off> [light|normal|heavy]` switches, from any terminal.
-  Inside any of them, start the line with `!` to run it where you are:
-  `!clint scene winter heavy`.
-- `clint words off` takes the scene's word out of the status line or footer, and
-  the strip has the line to itself. The program's own words stay as they are.
-- A program running under `clint wrap` shows the change within about a second.
-- A status line shows it when its program next draws the line. Antigravity
-  CLI does that only while something happens in it, so the strip of an idle
-  one stands still. Codex draws its footer about once a second.
-- Under `clint wrap`, a scene can rest in the background only where the program
-  has the terminal report the window's focus, as Codex does.
-- If `clint wrap` itself is killed with `kill -9`, it cannot put the terminal
-  back as it was, and what you type may not show: type `reset` and press Enter.
-- In Antigravity CLI and Cursor/Grok Build, `/clint` and each scene's name, as
-  `/xmas`, work too, but they go through the model: each takes a turn and spends
-  tokens. `!clint scene ...` does neither.
-- These three share one kept scene, in `~/.config/clint/state.json` (under
-  `$XDG_CONFIG_HOME` where that is set). Claude Code and OpenCode each keep
-  their own.
+[`adapters/codex/README.md`](adapters/codex/README.md) says more on this, and
+on what the wrapper does and does not do around any program.
+
+## When a scene does not show
+
+```
+clint doctor
+```
+
+It says which of the five programs it finds, whether each is new enough, what of
+clint is set up there, and what your terminal answers. It only reads, and
+writes "not checked" where it cannot tell for sure. Paste it into a report:
+paths in your home folder are shown as `~`.
 
 ## Remove
 
@@ -384,9 +382,10 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   `claude plugin marketplace remove clint`.
 - OpenCode: take the line out of `cli.json` or `tui.json`.
 - Antigravity CLI: `/statusline delete` in agy, then
-  `agy plugin uninstall clint`.
+  `agy plugin uninstall clint` if you added the plugin.
 - Cursor/Grok Build: take the `[ui.status_line]` section out of
-  `~/.grok/config.toml`, then `grok plugin uninstall clint`.
+  `~/.grok/config.toml`, then `grok plugin uninstall clint` if you added the
+  plugin.
 - Codex: pick "Default status line" in `/statusline`, then
   `codex mcp remove clint`.
 - The `clint` command: delete the link in `~/.local/bin`, the clone

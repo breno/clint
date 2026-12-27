@@ -207,6 +207,9 @@ drawn faint, in the terminal's own color.
   does not: the drops that were up stay until `clear`.
 - **Ctrl-Z.** Codex cannot be suspended under the wrapper. It redraws and
   carries on.
+- **`kill -9`.** If the wrapper itself is killed that way, it cannot put the
+  terminal back as it was, and what you type may not show: type `reset` and
+  press Enter.
 - **Pictures.** While a program has a picture on the screen (Codex's `/pets`
   draws one), the scene rests until the screen is cleared, since the cells
   cannot say what a picture covers.
