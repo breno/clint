@@ -6,7 +6,6 @@ import { STREET_INKS, STREET_LIGHT_INKS, dropsIn, street } from './street.ts'
 export const chatsubo: SceneSpec = {
   about: 'neon rain, a bar sign above the prompt, console-cowboy words',
   aboutDrawings: 'neon rain and a bar sign',
-  aboutStatusLine: 'a flickering neon bar sign and its reflection',
   amounts: { light: 0.15, normal: 0.3, heavy: 0.55 },
   backdrop: { count: dropsIn, cells: street, inks: STREET_INKS, lightInks: STREET_LIGHT_INKS },
   strip: {

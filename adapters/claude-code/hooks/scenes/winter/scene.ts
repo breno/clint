@@ -20,7 +20,6 @@ function drift(columns: number, ms: number, amount: number, isDark: boolean): Dr
 export const winter: SceneSpec = {
   about: 'snow that turns to rain now and then, wintry words',
   aboutDrawings: 'snow that turns to rain now and then',
-  aboutStatusLine: 'a drift of snow that turns to rain in spells',
   amounts: { light: 0.15, normal: 0.28, heavy: 0.5 },
   backdrop: snowing(true),
   row: drift,

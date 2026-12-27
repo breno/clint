@@ -7,7 +7,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { RULES, dueAt, ruling } from '../adapters/claude-code/hooks/lib/auto.ts'
-import { asked, describe, resolved, showingOf, toggled } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { asked, describe, resolved, showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { isSceneName } from '../adapters/claude-code/hooks/scenes.ts'
 import { startingAt } from './rig.ts'
 import { writeState } from './state.ts'
@@ -72,9 +72,9 @@ test('auto is picked, kept and told as such, and only what shows is the scene th
   assert.equal(describe(showingOf(auto), on(3, 3, 21)), 'Scene: auto, now chatsubo. Fall: heavy.')
   assert.deepEqual(resolved(showingOf(auto), on(3, 3, 21)), { scene: 'chatsubo', fall: 'heavy' })
   assert.deepEqual(resolved(showingOf(auto), on(3, 3, 12)), { scene: 'winter', fall: 'heavy' })
-  // A scene that was picked by its name stays, whatever the hour, and a shortcut picks one so.
+  // A scene that was picked by its name stays, whatever the hour.
   assert.deepEqual(resolved({ scene: 'winter', fall: 'light' }, on(12, 24)), { scene: 'winter', fall: 'light' })
-  assert.deepEqual(toggled(showingOf(auto), 'chatsubo'), { scene: 'chatsubo', fall: 'heavy' })
+  assert.deepEqual(asked('chatsubo', showingOf(auto)), { scene: 'chatsubo', fall: 'heavy' })
 })
 
 /** What a program of clint's prints when its clock says it is `at`. */

@@ -31,7 +31,6 @@ if (!path) {
 const scratch = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'clint-opencode-'))
 const opencode = plugged(path, scratch)
 const start = (name: string) => opencode.start(name, COLUMNS, ROWS)
-const pickXmas = (run: Run) => pick(run, 'clint: xmas', 'clint: xmas on or off')
 
 /** Every flake and every light the scene draws, each with its colors. */
 const snow = marksOf({ scene: 'xmas', fall: 'normal' }, COLUMNS, ROWS)
@@ -95,14 +94,14 @@ process.stdout.write(`OpenCode ${opencode.version}\n`)
 try {
   const session = await start('the first session')
   await isOff(session, 'no scene picked')
-  await pickXmas(session)
-  await isOn(session, 'xmas, picked in the palette')
+  await pick(session, 'xmas')
+  await isOn(session, 'xmas, picked in the list')
   print('xmas in OpenCode', await session.capture())
   await quit(session, 'the first session')
 
   const next = await start('the next session')
   await isOn(next, 'xmas, kept for the next session')
-  await pickXmas(next)
+  await pick(next, 'off')
   await isOff(next, 'xmas, turned off again')
   await quit(next, 'the next session')
 } catch (error) {

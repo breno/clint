@@ -65,7 +65,7 @@ It needs Node 22.18 or later on your `PATH`.
      then keeps its compiled copy of the scripts in that folder.
    - After the main README's quick install, the command can name its clone
      instead: `node ~/.local/share/clint/adapters/grok/statusline.ts`. The
-     plugin then adds only the slash commands.
+     plugin then adds only `/clint`.
    - Grok reads the section when it starts, so restart it.
 
 Nothing shows until you pick a scene, and Grok's welcome screen has no status
@@ -94,11 +94,10 @@ them, and writes `… N more` in place of the rest.
 /clint                                   what is showing, and how to switch
 /clint scene <name|auto|off> [light|normal|heavy]
 /clint words <on|off>                    the scene's word beside the strip, or none
-/xmas, or any scene's name               a shortcut: that scene on or off
 ```
 
-- These go through the model. In Grok they are skills: the model reads the
-  command and runs it for you, so each one takes a turn and spends tokens, and
+- `/clint` goes through the model. In Grok it is a skill: the model reads the
+  command and runs it for you, so each use takes a turn and spends tokens, and
   Grok may ask you to approve the command it runs.
 - The `/clint` skill tells the model to put only the words above into that
   command. Type or paste anything else after `/clint` and it runs the command
@@ -146,8 +145,7 @@ account:
   uninstalls. From the public GitHub URL it installs with no GitHub key, into
   the folder named above, the same in two home folders. The name of the folder
   stays the same through an update, as seen with a git repository on disk.
-  `grok inspect` lists its four skills, and Grok's `/` menu shows `/clint` and
-  the shortcuts.
+  `grok inspect` lists its skills, and Grok's `/` menu shows `/clint`.
 - The status line, in a session opened with `!`. Without an account Grok
   stayed on its sign-in screen, which has no status line, so it was given a
   made-up API key: with no network nothing was sent, and no model was asked
@@ -172,8 +170,8 @@ it, were run by hand, not signed in.
 
 Not checked:
 
-- The slash commands themselves, which need a model: that it runs the one
-  command, as written, from the folder the plugin is in.
+- `/clint` itself, which needs a model: that it runs the one command, as
+  written, from the folder the plugin is in.
 - Signed in, and on a session Grok runs through its
   daemon, where its guide says the status line is not run again while a turn
   runs.
@@ -192,9 +190,9 @@ copies in `~/.cache/clint` if you named that folder: delete both.
 
 `statusline.ts` is the command Grok runs. `row.ts` is what Grok does its own
 way: when a turn is running, and how long a line may be. The strip itself is
-drawn by `adapters/agy/strip.ts`, and the skills in `skills/` run
-`adapters/agy/switch.ts`, which hands the words to `clint scene`. The skills
-are written by `node cli/dev/skills.ts`, from the list of scenes.
+drawn by `adapters/agy/strip.ts`, and the `/clint` skill in `skills/` runs
+`adapters/agy/switch.ts`, which hands the words to `clint scene`. The skill is
+written by `node cli/dev/skills.ts`, from the list of scenes.
 
 The manifest is `.grok-plugin/plugin.json` at the repository's root. Grok
 installs a folder of a repository without the folders beside it, and these

@@ -27,35 +27,24 @@ function run(...typed: string[]) {
 }
 
 test('what is typed after /clint goes to `clint scene`, with or without the word scene', () => {
-  assert.deepEqual(wordsOf('scene chatsubo heavy', NOTHING), ['chatsubo', 'heavy'])
-  assert.deepEqual(wordsOf('chatsubo heavy', NOTHING), ['chatsubo', 'heavy'])
-  assert.deepEqual(wordsOf('scene off', NOTHING), ['off'])
-  assert.deepEqual(wordsOf('  Scene   XMAS ', NOTHING), ['xmas'])
-  assert.deepEqual(wordsOf('/clint scene winter light', NOTHING), ['winter', 'light'])
+  assert.deepEqual(wordsOf('scene chatsubo heavy'), ['chatsubo', 'heavy'])
+  assert.deepEqual(wordsOf('chatsubo heavy'), ['chatsubo', 'heavy'])
+  assert.deepEqual(wordsOf('scene off'), ['off'])
+  assert.deepEqual(wordsOf('  Scene   XMAS '), ['xmas'])
+  assert.deepEqual(wordsOf('/clint scene winter light'), ['winter', 'light'])
 })
 
 test('what is typed after words goes to `clint words`', () => {
-  assert.deepEqual(wordsOf('words off', NOTHING), ['words', 'off'])
-  assert.deepEqual(wordsOf('/clint Words ON', NOTHING), ['words', 'on'])
-  assert.deepEqual(wordsOf('words', NOTHING), ['words'])
+  assert.deepEqual(wordsOf('words off'), ['words', 'off'])
+  assert.deepEqual(wordsOf('/clint Words ON'), ['words', 'on'])
+  assert.deepEqual(wordsOf('words'), ['words'])
 })
 
 test('no words ask what is showing, and words that name nothing are left for `clint` to refuse', () => {
-  assert.deepEqual(wordsOf('', NOTHING), [])
-  assert.deepEqual(wordsOf('scene', NOTHING), [])
-  assert.deepEqual(wordsOf('/clint', NOTHING), [])
-  assert.deepEqual(wordsOf('scene tokyo', NOTHING), ['tokyo'])
-  assert.deepEqual(wordsOf('toggle tokyo', NOTHING), ['toggle', 'tokyo'])
-  assert.deepEqual(wordsOf('toggle xmas heavy', NOTHING), ['toggle', 'xmas', 'heavy'])
-})
-
-test('a shortcut turns its own scene on, and off where it was showing', () => {
-  const xmas = { scene: 'xmas', fall: 'heavy' } as const
-
-  assert.deepEqual(wordsOf('toggle xmas', NOTHING), ['xmas'])
-  assert.deepEqual(wordsOf('toggle xmas', xmas), ['off'])
-  assert.deepEqual(wordsOf('toggle chatsubo', xmas), ['chatsubo'])
-  assert.deepEqual(wordsOf('toggle winter', { scene: 'off', fall: 'light' }), ['winter'])
+  assert.deepEqual(wordsOf(''), [])
+  assert.deepEqual(wordsOf('scene'), [])
+  assert.deepEqual(wordsOf('/clint'), [])
+  assert.deepEqual(wordsOf('scene tokyo'), ['tokyo'])
 })
 
 test('the scene it switches to is the one kept', { skip: !existsSync(CLINT) }, () => {
@@ -65,13 +54,13 @@ test('the scene it switches to is the one kept', { skip: !existsSync(CLINT) }, (
   assert.equal(set.status, 0)
   assert.match(set.stdout, /chatsubo/)
   assert.deepEqual(readState(), { scene: 'chatsubo', fall: 'heavy' })
-  assert.equal(run('toggle', 'xmas').status, 0)
+  assert.equal(run('xmas').status, 0)
   assert.deepEqual(readState(), { scene: 'xmas', fall: 'heavy' })
-  assert.equal(run('toggle', 'xmas').status, 0)
+  assert.equal(run('off').status, 0)
   assert.deepEqual(readState(), { scene: 'off', fall: 'heavy' })
-  // The words are turned off by themselves, and a shortcut leaves them so.
+  // The words are turned off by themselves, and another scene leaves them so.
   assert.equal(run('words', 'off').stdout, 'Words: off. The program keeps its own.\n')
-  assert.equal(run('toggle', 'xmas').status, 0)
+  assert.equal(run('xmas').status, 0)
   assert.deepEqual(readState(), { scene: 'xmas', fall: 'heavy', words: 'off' })
   assert.match(run('words').stdout, /^Words: off\./)
   assert.equal(run('words', 'tokyo').status, 2)
@@ -86,11 +75,11 @@ test('each /clint skill lists just the words this takes, and puts nothing that w
   assert.deepEqual(WORDS, ['scene', ...NAMES, 'auto', 'off', ...FALLS, 'words', 'on'])
   // Each is taken when it is typed alone, or after `words`, and a word that is not one of them is
   // refused, by what this hands the words to: `clint`, which asks `asked` and `askedWords`.
-  const isScene = (word: string) => asked(wordsOf(word, NOTHING).join(' '), NOTHING) !== 'usage'
+  const isScene = (word: string) => asked(wordsOf(word).join(' '), NOTHING) !== 'usage'
   const isTaken = (word: string) =>
     isScene(word) || [word, `words ${word}`].some(line => ['ask', 'on', 'off'].includes(askedWords(line) ?? ''))
   assert.deepEqual(WORDS.filter(word => !isTaken(word)), [])
-  for (const word of ['tokyo', 'toggle', 'help', 'wrap', '--version', ';', 'xmas;', '$(id)', '`id`']) {
+  for (const word of ['tokyo', 'help', 'wrap', '--version', ';', 'xmas;', '$(id)', '`id`']) {
     assert.ok(!isTaken(word) && !WORDS.includes(word), word)
   }
 

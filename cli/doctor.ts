@@ -58,7 +58,7 @@ export const PROGRAMS: readonly Program[] = [
     name: 'Antigravity CLI',
     command: 'agy',
     needs: [{ version: '1.3.3', what: 'the status line' }],
-    parts: () => [`plugin, for the slash commands: ${agyPlugin()}`, `status line: ${agyStatusLine()}`],
+    parts: () => [`plugin, for /clint: ${agyPlugin()}`, `status line: ${agyStatusLine()}`],
   },
   {
     name: 'Cursor/Grok Build',
@@ -67,7 +67,7 @@ export const PROGRAMS: readonly Program[] = [
       { version: '1.0.7', what: 'the status line' },
       { version: '1.0.52', what: 'the words' },
     ],
-    parts: () => [`plugin, for the slash commands: ${grokPlugin()}`, `status line: ${grokStatusLine()}`],
+    parts: () => [`plugin, for /clint: ${grokPlugin()}`, `status line: ${grokStatusLine()}`],
   },
   {
     name: 'Codex',

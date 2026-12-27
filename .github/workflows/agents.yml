@@ -252,7 +252,7 @@ jobs:
         run: node cli/dev/check.ts --expect 'Choose the text style' --quit '^C,^C' -- claude
 
       # The plugin draws here with nobody signed in. OpenCode keeps the scene itself, so it is picked in
-      # OpenCode's own command palette.
+      # clint's list, which is opened from OpenCode's own command palette.
       - name: OpenCode 1 with the plugin
         if: ${{ !cancelled() }}
         run: node cli/dev/opencode.ts opencode1

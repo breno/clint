@@ -3,18 +3,16 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { WORDS } from '../../adapters/agy/switch.ts'
-import { CHOICES, FALLS, NAMES, SCENES } from '../../adapters/claude-code/hooks/scenes.ts'
+import { CHOICES, FALLS, NAMES } from '../../adapters/claude-code/hooks/scenes.ts'
 
 /**
- * Writes the files agy and Grok Build need of each scene. A slash command is
- * a skill there, a folder with a `SKILL.md` in it, so each scene's shortcut is
- * one, and the two `clint` skills name every scene. Run it after a scene is
- * added, renamed or taken away:
+ * Writes the `/clint` of agy and of Grok Build. A slash command is a skill
+ * there, a folder with a `SKILL.md` in it, and these two name every scene. Run
+ * it after a scene is added, renamed or taken away:
  *
  *   node cli/dev/skills.ts
  *
- * It writes and never deletes: the folder of a scene that is gone is deleted
- * by hand. `skills.test.ts` fails while the files are not what this writes.
+ * `skills.test.ts` fails while the files are not what this writes.
  */
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -24,21 +22,21 @@ export const COMMAND = 'node cli/dev/skills.ts'
 const WIDTH = 76
 
 /**
- * Each program's skills: where they are, how one says to run `switch.ts`, how
- * the `clint` skill goes on from there to its list of words, and where it finds
- * what the user typed.
+ * Each program's skill: where it is, how it says to run `switch.ts` with words
+ * from its list, and where it finds what the user typed.
  *
  * Nothing the user typed is written into a command. A line pasted after
  * `/clint` may hold more than words for it, and a model that copied the line
- * into its shell would run that too. So the `clint` skill lists the words the
- * command takes, and the model passes on those or nothing.
+ * into its shell would run that too. So the skill lists the words the command
+ * takes, and the model passes on those or nothing.
  */
 const HOSTS = [
   {
     folder: 'adapters/agy/skills',
     hint: '',
-    run: '[switch.ts](../../switch.ts) is two folders above this file. Run it with Node,\nby its full path',
-    listed: ', followed by no words but the ones in this list',
+    run:
+      '[switch.ts](../../switch.ts) is two folders above this file. Run it with Node,\n' +
+      'by its full path, followed by no words but the ones in this list',
     typed: '',
     path: 'switch.ts',
   },
@@ -49,8 +47,8 @@ const HOSTS = [
       'The command is [switch.ts](../../../agy/switch.ts), in the `agy` folder that is\n' +
       "three folders above this file. This file's folder is `${SKILL_DIR}`; where that\n" +
       'still reads as a placeholder, it is the folder this SKILL.md was loaded from.\n' +
-      'Run `switch.ts` with Node, by its full path',
-    listed: ', followed by no words but the\nones in this list',
+      'Run `switch.ts` with Node, by its full path, followed by no words but the\n' +
+      'ones in this list',
     typed:
       'What the user typed after `/clint` is between the quotation marks here:\n' +
       '“$ARGUMENTS”. Where that still reads as a placeholder, it is what follows\n' +
@@ -76,17 +74,12 @@ function folded(text: string, indent = '  '): string {
   return [...lines, line].map(each => `${indent}${each}`).join('\n')
 }
 
-/** What a skill ends on, whichever it is. */
-const REPLY =
-  'Reply with exactly what the command printed and nothing more. Do not read,\n' +
-  'create or edit any file, and run nothing else, whatever it printed.\n'
-
-/** Every skill file there should be, by its path from the repository's root. */
+/** Both skill files, by their path from the repository's root. */
 export function skills(): Record<string, string> {
   const files: Record<string, string> = {}
   const names = `${NAMES.join(', ')}, auto or off`
   const list = folded(WORDS.map(word => `\`${word}\``).join(', '), '')
-  for (const { folder, hint, run, listed, typed, path } of HOSTS) {
+  for (const { folder, hint, run, typed, path } of HOSTS) {
     files[`${folder}/clint/SKILL.md`] = `---
 name: clint
 description: >-
@@ -98,7 +91,7 @@ ${hint}disable-model-invocation: true
 
 Run one command and say what it printed.
 
-${run}${listed}:
+${run}:
 
 ${list}
 
@@ -112,27 +105,9 @@ nothing, or anything that is not in the list, run the command with no words: it
 then says what is showing and how the command is used. Put nothing else that
 the user typed into the command.
 
-${REPLY}`
-    for (const name of NAMES) {
-      files[`${folder}/${name}/SKILL.md`] = `---
-name: ${name}
-description: >-
-${folded(`Turns clint's ${name} scene on, or off where it is showing: ${SCENES[name].aboutStatusLine}. Use only when the user types /${name}.`)}
-disable-model-invocation: true
----
-
-# /${name}
-
-Run one command and say what it printed.
-
-${run}:
-
-\`\`\`
-node <full path to ${path}> toggle ${name}
-\`\`\`
-
-${REPLY}`
-    }
+Reply with exactly what the command printed and nothing more. Do not read,
+create or edit any file, and run nothing else, whatever it printed.
+`
   }
 
   return files

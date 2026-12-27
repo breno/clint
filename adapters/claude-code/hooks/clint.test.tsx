@@ -75,14 +75,10 @@ function engine(
   return clock
 }
 
-/** `/<command> <args>` as the person typing it. */
-function typed(
-  command: 'clint' | SceneName,
-  args = '',
-  isFullscreen = true,
-) {
+/** `/clint <args>` as the person typing it. */
+function typed(args = '', isFullscreen = true) {
   return {
-    command,
+    command: 'clint',
     args,
     origin: { kind: 'composer' },
     presentation: { isFullscreen, columns: 80 },
@@ -145,7 +141,7 @@ test('/clint says what is showing and what there is', async ($, on) => {
   engine(on)
   await $.session.start(START)
 
-  const { text } = await $.command.run(typed('clint'))
+  const { text } = await $.command.run(typed())
   expect(text).toMatch(/^Scene: off\./)
   for (const name of NAMES) {
     expect(text).toContain(`  ${name}: ${SCENES[name].about}`)
@@ -165,7 +161,7 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   engine(on)
   await $.session.start(START)
 
-  expect((await $.command.run(typed('clint', 'scene chatsubo heavy'))).text).toBe(
+  expect((await $.command.run(typed('scene chatsubo heavy'))).text).toBe(
     'Scene: chatsubo. Fall: heavy.',
   )
   const rain = await $.ui.mount(UNDERLAY)
@@ -179,10 +175,10 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   await rain.unmount()
 
   // A fall alone keeps the scene, and a scene alone keeps the fall.
-  expect((await $.command.run(typed('clint', 'scene light'))).text).toBe(
+  expect((await $.command.run(typed('scene light'))).text).toBe(
     'Scene: chatsubo. Fall: light.',
   )
-  expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas. Fall: light.')
+  expect((await $.command.run(typed('scene xmas'))).text).toBe('Scene: xmas. Fall: light.')
   const snow = await $.ui.mount(UNDERLAY)
   expect((await snow.find({ type: 'Client' }))?.props.props).toEqual({
     scene: 'xmas',
@@ -192,26 +188,26 @@ test('/clint scene switches the scene and sets how thick it falls', async ($, on
   })
   await snow.unmount()
 
-  expect((await $.command.run(typed('clint', 'scene off'))).text).toBe('Scene: off.')
+  expect((await $.command.run(typed('scene off'))).text).toBe('Scene: off.')
   const off = await $.ui.mount(UNDERLAY)
   expect(await off.find({ type: 'Client' })).toBeUndefined()
   await off.unmount()
-  expect((await $.command.run(typed('clint', 'scene heavy'))).text).toBe(
+  expect((await $.command.run(typed('scene heavy'))).text).toBe(
     'Scene: off. Fall: heavy.',
   )
 
   // Outside the fullscreen layout the backdrop is not raised, and the answer says so.
-  expect((await $.command.run(typed('clint', 'scene winter', false))).text).toMatch(
+  expect((await $.command.run(typed('scene winter', false))).text).toMatch(
     /^Scene: winter\. Fall: heavy\. Its backdrop shows in the fullscreen layout only/,
   )
 
   // As on every other host, the word `scene` may be left out.
-  expect((await $.command.run(typed('clint', 'chatsubo light'))).text).toBe(
+  expect((await $.command.run(typed('chatsubo light'))).text).toBe(
     'Scene: chatsubo. Fall: light.',
   )
 
   for (const wrong of ['scene blizzard', 'scene xmas winter', 'scene heavy light', 'dance']) {
-    expect((await $.command.run(typed('clint', wrong))).text).toMatch(/^Usage:/)
+    expect((await $.command.run(typed(wrong))).text).toMatch(/^Usage:/)
   }
 })
 
@@ -225,7 +221,7 @@ test('auto shows the scene that is due, and changes by itself when the hour come
 
   expect(await shown()).toBe('winter')
   expect(await band.find({ type: 'Client' })).toBeUndefined()
-  const { text } = await $.command.run(typed('clint'))
+  const { text } = await $.command.run(typed())
   expect(text).toMatch(/^Scene: auto, now winter\. Fall: normal\.\nBy the date and the hour: xmas from 1 December/)
 
   await clock.advance(150_000)
@@ -234,11 +230,10 @@ test('auto shows the scene that is due, and changes by itself when the hour come
   await backdrop.unmount()
   await band.unmount()
 
-  // The shortcut of the scene that shows picks it by its name, and `off` turns it off, picked or not.
+  // The scene that shows can be picked by its name, and `off` turns it off, picked or not.
   expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo. Fall: normal.')
-  expect((await $.command.run(typed('clint', 'scene auto light'))).text).toBe('Scene: auto, now chatsubo. Fall: light.')
-  expect((await $.command.run(typed('winter', 'off'))).text).toBe('Scene: auto, now chatsubo. Fall: light.')
-  expect((await $.command.run(typed('chatsubo', 'off'))).text).toBe('Scene: off.')
+  expect((await $.command.run(typed('scene auto light'))).text).toBe('Scene: auto, now chatsubo. Fall: light.')
+  expect((await $.command.run(typed('off'))).text).toBe('Scene: off.')
 })
 
 test('a session opens on the scene and the fall the last one left', async ($, on) => {
@@ -263,49 +258,22 @@ test('a kept scene that is not in the list reads as off, and the fall kept with 
   engine(on, { scene: 'tokyo', fall: 'heavy' })
   await $.session.start(START)
 
-  expect((await $.command.run(typed('clint'))).text).toMatch(/^Scene: off\./)
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: off\./)
   for (const site of [UNDERLAY, BAND, SPINNER]) {
     const ui = await $.ui.mount(site)
     expect(await ui.find({ type: 'Client' })).toBeUndefined()
     expect((await ui.find({ type: 'Text' }))?.text).toBe(site === SPINNER ? 'Sauteing' : 'engine')
     await ui.unmount()
   }
-  expect((await $.command.run(typed('clint', 'scene xmas'))).text).toBe('Scene: xmas. Fall: heavy.')
+  expect((await $.command.run(typed('scene xmas'))).text).toBe('Scene: xmas. Fall: heavy.')
 })
 
-test('a shortcut turns its own scene on or off and leaves another alone', async ($, on) => {
-  engine(on)
-  await $.session.start(START)
-
-  expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo. Fall: normal.')
-  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: xmas. Fall: normal.')
-  expect((await $.command.run(typed('chatsubo', 'off'))).text).toBe('Scene: xmas. Fall: normal.')
-  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: off.')
-  expect((await $.command.run(typed('winter', 'on'))).text).toBe('Scene: winter. Fall: normal.')
-  expect((await $.command.run(typed('winter', 'on', false))).text).toMatch(
-    /fullscreen layout only/,
-  )
-  expect((await $.command.run(typed('xmas', 'tree'))).text).toBe('Usage: /xmas [on|off]')
-})
-
-test('every scene in the list has its shortcut, spelled in register.tsx', async ($, on) => {
+test('/clint is the only command the plugin adds', async ($, on) => {
   const registered: string[] = []
   engine(on, undefined, registered)
   await $.session.start(START)
 
-  // A scene named here has no `$.command.register({ name: '<scene>', ... })` in register.tsx.
-  expect(NAMES.filter(name => !registered.includes(name))).toEqual([])
-  // And one named here has no `on('command.run', { command: '<scene>' }, ...)` there.
-  const unanswered: string[] = []
-  for (const name of NAMES) {
-    const answer = await $.command.run(typed(name, 'on')).catch(() => undefined)
-    if (answer?.text !== `Scene: ${name}. Fall: normal.`) {
-      unanswered.push(name)
-    }
-  }
-  expect(unanswered).toEqual([])
-  // No shortcut is left over from a scene that is gone.
-  expect(registered.filter(name => name !== 'clint' && !NAMES.some(scene => scene === name))).toEqual([])
+  expect(registered).toEqual(['clint'])
 })
 
 test('every scene in the list has its backdrop and, where it has one, its strip', async ($, on) => {
@@ -314,7 +282,7 @@ test('every scene in the list has its backdrop and, where it has one, its strip'
 
   // No scene is named here: one that is added to the list is held to this as it stands.
   for (const name of NAMES) {
-    expect((await $.command.run(typed('clint', `scene ${name}`))).text).toBe(`Scene: ${name}. Fall: normal.`)
+    expect((await $.command.run(typed(`scene ${name}`))).text).toBe(`Scene: ${name}. Fall: normal.`)
     const backdrop = await $.ui.mount(UNDERLAY)
     expect((await backdrop.find({ type: 'Client' }))?.props.key).toBe(name)
     await backdrop.resize({ ...WINDOW, in: name })
@@ -340,7 +308,7 @@ test('on a light theme every scene is drawn in its colors for one', async ($, on
 
   for (const name of NAMES) {
     const { inks, lightInks, themeInks } = SCENES[name].backdrop
-    await $.command.run(typed('clint', `scene ${name}`))
+    await $.command.run(typed(`scene ${name}`))
     const ui = await $.ui.mount(UNDERLAY)
     await ui.resize({ ...WINDOW, in: name })
     // A scene that takes the theme's own names for its colors follows it with those.
@@ -395,7 +363,7 @@ test('under reduced motion no scene moves: its backdrop is not drawn, and its st
 
   // The two clients draw every scene, so each scene in the list is held to this.
   for (const name of NAMES) {
-    await $.command.run(typed('clint', `scene ${name}`))
+    await $.command.run(typed(`scene ${name}`))
     const backdrop = await $.ui.mount(UNDERLAY)
     await backdrop.resize({ ...WINDOW, in: name })
     expect(textOf(await backdrop.drawn({ in: name })).trim()).not.toBe('')
@@ -462,8 +430,8 @@ test('a scene the engine stopped drawing is back once it is turned off and on ag
     await ui.resize({ ...size, in: old }).catch(() => undefined)
     expect(await ui.drawn({ in: old }).then(() => 'drawn', () => 'dropped')).toBe('dropped')
 
-    await $.command.run(typed('xmas', 'off'))
-    await $.command.run(typed('xmas', 'on'))
+    await $.command.run(typed('off'))
+    await $.command.run(typed('xmas'))
     const now = await key()
     await ui.resize({ ...size, in: now })
     expect(textOf(await ui.drawn({ in: now })).trim()).not.toBe('')
@@ -635,7 +603,7 @@ test('a heavy fall in a very large window still fits one drawing', async ($, on)
   await $.session.start(START)
 
   for (const name of NAMES) {
-    await $.command.run(typed('clint', `scene ${name}`))
+    await $.command.run(typed(`scene ${name}`))
     const ui = await $.ui.mount(UNDERLAY)
     await ui.resize({ columns: 500, rows: 200, in: name })
     // Seconds in, by when a band or a beam that comes and goes has come.
@@ -757,7 +725,7 @@ test('each scene gives the spinner and the finished turn its own words', async (
   expect(await wordOf(DONE)).toBe('Baked')
   for (const name of NAMES) {
     const { doing, done } = SCENES[name]
-    await $.command.run(typed('clint', `scene ${name}`))
+    await $.command.run(typed(`scene ${name}`))
     // A scene with no words of its own leaves the engine's.
     expect(doing.length > 0 ? doing : ['Sauteing']).toContain(await wordOf(SPINNER))
     expect(done.length > 0 ? done : ['Baked']).toContain(await wordOf(DONE))
@@ -787,7 +755,7 @@ test('a turn that runs long moves the spinner on a word, and a finished line kee
   await done.unmount()
 
   // With no scene showing the engine's own word stands, however long the turn.
-  await $.command.run(typed('clint', 'scene off'))
+  await $.command.run(typed('scene off'))
   const plain = await $.ui.mount(SPINNER)
   await clock.advance(120_000)
   expect((await plain.find({ type: 'Text' }))?.text).toBe('Sauteing')
@@ -808,16 +776,16 @@ test('with the words off Claude Code keeps its own, and the scene stays, whichev
   const done = await $.ui.mount(DONE)
   const said = async () => [(await spinner.find({ type: 'Text' }))?.text, (await done.find({ type: 'Text' }))?.text]
 
-  expect((await $.command.run(typed('clint', 'words'))).text).toBe('Words: on.\nUsage: /clint words [on|off]')
-  expect((await $.command.run(typed('clint', 'words off'))).text).toBe('Words: off. The program keeps its own.')
-  expect((await $.command.run(typed('clint', 'words'))).text).toMatch(/^Words: off\./)
+  expect((await $.command.run(typed('words'))).text).toBe('Words: on.\nUsage: /clint words [on|off]')
+  expect((await $.command.run(typed('words off'))).text).toBe('Words: off. The program keeps its own.')
+  expect((await $.command.run(typed('words'))).text).toMatch(/^Words: off\./)
   // Kept for the next session, beside the scene and not in it.
   expect(kept).toEqual(['off'])
-  expect((await $.command.run(typed('clint'))).text).toMatch(/^Scene: off\.\nWords: off\./)
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: off\.\nWords: off\./)
 
   // Through every scene, `auto`, and off and on again: no word of a scene's, and all of its drawings.
   for (const choice of [...NAMES, 'auto', 'off', ...NAMES]) {
-    await $.command.run(typed('clint', `scene ${choice}`))
+    await $.command.run(typed(`scene ${choice}`))
     expect(await said()).toEqual(['Sauteing', 'Baked'])
     const backdrop = await $.ui.mount(UNDERLAY)
     expect((await backdrop.find({ type: 'Client' })) !== undefined).toBe(choice !== 'off')
@@ -827,12 +795,12 @@ test('with the words off Claude Code keeps its own, and the scene stays, whichev
   expect(await said()).toEqual(['Sauteing', 'Baked'])
 
   // On again, the words on screen change at once.
-  await $.command.run(typed('clint', `scene ${SPOKEN}`))
-  expect((await $.command.run(typed('clint', 'WORDS ON'))).text).toBe('Words: on.')
+  await $.command.run(typed(`scene ${SPOKEN}`))
+  expect((await $.command.run(typed('WORDS ON'))).text).toBe('Words: on.')
   expect(SCENES[SPOKEN].doing).toContain((await said())[0])
 
   for (const wrong of ['words maybe', 'words on off', 'words heavy']) {
-    expect((await $.command.run(typed('clint', wrong))).text).toBe('Usage: /clint words [on|off]')
+    expect((await $.command.run(typed(wrong))).text).toBe('Usage: /clint words [on|off]')
   }
   expect(SCENES[SPOKEN].doing).toContain((await said())[0])
   await spinner.unmount()
@@ -851,14 +819,14 @@ test('a session opens with the words as the last one left them, and on where not
 
   await $.session.start(START)
   expect(await wordOf()).toBe('Sauteing')
-  expect((await $.command.run(typed('clint'))).text).toMatch(/^Scene: \S+ Fall: heavy\.\nWords: off\./)
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: \S+ Fall: heavy\.\nWords: off\./)
 })
 
 test('a store from before there was such a setting has the words on', async ($, on) => {
   engine(on, { scene: SPOKEN, fall: 'heavy' })
   await $.session.start(START)
 
-  expect((await $.command.run(typed('clint', 'words'))).text).toMatch(/^Words: on\./)
+  expect((await $.command.run(typed('words'))).text).toMatch(/^Words: on\./)
   const ui = await $.ui.mount(SPINNER)
   expect(SCENES[SPOKEN].doing).toContain((await ui.find({ type: 'Text' }))?.text)
   await ui.unmount()

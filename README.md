@@ -30,15 +30,15 @@ Claude Code and OpenCode need the least setup.
 - **OpenCode:** name clint's folder in its config first. It is one line, which
   [OpenCode](#opencode) shows.
 
-Then, in a new session of either, type a scene's name:
+Then, in a new session of Claude Code, type:
 
 ```
-/xmas
+/clint xmas
 ```
 
-That is the scene in the picture above. In Claude Code the backdrop shows in
-the fullscreen layout only: `/tui fullscreen`. `/xmas` again turns it off, and
-`/clint` lists the scenes.
+That is the scene in the picture above. The backdrop shows in the fullscreen
+layout only: `/tui fullscreen`. `/clint off` turns it off, and `/clint` lists
+the scenes. In OpenCode, type `/clint` and pick from the list.
 
 Antigravity CLI, Cursor/Grok Build and Codex take a step or two more:
 [Set up your program](#set-up-your-program) has each. And `clint wrap` draws
@@ -148,9 +148,9 @@ that works.
    ```
 
 2. **Start it again.** A new session loads the plugin.
-3. **Pick a scene:** `/xmas`. The backdrop shows in the fullscreen layout only
-   (`/tui fullscreen`), and the strip and the words in either layout.
-4. **Turn it off:** `/xmas` again, or `/clint scene off`
+3. **Pick a scene:** `/clint xmas`. The backdrop shows in the fullscreen layout
+   only (`/tui fullscreen`), and the strip and the words in either layout.
+4. **Turn it off:** `/clint off`
 
 - `/plugin install clint --marketplace breno/clint` at the prompt does the
   same. Either adds the repository as a marketplace named `clint` and installs
@@ -186,8 +186,8 @@ that works.
    ```
 
 2. **Start it again.** OpenCode loads the plugin as it starts.
-3. **Pick a scene:** `/xmas`, or `/clint` for a list to pick from
-4. **Turn it off:** `/xmas` again, or `off` in that list
+3. **Pick a scene:** `/clint`, which opens a list to pick from
+4. **Turn it off:** `/clint` again, and `off` in that list
 
 - OpenCode 2 also takes `/clint` typed out, as in
   `/clint scene chatsubo heavy`. OpenCode 1 has the list only.
@@ -221,9 +221,9 @@ the words. Either works without the other.
    line in your shell, with no model.
 4. **Turn it off:** `!clint scene off`
 
-- For `/clint` and each scene's name as slash commands, add the plugin:
-  `agy plugin install https://github.com/breno/clint`. They spend tokens: in
-  agy a plugin's command is a skill that the model runs, so each one takes a
+- For `/clint` as a slash command, add the plugin:
+  `agy plugin install https://github.com/breno/clint`. It spends tokens: in
+  agy a plugin's command is a skill that the model runs, so each use takes a
   turn.
 - The strip of an idle agy stands still: agy draws its status line only while
   something happens in it.
@@ -251,10 +251,9 @@ line shows the strip and the words. Either works without the other.
    line in your shell, with no model.
 4. **Turn it off:** `!clint scene off`
 
-- For `/clint` and each scene's name as slash commands, add the plugin:
-  `grok plugin install https://github.com/breno/clint --trust`. They spend
-  tokens: in Grok they are skills that the model runs, so each one takes a
-  turn.
+- For `/clint` as a slash command, add the plugin:
+  `grok plugin install https://github.com/breno/clint --trust`. It spends
+  tokens: in Grok it is a skill that the model runs, so each use takes a turn.
 - The strip shows once a session is open: Grok's welcome screen has no status
   line.
 - More in [`adapters/grok/README.md`](adapters/grok/README.md): how to keep a
@@ -304,9 +303,8 @@ Switching needs no restart. In Claude Code and OpenCode:
 
 ```
 /clint                                   what is showing, and the scenes
-/clint scene <name|auto|off> [light|normal|heavy]
+/clint [scene] <name|auto|off> [light|normal|heavy]
 /clint words <on|off>                    the scene's words, or your agent's own
-/xmas, or any scene's name               a shortcut: that scene on or off
 ```
 
 Everywhere else, from any terminal, or after a `!` at the program's prompt:
@@ -379,7 +377,8 @@ paths in your home folder are shown as `~`.
 
 In Claude Code, a backdrop or a strip can stop while its scene is on: the
 program drops a drawing when one draw of it runs past a second, as when the
-computer stalls. Turning the scene off and on brings it back: `/xmas` twice.
+computer stalls. Turning the scene off and on brings it back: `/clint off`, then
+`/clint xmas`.
 
 ## Remove
 

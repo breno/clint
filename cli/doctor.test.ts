@@ -116,12 +116,12 @@ test('programs that are there with nothing of clint’s in them', () => {
   assert.ok(about('OpenCode', report).includes('plugin: not set, since there is no ~/.config/opencode/tui.json'))
   assert.deepEqual(about('Antigravity CLI', report).slice(1), [
     'version: too old for the status line (1.3.3 or later)',
-    'plugin, for the slash commands: not in ~/.gemini/config/plugins/clint',
+    'plugin, for /clint: not in ~/.gemini/config/plugins/clint',
     'status line: not set, since there is no ~/.gemini/antigravity-cli/settings.json',
   ])
   assert.deepEqual(about('Cursor/Grok Build', report).slice(1), [
     'version: new enough for the status line (1.0.7 or later), too old for the words (1.0.52 or later)',
-    'plugin, for the slash commands: not in ~/.grok/installed-plugins',
+    'plugin, for /clint: not in ~/.grok/installed-plugins',
     'status line: not set, since there is no ~/.grok/config.toml',
   ])
   assert.deepEqual(about('Codex', report).slice(1, 3), [
@@ -164,11 +164,11 @@ test('programs set up as the README says', () => {
   assert.match(quiet.run(), /^Scene: xmas\. Fall: heavy\. Words: off\. The program keeps its own\. Kept in ~/m)
   assert.ok(about('OpenCode', report).includes('plugin: set in ~/.config/opencode/tui.json'))
   assert.deepEqual(about('Antigravity CLI', report).slice(2), [
-    'plugin, for the slash commands: in ~/.gemini/config/plugins/clint',
+    'plugin, for /clint: in ~/.gemini/config/plugins/clint',
     'status line: set in ~/.gemini/antigravity-cli/settings.json',
   ])
   assert.deepEqual(about('Cursor/Grok Build', report).slice(2), [
-    'plugin, for the slash commands: in ~/.grok/installed-plugins/clint-d9b738cf',
+    'plugin, for /clint: in ~/.grok/installed-plugins/clint-d9b738cf',
     'status line: set in ~/.grok/config.toml',
   ])
   assert.ok(about('Codex', report).includes('footer: set in ~/.codex/config.toml'))

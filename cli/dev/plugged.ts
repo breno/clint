@@ -3,6 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import type { Choice } from '../../adapters/claude-code/hooks/scenes.ts'
+import type { Fall } from '../../adapters/claude-code/types'
+import { choices } from '../../adapters/opencode/scene.ts'
 import { Run, envOf, print, sleep, textOf } from './screen.ts'
 import type { Capture } from './screen.ts'
 
@@ -10,9 +13,9 @@ import type { Capture } from './screen.ts'
  * OpenCode, 1 or 2, with clint's plugin, in an empty home of its own.
  *
  * OpenCode offers a free model to a person who is not signed in, so anything
- * sent from its prompt would reach one. A scene is picked in the command
- * palette instead, and Enter is pressed only once the palette shows clint's
- * own command.
+ * sent from its prompt would reach one. A scene is picked through the command
+ * palette instead, and Enter is pressed only once the screen shows clint's own
+ * command, and then the line that is meant in its list.
  */
 
 const PLUGIN = fileURLToPath(new URL('../../adapters/opencode', import.meta.url))
@@ -98,16 +101,17 @@ export const says = (text: string | RegExp) => (capture: Capture) => {
   return typeof text === 'string' ? screen.includes(text) : text.test(screen)
 }
 
-/** Runs a command of clint's from the palette: `words` find it there, and `title` is all of its name. */
-export async function pick(run: Run, words: string, title: string): Promise<void> {
+/** Picks a scene, a fall or `off` from the list that clint's command in the palette opens. */
+export async function pick(run: Run, word: Choice | Fall): Promise<void> {
   // A key pressed before the plugin has loaded finds a palette without it.
   await sleep(2000)
   run.send(PALETTE)
-  await choose(run, words, title)
+  await choose(run, 'clint: choose', 'clint: choose a scene')
+  await choose(run, word, choices().find(({ value }) => value === word)?.description ?? word)
 }
 
 /** Types into the list that is opening, and presses Enter once it shows the line that was meant. */
-export async function choose(run: Run, words: string, line: string): Promise<void> {
+async function choose(run: Run, words: string, line: string): Promise<void> {
   await sleep(500)
   run.send(words)
   // A longer list may have shown the line already, below the one that Enter would take.

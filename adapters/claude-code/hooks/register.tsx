@@ -14,7 +14,7 @@ import {
 } from './lib/showing.ts'
 import { isDarkBy, isDarkTheme } from './lib/theme.ts'
 import { CHOICES, FALLS, NAMES, SCENES, isChoice, isFall, isSceneName, pick } from './scenes.ts'
-import type { Choice, Scene, SceneName } from './scenes.ts'
+import type { Choice, Scene } from './scenes.ts'
 
 /** Kept in the store, so that the next session opens on the scene this one left. */
 const SCENE_KEY = 'scene'
@@ -27,8 +27,6 @@ const BACKDROP_HINT =
   ' Its backdrop shows in the fullscreen layout only: /tui fullscreen.'
 /** A turn that runs long moves on to its scene's next word this often. */
 const WORD_MS = 30_000
-/** What a shortcut takes after its name. */
-const ON_OFF = '[on|off]'
 
 /** A word in the state, since the plugin's contract cannot name the scenes: read through `picked`. */
 const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
@@ -41,7 +39,6 @@ const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
 const isDark = atom({ plugin: 'clint', key: 'isDark' } as const, true)
 
 type Dollar = Parameters<Hook<'command.run'>>[0]
-type Typed = Parameters<Hook<'command.run'>>[1]
 
 /** What the person picked: nothing, where the state holds a word that is none of the choices. */
 async function picked($: Dollar): Promise<Choice> {
@@ -107,31 +104,6 @@ async function suit($: Dollar, theme: unknown): Promise<void> {
   await update($, isDark, () => isDarkBy(env, isDarkTheme(theme)))
 }
 
-/** What the slash menu says of a scene's shortcut. */
-function saidOf(name: SceneName): string {
-  return `The ${name} scene: ${SCENES[name].about}`
-}
-
-/** A scene's shortcut, `/xmas` for one: the scene of that name on or off, whatever was showing. */
-async function toggle($: Dollar, e: Typed, name: SceneName) {
-  const word = e.args.trim().toLowerCase()
-  if (word !== '' && word !== 'on' && word !== 'off') {
-    return { text: `Usage: /${name} [on|off]`, isTextDisplayOnly: true } as const
-  }
-  const now = await picked($)
-  const isOn = word === '' ? now !== name : word === 'on'
-  // Turning one scene off leaves another that is showing where it is.
-  if (isOn || (await showing($)) === name) {
-    await show($, isOn ? name : 'off')
-  }
-  const hint = isOn && !e.presentation.isFullscreen ? BACKDROP_HINT : ''
-
-  return {
-    text: `${describe({ scene: await picked($), fall: await read($, fall) }, await tellTime($))}${hint}`,
-    isTextDisplayOnly: true,
-  } as const
-}
-
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // First, so that a refused command name still leaves the scene as it was kept.
@@ -153,17 +125,8 @@ export const register: Register = on => {
     await $.command.register({
       name: COMMAND,
       description: `Scenes for the terminal: ${NAMES.join(', ')}`,
-      argumentHint: `scene [${CHOICES.join('|')}] [${FALLS.join('|')}], or words ${ON_OFF}`,
+      argumentHint: `scene [${CHOICES.join('|')}] [${FALLS.join('|')}], or words [on|off]`,
     })
-    // A shortcut whose name is taken is left out: `/clint scene` still reaches its scene.
-    const refused = (error: unknown) => $.ui.log(`clint: a shortcut is left out: ${String(error)}`)
-    // Each shortcut is spelled out, here and where it is answered below, so that Claude Code
-    // can read off this file which commands the plugin takes. A new scene adds a line to each.
-    await $.command.register({ name: 'xmas', description: saidOf('xmas'), argumentHint: ON_OFF }).catch(refused)
-    await $.command.register({ name: 'winter', description: saidOf('winter'), argumentHint: ON_OFF }).catch(refused)
-    await $.command.register({ name: 'chatsubo', description: saidOf('chatsubo'), argumentHint: ON_OFF }).catch(refused)
-    await $.command.register({ name: 'inferno', description: saidOf('inferno'), argumentHint: ON_OFF }).catch(refused)
-    await $.command.register({ name: 'swamp', description: saidOf('swamp'), argumentHint: ON_OFF }).catch(refused)
     // Started here, as work that outlives this dispatch. With no scene's words showing they stay where they are.
     $.clock.every(WORD_MS, () => {
       // The same clock sees that `auto` changes when its hour comes.
@@ -232,12 +195,6 @@ export const register: Register = on => {
 
     return { text: `${describe(wanted, at)}${kept}${hint}`, isTextDisplayOnly: true }
   })
-
-  on('command.run', { command: 'xmas' }, ($, e) => toggle($, e, 'xmas'))
-  on('command.run', { command: 'winter' }, ($, e) => toggle($, e, 'winter'))
-  on('command.run', { command: 'chatsubo' }, ($, e) => toggle($, e, 'chatsubo'))
-  on('command.run', { command: 'inferno' }, ($, e) => toggle($, e, 'inferno'))
-  on('command.run', { command: 'swamp' }, ($, e) => toggle($, e, 'swamp'))
 
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     const now = await showing($)

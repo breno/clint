@@ -6,7 +6,6 @@ import { WISP_INKS, lights, lightsIn } from './wisps.ts'
 export const swamp: SceneSpec = {
   about: "will-o'-the-wisps, rippling water and now and then a pair of eyes above the prompt, boggy words",
   aboutDrawings: "will-o'-the-wisps, rippling water and now and then a pair of eyes",
-  aboutStatusLine: 'cattails and lily pads in rippling water, and now and then a pair of eyes',
   amounts: { light: 0.2, normal: 0.4, heavy: 0.7 },
   backdrop: { count: lightsIn, cells: lights, inks: WISP_INKS.dark, lightInks: WISP_INKS.light },
   strip: { rows: REEDS_ROWS, frameMs: REEDS_FRAME_MS, cells: reeds, inks: REEDS_INKS },

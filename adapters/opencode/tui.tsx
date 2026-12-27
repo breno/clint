@@ -4,7 +4,6 @@ import type { CliRenderer, OptimizedBuffer, Renderable } from '@opentui/core'
 import type { TuiPlugin, TuiPluginModule } from '@opencode-ai/plugin/tui'
 import type { Plugin } from '@opencode/plugin/tui'
 
-import { NAMES } from '../claude-code/hooks/scenes.ts'
 import { paintFall, paintStrip } from './paint'
 import {
   FRAME_MS,
@@ -19,7 +18,6 @@ import {
   showingOf,
   stripOf,
   stripRowsOf,
-  toggled,
 } from './scene'
 import type { Kept, Showing } from './scene'
 import { isWorkingIn1, isWorkingIn2 } from './turn'
@@ -227,16 +225,6 @@ const tui: TuiPlugin = async api => {
         slashName: 'clint',
         run: choose,
       },
-      ...NAMES.map(name => ({
-        name: `clint.${name}`,
-        title: `clint: ${name} on or off`,
-        category: 'clint',
-        namespace: 'palette',
-        slashName: name,
-        run() {
-          show(toggled(picked(), name))
-        },
-      })),
     ],
   })
   api.slots.register({
@@ -298,14 +286,6 @@ const setup: Plugin.Definition['setup'] = context => {
           }
         },
       },
-      ...NAMES.map(name => ({
-        id: `clint.${name}`,
-        title: `clint: ${name} on or off`,
-        group: 'clint',
-        palette: true as const,
-        slash: { name },
-        run: () => show(toggled(picked(), name)),
-      })),
     ],
   }))
   // Above the prompt in a session; on the home screen, above its footer.

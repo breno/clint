@@ -19,7 +19,7 @@ const SIZES = [[COLUMNS, ROWS], [80, 24], [1, 1]] as const
 const TIMES = [0, 4000, 250_000]
 const COLOR = /^#[0-9a-f]{6}$/i
 /** Words that already mean something after `clint scene`, or as a command of their own. */
-const TAKEN = ['auto', 'off', 'on', 'scene', 'toggle', 'clint', 'help', ...FALLS]
+const TAKEN = ['auto', 'off', 'on', 'scene', 'words', 'clint', 'help', ...FALLS]
 
 /** The cells that land in a window of this size: whoever draws leaves the rest out. */
 function inside(cells: readonly Cell[], columns: number, rows: number): Cell[] {
@@ -42,15 +42,15 @@ function sound(cells: readonly Cell[], inks: readonly string[], of: string): voi
 test('every scene has a name a person can type, and says what it is', () => {
   assert.ok(NAMES.length > 0)
   for (const name of NAMES) {
-    const { about, aboutDrawings, aboutStatusLine, doing, done } = SCENES[name]
+    const { about, aboutDrawings, doing, done } = SCENES[name]
 
     assert.match(name, /^[a-z][a-z0-9-]*$/, `${name}: lowercase letters, digits and dashes`)
     assert.ok(!TAKEN.includes(name), `${name} already means something else`)
-    for (const line of [about, aboutDrawings, aboutStatusLine, ...doing, ...done]) {
+    for (const line of [about, aboutDrawings, ...doing, ...done]) {
       assert.ok(line.trim() !== '' && line === line.trim() && !line.includes('\n'), `${name}: ${JSON.stringify(line)}`)
     }
     // Each is said in the middle of a sentence.
-    for (const line of [about, aboutDrawings, aboutStatusLine]) {
+    for (const line of [about, aboutDrawings]) {
       assert.ok(!line.endsWith('.'), `${name}: ${JSON.stringify(line)} ends on a full stop`)
     }
   }

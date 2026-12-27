@@ -2,13 +2,16 @@
 
 ## Unreleased
 
+- The scenes have no shortcuts of their own any more: `/clint` is the one slash
+  command clint adds. What was `/xmas` is `/clint xmas`, and `/clint off` turns
+  a scene off. In OpenCode 1, pick either from the list that `/clint` opens.
 - In Claude Code, a backdrop or strip that the program stopped drawing, as it
   does when the computer stalls for a second, comes back when the scene is
   turned off and on again.
 - The installer opens with the chatsubo bar sign coming on, where it runs on a
   terminal.
-- The installer ends on what to type to pick a scene: `/xmas` in a new session
-  of Claude Code or OpenCode, and `clint scene xmas` everywhere else.
+- The installer ends on what to type to pick a scene: `/clint xmas` in Claude
+  Code, `/clint` in OpenCode, and `clint scene xmas` everywhere else.
 - `clint wrap` ends when its terminal is closed. It used to stay behind, doing
   nothing.
 - `clint wrap` leaves the terminal as it found it when it is sent SIGQUIT, and
@@ -25,8 +28,7 @@
 - In Claude Code, switching between `xmas` and `winter` now starts the snow
   afresh.
 - A scene is one folder now. Adding one is that folder, a line in the list of
-  scenes, one command, and two lines for its shortcut in Claude Code:
-  `CONTRIBUTING.md` has the steps.
+  scenes, and one command: `CONTRIBUTING.md` has the steps.
 - The installer stops, before it writes anything, when it is run as root in
   somebody else's home, as `sudo` can have it.
 - The Cursor/Grok Build steps name clint's folder in full. The `clint-*` they
@@ -98,9 +100,9 @@
   line after a program that uses line drawing restores the cursor or leaves the
   other screen.
 - A new scene, `inferno`: embers that rise and go out, a bed of coals, and
-  words after Dante. Its shortcut is `/inferno`.
+  words after Dante.
 - A new scene, `swamp`: will-o'-the-wisps low over rippling water, fireflies,
-  and now and then a pair of eyes. Its shortcut is `/swamp`.
+  and now and then a pair of eyes.
 - In a status line, a scene's word keeps its place while the strip beside it
   moves.
 

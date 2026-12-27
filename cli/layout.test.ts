@@ -4,7 +4,6 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { NAMES } from '../adapters/claude-code/hooks/scenes.ts'
 import { NODE, PROGRAMS } from './doctor.ts'
 
 /**
@@ -73,7 +72,7 @@ test('the Claude Code marketplace names a plugin that is there, whole', () => {
   }
 })
 
-test('the Antigravity manifest names skills and a logo that are there', () => {
+test('the Antigravity manifest names a logo that is there, and one skill, for /clint', () => {
   const manifest = json('.antigravity-plugin', 'plugin.json')
   const skills = manifest.skills as string[]
 
@@ -82,11 +81,9 @@ test('the Antigravity manifest names skills and a logo that are there', () => {
   assert.equal(skills.length, 1)
   for (const folder of skills) {
     assert.ok(isInside(folder), folder)
-    // One for /clint and one for each scene, as Grok's are.
-    assert.deepEqual(readdirSync(join(REPO, folder)).sort(), ['clint', ...NAMES].sort())
-    for (const name of readdirSync(join(REPO, folder))) {
-      assert.ok(existsSync(join(REPO, folder, name, 'SKILL.md')), `${folder}/${name}/SKILL.md`)
-    }
+    // /clint and no other, as with Grok: each skill is a command in the person's menu.
+    assert.deepEqual(readdirSync(join(REPO, folder)), ['clint'])
+    assert.ok(existsSync(join(REPO, folder, 'clint', 'SKILL.md')), folder)
   }
 })
 

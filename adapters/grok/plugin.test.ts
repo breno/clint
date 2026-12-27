@@ -4,8 +4,6 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { NAMES } from '../claude-code/hooks/scenes.ts'
-
 /**
  * What Grok reads to install the plugin: the manifest at the repository's
  * root, and the skills it names. `grok plugin validate .` says whether Grok
@@ -65,33 +63,28 @@ test('the docs name the folder Grok installs clint in, whole', () => {
   }
 })
 
-test('there is a skill for /clint and for each scene, under its own name', () => {
-  assert.deepEqual(readdirSync(skills).sort(), ['clint', ...NAMES].sort())
-  for (const name of readdirSync(skills)) {
-    const keys = frontMatterOf(readFileSync(join(skills, name, 'SKILL.md'), 'utf8'))
+test('there is a skill for /clint, and no other', () => {
+  // Each skill is a command in the person's menu.
+  assert.deepEqual(readdirSync(skills), ['clint'])
+  const keys = frontMatterOf(readFileSync(join(skills, 'clint', 'SKILL.md'), 'utf8'))
 
-    assert.equal(keys.name, name)
-    assert.match(keys.description ?? '', new RegExp(`Use only when the user types /${name}\\.$`), name)
-    // A scene is switched when the person says so, never when the model thinks of it.
-    assert.equal(keys['disable-model-invocation'], 'true', name)
-  }
+  assert.equal(keys.name, 'clint')
+  assert.match(keys.description ?? '', /Use only when the user types \/clint\.$/)
+  // A scene is switched when the person says so, never when the model thinks of it.
+  assert.equal(keys['disable-model-invocation'], 'true')
 })
 
-test('each skill has the model run the one command, with the words it is to pass', () => {
-  for (const name of readdirSync(skills)) {
-    const folder = join(skills, name)
-    const skill = readFileSync(join(folder, 'SKILL.md'), 'utf8')
-    const [, link = ''] = /\[switch\.ts\]\(([^)]+)\)/.exec(skill) ?? []
-    const [, command = ''] = /```\n(.*)\n```/.exec(skill) ?? []
+test('the skill has the model run the one command, with words from its list', () => {
+  const folder = join(skills, 'clint')
+  const skill = readFileSync(join(folder, 'SKILL.md'), 'utf8')
+  const [, link = ''] = /\[switch\.ts\]\(([^)]+)\)/.exec(skill) ?? []
+  const [, command = ''] = /```\n(.*)\n```/.exec(skill) ?? []
 
-    assert.equal(resolve(folder, link), join(ROOT, 'adapters', 'agy', 'switch.ts'), name)
-    assert.ok(existsSync(resolve(folder, link)), name)
-    const words = name === 'clint' ? '<words from the list>' : `toggle ${name}`
-
-    assert.equal(command, `node <full path to agy/switch.ts> ${words}`, name)
-    // What was typed is shown to the model as words to choose from, and never inside a command.
-    for (const [fenced] of skill.matchAll(/```[\s\S]*?```/g)) {
-      assert.ok(!fenced.includes('$'), `${name}: ${fenced}`)
-    }
+  assert.equal(resolve(folder, link), join(ROOT, 'adapters', 'agy', 'switch.ts'))
+  assert.ok(existsSync(resolve(folder, link)))
+  assert.equal(command, 'node <full path to agy/switch.ts> <words from the list>')
+  // What was typed is shown to the model as words to choose from, and never inside a command.
+  for (const [fenced] of skill.matchAll(/```[\s\S]*?```/g)) {
+    assert.ok(!fenced.includes('$'), fenced)
   }
 })

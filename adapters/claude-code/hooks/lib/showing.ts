@@ -98,11 +98,6 @@ export function describeWords(words: Words = 'on'): string {
   return words === 'off' ? 'Words: off. The program keeps its own.' : 'Words: on.'
 }
 
-/** The scene a shortcut leaves: its own, or none where its own was showing. */
-export function toggled(now: Kept, name: SceneName): Kept {
-  return { ...now, scene: now.scene === name ? 'off' : name }
-}
-
 /** The words typed after `/clint`. A host may hand over the whole line, the command's own name included. */
 function typedIn(input: string | undefined): string[] {
   const words = (input ?? '').trim().split(/\s+/).filter(Boolean)

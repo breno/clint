@@ -34,8 +34,7 @@ that a coding agent can follow it.
   window's size and the time, which return cells (`lib/cells.ts`). What scenes
   share is in `adapters/claude-code/hooks/lib/`.
 - No adapter knows a scene by name. Each reads the list and places the cells of
-  the scene that is on. The one exception is a scene's shortcut in Claude Code,
-  which `register.tsx` spells out.
+  the scene that is on.
 - The scenes are in the Claude Code adapter's folder because that folder alone
   is what Claude Code installs as the plugin. The other adapters read them from
   there.
@@ -65,8 +64,7 @@ claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/c
 
 ## Add a scene
 
-A scene is a folder, a line, and one command, and its shortcut in Claude Code
-is two lines more. Say the new one is `harbor`:
+A scene is a folder, a line and one command. Say the new one is `harbor`:
 
 1. **Make its folder.** `adapters/claude-code/hooks/scenes/harbor/scene.ts`
    exports the scene's spec, as `scenes/winter/scene.ts` does: what is said of
@@ -87,20 +85,12 @@ is two lines more. Say the new one is `harbor`:
 2. **List it.** In `adapters/claude-code/hooks/scenes.ts`, import it and add
    its name to `SCENES`. That name is what a person types. From here on, `node
    cli/clint.ts play harbor` in a terminal shows all three parts of it.
-3. **Run `node cli/dev/skills.ts`.** The Antigravity CLI and Cursor/Grok Build
-   want a file for each shortcut, and this writes them. It also adds the name
-   to their two `/clint` skills.
+3. **Run `node cli/dev/skills.ts`.** It adds the name to the `/clint` skills of
+   the Antigravity CLI and Cursor/Grok Build, which list every word the model
+   may pass on.
 
-Now `/clint scene harbor` and `clint scene harbor` switch to it, and every
-program shows what it can of it. `/harbor` is its shortcut everywhere but in
-Claude Code, where there is a fourth step:
-
-4. **Spell its shortcut for Claude Code.** In
-   `adapters/claude-code/hooks/register.tsx`, two lines name each scene: one
-   registers its shortcut and one answers it. Copy the two that name `chatsubo`
-   and put `harbor` in the copies. They are spelled out, and not read off the
-   list, so that Claude Code can say which commands the plugin answers.
-   `claude plugin test` fails, naming the scene, until they are there.
+Now `/clint harbor` and `clint scene harbor` switch to it, and every program
+shows what it can of it.
 
 To have `clint scene auto` show it at some hours or on some days, give it a line
 in `adapters/claude-code/hooks/lib/auto.ts`, above the last one.
@@ -114,9 +104,9 @@ installer's clone is `~/.local/share/clint`.
 
 To share it, say it too, wherever the other scenes are named:
 `git grep chatsubo` finds every place. Among them are a row in the scenes
-table of `README.md`, the descriptions of the three plugin manifests, and,
-for a picture of it, its lines in `docs/preview.ts` (then `node docs/preview.ts
-<name> > docs/<name>.svg`).
+table of `README.md`, the description in the Claude Code plugin's manifest,
+and, for a picture of it, its lines in `docs/preview.ts` (then `node
+docs/preview.ts <name> > docs/<name>.svg`).
 Add a line to `CHANGELOG.md` and a test of what it draws at one moment, beside
 the other scenes' in `adapters/claude-code/hooks/clint.test.tsx`, and open a
 pull request.

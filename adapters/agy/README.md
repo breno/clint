@@ -55,7 +55,7 @@ It needs Node 22.18 or later on your `PATH`.
      scripts in that folder, which roughly halved a run here.
    - After the main README's quick install, the command can name its clone
      instead: `node ~/.local/share/clint/adapters/agy/statusline.ts`. The
-     plugin then adds only the slash commands.
+     plugin then adds only `/clint`.
 
 Nothing shows until you pick a scene.
 
@@ -77,11 +77,10 @@ A command that is more than a program and its words, such as a pipe, goes in
 /clint                                   what is showing, and how to switch
 /clint scene <name|auto|off> [light|normal|heavy]
 /clint words <on|off>                    the scene's word beside the strip, or none
-/xmas, or any scene's name               a shortcut: that scene on or off
 ```
 
-- These go through the model. In agy they are skills: the model reads the
-  command and runs it for you, so each one takes a turn and spends tokens, and
+- `/clint` goes through the model. In agy it is a skill: the model reads the
+  command and runs it for you, so each use takes a turn and spends tokens, and
   agy may ask you to approve the command it runs.
 - The `/clint` skill tells the model to put only the words above into that
   command. Type or paste anything else after `/clint` and it runs the command
@@ -137,8 +136,8 @@ were run by hand, not signed in.
 
 Not checked:
 
-- In a signed-in session: the slash commands and `!`, the word while agy
-  works, `stack_with_default` and `/statusline`.
+- In a signed-in session: `/clint` and `!`, the word while agy works,
+  `stack_with_default` and `/statusline`.
 - By eye on a real terminal.
 - On Windows, where agy runs the command through `cmd` and it would need its
   paths written out.
@@ -153,9 +152,9 @@ named that folder: delete both.
 
 `statusline.ts` is the command agy runs. `strip.ts` draws a scene at a moment as
 lines of colored text, from the cells the scenes in `adapters/claude-code/hooks/`
-make. `switch.ts` is what the skills in `skills/` run: it hands the words to
-`clint scene`. The skills are written by `node cli/dev/skills.ts`, from the list
-of scenes.
+make. `switch.ts` is what the `/clint` skill in `skills/` runs: it hands the
+words to `clint scene`. The skill is written by `node cli/dev/skills.ts`, from
+the list of scenes.
 
 The manifest is `.antigravity-plugin/plugin.json` at the repository's root. agy
 installs the folder that holds the manifest, and these scripts need

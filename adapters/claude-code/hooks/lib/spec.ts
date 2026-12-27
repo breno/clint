@@ -49,8 +49,6 @@ export type SceneSpec = {
   about: string
   /** What is said of it where only its drawings show: by OpenCode's picker. */
   aboutDrawings: string
-  /** What is said of it where only a status line shows it: by the shortcuts of agy and Grok. */
-  aboutStatusLine: string
   /** The share of the window's cells its backdrop fills, for each fall. */
   amounts: Record<Fall, number>
   backdrop: Backdrop

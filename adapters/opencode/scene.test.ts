@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import {
@@ -11,7 +12,6 @@ import {
   showingOf,
   stripOf,
   stripRowsOf,
-  toggled,
 } from './scene'
 
 const DROP = /[\u2575\u2577\u2502]/
@@ -63,13 +63,16 @@ test('what was kept reads back as a scene, and anything else as none', () => {
   assert.deepEqual(showingOf('xmas'), NOTHING)
 })
 
-test('a shortcut turns its own scene on, and off again', () => {
-  const on = toggled(NOTHING, 'chatsubo')
+test('/clint is the only command the plugin adds, to OpenCode 1 and to 2', () => {
+  // Read as text: what the entry draws with does not load under every Node that runs these.
+  const entry = readFileSync(new URL('./tui.tsx', import.meta.url), 'utf8')
+  const slashes = [...entry.matchAll(/\bslash(?:Name)?:.*/g)].map(([line]) => line)
 
-  assert.deepEqual(on, { scene: 'chatsubo', fall: 'normal' })
-  assert.deepEqual(toggled(on, 'chatsubo'), NOTHING)
-  assert.deepEqual(toggled(on, 'xmas'), { scene: 'xmas', fall: 'normal' })
-  assert.equal(describe(on), 'Scene: chatsubo. Fall: normal.')
+  assert.deepEqual(slashes, ["slashName: 'clint',", "slash: { name: 'clint', arguments: true as const },"])
+})
+
+test('what is showing is said in one line', () => {
+  assert.equal(describe({ scene: 'chatsubo', fall: 'normal' }), 'Scene: chatsubo. Fall: normal.')
   assert.equal(describe(NOTHING), 'Scene: off.')
 })
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { describe } from '../../adapters/claude-code/hooks/lib/showing.ts'
 import type { Showing } from '../../adapters/claude-code/hooks/lib/showing.ts'
 import { pathOf } from '../wrap.ts'
-import { ANSWER_MS, choose, pick, plugged, says, screenWhen } from './plugged.ts'
+import { ANSWER_MS, pick, plugged, says, screenWhen } from './plugged.ts'
 import { Run, envOf, sleep } from './screen.ts'
 import { COLUMNS, familyOf, lookOf, usedBetween } from './used.ts'
 import type { Look } from './used.ts'
@@ -180,10 +180,9 @@ async function quiet(pid: number): Promise<void> {
 
 /** Picks a scene where another one shows, or none. */
 async function show(run: Run, { scene, fall }: Showing): Promise<void> {
-  await pick(run, `clint: ${scene}`, `clint: ${scene} on or off`)
+  await pick(run, scene)
   if (fall !== 'normal') {
-    await pick(run, 'clint: choose', 'clint: choose a scene')
-    await choose(run, fall, `a ${fall} fall`)
+    await pick(run, fall)
   }
   // It says so for a moment.
   const said = says(describe({ scene, fall }))
