@@ -78,6 +78,13 @@
 - The `clint` command starts faster and each `clint wrap` takes roughly half
   the memory: Node's compiled copies of clint's files are kept in
   `~/.cache/clint`.
+- The scene no longer leaves the wrong background color behind after a program
+  erases the screen from its last cell.
+- Colors are put back in shorter sequences, which older terminals and the one
+  inside Vim need.
+- `clint idle`: a paste that is cut off no longer holds the keyboard, typed keys
+  that spell a terminal's answer are kept back like any other, and a terminal
+  that says it has no second screen is believed.
 
 ## 1.0.0
 
