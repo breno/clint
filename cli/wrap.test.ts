@@ -254,6 +254,36 @@ test('the terminal’s late answers are not typed into the program, and the answ
   assert.equal(heard(), hex(`?${answers}q`))
 })
 
+test('a terminal that says where its cursor is first, and its color later, types nothing into the program', async () => {
+  // As GNU screen does.
+  show({ scene: 'off', fall: 'normal' })
+  const color = '\x1b]11;rgb:1010/1010/2020\x1b\\'
+  const program = `process.stdin.setRawMode(true)
+    process.stdout.write('ready')
+    process.stdin.on('data', bytes => {
+      process.stdout.write('<' + bytes.toString('hex') + '>')
+      if (bytes.includes('?')) process.stdout.write('\\x1b]11;?\\x1b\\\\')
+      if (bytes.includes('q')) process.exit(0)
+    })`
+  const under = wrapped([process.execPath, '-e', program], 200, 16, false)
+  const heard = () => [...under.raw().matchAll(/<(\w+)>/g)].map(([, hex]) => hex).join('')
+  const hex = (text: string) => Buffer.from(text).toString('hex')
+
+  await until(() => under.raw().includes(PROBE), 'the wrapper asks')
+  under.write('\x1b[1;1R')
+  await until(() => under.raw().includes('ready'), 'the program starts')
+  under.write(`${color}?`)
+  await until(() => heard() !== '', 'the program hears the key')
+  assert.equal(heard(), hex('?'))
+
+  await until(() => under.raw().split('\x1b]11;?').length === 3, 'the program asks for itself')
+  under.write(color)
+  await until(() => heard() !== hex('?'), 'the program hears its answer')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.equal(heard(), hex(`?${color}q`))
+})
+
 test('a scene picked while the program runs shows within a second or so, and goes as fast', async () => {
   show({ scene: 'off', fall: 'heavy' })
   const under = wrapped(['/bin/sh', '-c', 'printf "\\033[2J\\033[Hwaiting\\n"; read line'])

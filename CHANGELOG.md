@@ -7,6 +7,9 @@
   a scene off. In OpenCode 1, pick either from the list that `/clint` opens.
 - Under `clint wrap`, a window that changes size around a plain shell no longer
   keeps bits of the scene, loses text from the screen, or stops the scene.
+- In GNU screen, `clint wrap` no longer types the terminal's answer about its
+  color into the program, which also ended `clint play` at once, and scenes
+  have their own colors.
 - In Claude Code, a backdrop or strip that the program stopped drawing, as it
   does when the computer stalls for a second, comes back when the scene is
   turned off and on again.

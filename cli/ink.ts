@@ -9,14 +9,16 @@ export type Depth = 'true' | '256' | 'none'
 
 /**
  * What the environment says of it. `NO_COLOR` set to anything asks for none;
- * `COLORTERM` names a terminal that takes 24-bit; any other gets the 256.
+ * `COLORTERM` names a terminal that takes 24-bit; any other gets the 256. GNU
+ * screen, which sets `STY`, hands on the `COLORTERM` of the terminal around it
+ * and shows 24-bit colors as others.
  */
 export function depthBy(env: NodeJS.ProcessEnv): Depth {
   if (env.NO_COLOR) {
     return 'none'
   }
 
-  return /^(truecolor|24bit)$/.test(env.COLORTERM ?? '') ? 'true' : '256'
+  return !env.STY && /^(truecolor|24bit)$/.test(env.COLORTERM ?? '') ? 'true' : '256'
 }
 
 /**

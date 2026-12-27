@@ -61,6 +61,8 @@ export class Stream {
    * character terminals give different widths, a sequence not known here.
    */
   hasStrange = false
+  /** How many times the program asked for the background color, less the times it was told. */
+  private colorAsks = 0
   /** The cursor was sent to a place since the last character that may have left it elsewhere on some terminals. */
   isPlaced = true
   private readonly keptPlaces: { normal?: boolean; alt?: boolean } = {}
@@ -119,6 +121,14 @@ export class Stream {
    * terminal reset itself or bring kept modes back, until it next says.
    */
   isCursorSure = true
+
+  /** Whether the program asked for the background color and is still to hear. It counts as told after this. */
+  isColorAsked(): boolean {
+    const isAsked = this.colorAsks > 0
+    this.colorAsks -= isAsked ? 1 : 0
+
+    return isAsked
+  }
 
   /** The window's focus is reported to the program. */
   get tellsFocus(): boolean {
@@ -658,6 +668,9 @@ export class Stream {
       } else if (/^(66|133);/.test(this.payload)) {
         // Text of another size, and marks on the rows of a prompt.
         this.strayed()
+      } else if (/^(11|10;[^;]*);\?/.test(this.payload)) {
+        // Asked for by itself, or in one with the color of the text.
+        this.colorAsks++
       }
     }
   }

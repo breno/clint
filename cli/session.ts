@@ -40,13 +40,15 @@ export async function session(path: string, args: string[]): Promise<number> {
   const probed = await probe(stdin, stdout, PROBE_MS)
   // Asked only where the scene may take the whole screen, and only by a terminal that answers.
   const other = readIdle() > 0 && probed.at ? await probeOther(stdin, stdout, PROBE_MS, probed.at) : undefined
+  // The color may have come during the second wait.
+  const isDark = probed.isDark ?? other?.isDark
 
   const written: (Uint8Array | string)[] = []
   const stage = new Stage({
     columns: stdout.columns,
     rows: stdout.rows,
     at: probed.at,
-    isDark: isDarkBy(process.env, probed.isDark),
+    isDark: isDarkBy(process.env, isDark),
     depth: depthBy(process.env),
     hasOther: other?.hasOther,
     write: bytes => written.push(bytes),
@@ -137,7 +139,7 @@ export async function session(path: string, args: string[]): Promise<number> {
    */
   const send = (bytes: Buffer) => child.write(bytes as unknown as string)
   // The answers to the second time of asking may be late as well.
-  const own = withoutLate(other ?? probed, other !== undefined)
+  const own = withoutLate({ ...(other ?? probed), isDark }, other !== undefined, () => stage.stream.isColorAsked())
   const typed = (received: Buffer) => {
     const bytes = own(received)
     if (bytes.length === 0) {

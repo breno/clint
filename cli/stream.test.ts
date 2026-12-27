@@ -320,3 +320,19 @@ test('it says when something is on the other screen that cannot be told from an 
   assert.equal(isStrange('\x1b[4:3m\x1b[H\x1b[2J'), true, 'cleared with the underline still on')
   assert.equal(streamOf('\x1b[?47h').hasStrange, true)
 })
+
+test('it counts how many times the program asked for the background color', () => {
+  const told = (stream: Stream): number => {
+    let times = 0
+    while (stream.isColorAsked()) {
+      times++
+    }
+
+    return times
+  }
+  assert.equal(told(streamOf('\x1b]11;?\x1b\\', 'text\x1b]11', ';?\x07')), 2)
+  // One question may ask for the text's color and the background's.
+  assert.equal(told(streamOf('\x1b]10;?;?\x07')), 1)
+  // The text's alone, the cursor's, the background set, and a title.
+  assert.equal(told(streamOf('\x1b]10;?\x07\x1b]12;?\x07\x1b]11;#102030\x07\x1b]0;11;?\x07')), 0)
+})

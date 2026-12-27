@@ -11,6 +11,8 @@ test('the environment says how the terminal takes color', () => {
   // Set to anything, `NO_COLOR` wins; set to nothing, it is not set.
   assert.equal(depthBy({ NO_COLOR: '1', COLORTERM: 'truecolor' }), 'none')
   assert.equal(depthBy({ NO_COLOR: '', COLORTERM: 'truecolor' }), 'true')
+  // GNU screen hands on what the terminal around it says, and takes only the 256 itself.
+  assert.equal(depthBy({ STY: '1234.pts-0.box', TERM: 'screen', COLORTERM: 'truecolor' }), '256')
 })
 
 test('an ink is told in 24 bits, as the nearest of the 256, or not at all', () => {

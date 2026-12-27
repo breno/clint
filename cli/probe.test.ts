@@ -36,26 +36,42 @@ test('what was typed meanwhile is kept for the program, byte for byte', () => {
   assert.deepEqual(silent.typed, Buffer.from('q'))
 })
 
-test('an answer that comes late is taken out of what is typed, and the next of its kind is not', () => {
-  const [color, cursor] = ['\x1b]11;rgb:1010/1010/2020\x1b\\', '\x1b[12;1R']
-  const sifted = (first: string, ...pieces: string[]): string[] => {
-    const own = withoutLate(answersIn(Buffer.from(first)))
+const [COLOR, CURSOR] = ['\x1b]11;rgb:1010/1010/2020\x1b\\', '\x1b[12;1R']
 
-    return pieces.map(piece => own(Buffer.from(piece, 'latin1')).toString('latin1'))
-  }
+/** What of these pieces the program gets, where this came in time and the program asked for the color so many times. */
+function sifted(first: string, pieces: string[], asked = 0, isOfOther = false): string[] {
+  const own = withoutLate(answersIn(Buffer.from(first)), isOfOther, () => asked-- > 0)
 
+  return pieces.map(piece => own(Buffer.from(piece, 'latin1')).toString('latin1'))
+}
+
+test('an answer that comes late is taken out of what is typed, in whatever order, and the next of its kind is not', () => {
   // The program's own answers come after, even in one piece with the late ones.
-  assert.deepEqual(sifted('', `a${color}b${cursor}c`, color, cursor), ['abc', color, cursor])
-  assert.deepEqual(sifted('', color + cursor + color + cursor), [color + cursor])
-  assert.deepEqual(sifted('', color, 'x', cursor, color), ['', 'x', '', color])
-  // Only what is still owed: the color was in time here, and there the terminal has none to tell.
-  assert.deepEqual(sifted(color, cursor + color, cursor), [color, cursor])
-  assert.deepEqual(sifted('', cursor, color), ['', color])
-  assert.deepEqual(sifted(cursor, cursor, color), [cursor, color])
+  assert.deepEqual(sifted('', [`a${COLOR}b${CURSOR}c`, COLOR, CURSOR]), ['abc', COLOR, CURSOR])
+  assert.deepEqual(sifted('', [COLOR + CURSOR + COLOR + CURSOR]), [COLOR + CURSOR])
+  assert.deepEqual(sifted('', [COLOR, 'x', CURSOR, COLOR]), ['', 'x', '', COLOR])
+  // GNU screen has the cursor's first, and the color's in its own time: in the wait or long after.
+  assert.deepEqual(sifted('', [CURSOR, 'x', COLOR, 'y']), ['', 'x', '', 'y'])
+  assert.deepEqual(sifted('', [`${CURSOR}a${COLOR}b`, CURSOR, COLOR]), ['ab', CURSOR, COLOR])
+  assert.deepEqual(sifted(CURSOR, [CURSOR, `a${COLOR}b`, COLOR]), [CURSOR, 'ab', COLOR])
+  // Only what is still owed.
+  assert.deepEqual(sifted(COLOR, [CURSOR + COLOR, CURSOR]), [COLOR, CURSOR])
+  assert.deepEqual(sifted(COLOR + CURSOR, [CURSOR + COLOR]), [CURSOR + COLOR])
+  // Where the window lets the desktop show through, some say how much.
+  assert.deepEqual(sifted(CURSOR, ['a\x1b]11;rgba:1010/1010/2020/dddd\x07b']), ['ab'])
+})
+
+test('a program that asks for the color hears it once for each time, whether or not the terminal answers the wrapper', () => {
+  // The terminal has never answered the wrapper, and answers the program.
+  assert.deepEqual(sifted(CURSOR, [`a${COLOR}`], 1), [`a${COLOR}`])
+  // It does both, late, and the two say the same: one goes through, and one does not.
+  assert.deepEqual(sifted(CURSOR, [COLOR, COLOR, COLOR], 1), [COLOR, '', COLOR])
+  assert.deepEqual(sifted(CURSOR, [COLOR + COLOR + COLOR], 2), [COLOR + COLOR])
+  assert.deepEqual(sifted('', [COLOR + CURSOR + COLOR + CURSOR], 1), [COLOR + CURSOR])
 })
 
 test('whether the terminal was on its other screen is heard, in time or late, and never typed into the program', () => {
-  const [there, cursor] = ['\x1b[?1049;1$y', '\x1b[12;1R']
+  const [there, cursor] = ['\x1b[?1049;1$y', CURSOR]
   for (const [state, wasThere] of [[0, false], [1, true], [2, false], [3, true], [4, false]]) {
     const probed = answersIn(Buffer.from(`a\x1b[?1049;${state}$yb${cursor}`))
     assert.equal(probed.wasThere, wasThere)
@@ -63,21 +79,19 @@ test('whether the terminal was on its other screen is heard, in time or late, an
   }
   assert.equal(answersIn(Buffer.from(cursor)).wasThere, undefined)
 
-  const sifted = (first: string, ...pieces: string[]): string[] => {
-    const own = withoutLate(answersIn(Buffer.from(first)), true)
-
-    return pieces.map(piece => own(Buffer.from(piece, 'latin1')).toString('latin1'))
-  }
-  // The program may ask the same, and its answers come after. The color was not asked for this time.
-  assert.deepEqual(sifted('', `a${there}b${cursor}c`, there, cursor), ['abc', there, cursor])
-  assert.deepEqual(sifted('', cursor, there), ['', there])
-  assert.deepEqual(sifted(there, there, cursor), [there, ''])
-  assert.deepEqual(sifted('', '\x1b]11;rgb:1/1/1\x07'), ['\x1b]11;rgb:1/1/1\x07'])
+  // The program may ask the same, and its answers come after.
+  const late = (first: string, ...pieces: string[]) => sifted(COLOR + first, pieces, 0, true)
+  assert.deepEqual(late('', `a${there}b${cursor}c`, there, cursor), ['abc', there, cursor])
+  assert.deepEqual(late('', cursor, there, there), ['', '', there])
+  assert.deepEqual(late(there, there, cursor), [there, ''])
+  // The color is owed from the first time of asking, if it has not come by now.
+  assert.deepEqual(late('', '\x1b]11;rgb:1/1/1\x07'), ['\x1b]11;rgb:1/1/1\x07'])
+  assert.deepEqual(sifted(there + cursor, ['\x1b]11;rgb:1/1/1\x07'], 0, true), [''])
   for (let at = 3; at < there.length; at++) {
-    assert.deepEqual(sifted('', there.slice(0, at), `${there.slice(at)}x`), ['', 'x'], `cut at ${at}`)
+    assert.deepEqual(late('', there.slice(0, at), `${there.slice(at)}x`), ['', 'x'], `cut at ${at}`)
   }
   // Begun the same: nothing of it is lost.
-  assert.deepEqual(sifted('', '\x1b[?1', ';2c'), ['', '\x1b[?1;2c'])
+  assert.deepEqual(late('', '\x1b[?1', ';2c'), ['', '\x1b[?1;2c'])
 })
 
 test('a late answer that comes in pieces is taken out whole, and a key is not held back', () => {
@@ -92,6 +106,10 @@ test('a late answer that comes in pieces is taken out whole, and a key is not he
   // Begun like an answer and then something else: nothing of it is lost.
   assert.deepEqual(['\x1b[1', ';5C'].map(sift), ['', '\x1b[1;5C'])
   assert.deepEqual(['\x1b[12;', '1Rq', '\x1b[1'].map(sift), ['', 'q', '\x1b[1'])
+  // The cursor's answer is in, and the color's is still to come, in any two pieces.
+  for (let at = 3; at < COLOR.length; at++) {
+    assert.deepEqual(sifted(CURSOR, [`a${COLOR.slice(0, at)}`, `${COLOR.slice(at)}b`]), ['a', 'b'], `cut at ${at}`)
+  }
 })
 
 test('dark or light: what is asked for, then what the terminal said, then what it set, then dark', () => {

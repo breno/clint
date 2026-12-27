@@ -15,7 +15,8 @@ export type Probed = {
   typed: Buffer
 }
 
-const BACKGROUND = /\x1b\]11;rgb:([0-9a-f]+)\/([0-9a-f]+)\/([0-9a-f]+)(?:\x07|\x1b\\)/i
+/** Where the window lets the desktop show through, some add how much, and call it `rgba`. */
+const BACKGROUND = /\x1b\]11;rgba?:([0-9a-f]+)\/([0-9a-f]+)\/([0-9a-f]+)(?:\/[0-9a-f]+)?(?:\x07|\x1b\\)/i
 const CURSOR = /\x1b\[(\d+);(\d+)R/
 /** Whether the mode for the other screen is on: 1 and 3 say that it is. */
 const THERE = /\x1b\[\?1049;(\d)\$y/
@@ -46,45 +47,58 @@ export function answersIn(received: Buffer): Probed {
   return probed
 }
 
-/** The start of an answer, with the rest still to come. Any shorter, it could be a key held with Alt. */
-const CUT = /\x1b(?:\]1[\w;:/]{0,30}\x1b?|\[\?(?:1[\d;]{0,5}\$?)?|\[\d[\d;]{0,10})$/
+/** An answer, and the start of one with the rest still to come. Any shorter, that could be a key held with Alt. */
+type Kind = { whole: RegExp; cut: RegExp }
+const COLOR: Kind = { whole: BACKGROUND, cut: /\x1b\]1[\w;:/]{0,30}\x1b?$/ }
+const OTHER: Kind = { whole: THERE, cut: /\x1b\[\?(?:1[\d;]{0,5}\$?)?$/ }
+const PLACE: Kind = { whole: CURSOR, cut: /\x1b\[\d[\d;]{0,10}$/ }
 
 /**
  * Takes the answers that come after the wait out of what is typed. The program
  * may ask the same things itself, and those answers are its own: a terminal
- * answers in order, so the first of each is the one still owed here. Once the
- * cursor's has come nothing more is, and all goes through as it came. Before
- * it comes the one to the other question asked: the color, or whether the
- * terminal was on its other screen.
+ * answers a question as often as it is asked, so the first answer to each is
+ * the one still owed here, however late. Which question is answered first is
+ * another matter: GNU screen says at once where its cursor is, and passes the
+ * color on when the terminal around it has told.
+ *
+ * A terminal may also never answer the wrapper about the color, and answer the
+ * program later on. `isAsked` says, once for each time the program asked, that
+ * it did: it then gets the next answer, and one too many is still taken out.
+ * Both say the same, so it does not matter which of the two that is.
  */
-export function withoutLate({ at, isDark, wasThere }: Probed, isOfOther = false): (bytes: Buffer) => Buffer {
-  const other = isOfOther ? THERE : BACKGROUND
-  let owesCursor = at === undefined
-  let owesOther = owesCursor && (isOfOther ? wasThere : isDark) === undefined
+export function withoutLate(
+  { at, isDark, wasThere }: Omit<Probed, 'typed'>,
+  isOfOther = false,
+  isAsked: () => boolean = () => false,
+): (bytes: Buffer) => Buffer {
+  const owed = new Set<Kind>([
+    ...(at === undefined ? [PLACE] : []),
+    ...(isDark === undefined ? [COLOR] : []),
+    ...(isOfOther && wasThere === undefined ? [OTHER] : []),
+  ])
   let cut = ''
 
   return bytes => {
-    if (!owesCursor) {
+    if (owed.size === 0) {
       return bytes
     }
     let text = cut + bytes.toString('latin1')
     cut = ''
-    const cursor = CURSOR.exec(text)
-    const early = owesOther ? other.exec(text) : null
-    if (cursor) {
-      owesCursor = false
-      text = text.replace(CURSOR, '')
+    for (const kind of [...owed]) {
+      text = text.replace(new RegExp(kind.whole, `${kind.whole.flags}g`), answer => {
+        if (!owed.has(kind) || (kind === COLOR && isAsked())) {
+          return answer
+        }
+        owed.delete(kind)
+
+        return ''
+      })
     }
-    if (early && (!cursor || early.index < cursor.index)) {
-      owesOther = false
-      text = text.replace(other, '')
-    }
-    if (owesCursor) {
-      cut = CUT.exec(text)?.[0] ?? ''
-      text = text.slice(0, text.length - cut.length)
+    for (const kind of owed) {
+      cut ||= kind.cut.exec(text)?.[0] ?? ''
     }
 
-    return Buffer.from(text, 'latin1')
+    return Buffer.from(text.slice(0, text.length - cut.length), 'latin1')
   }
 }
 
@@ -94,7 +108,8 @@ const QUESTIONS = '\x1b]11;?\x1b\\\x1b[6n'
 /**
  * Asks a terminal for its background color and where its cursor is, and waits
  * up to `ms` for the answers. Every terminal answers the second question, and
- * in order, so its answer also says the first has been answered or never will.
+ * nearly all in order, so its answer ends the wait. What comes after it is for
+ * `withoutLate`.
  *
  * The terminal must be in raw mode, and nothing else may be reading it.
  */
