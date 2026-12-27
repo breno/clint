@@ -236,6 +236,29 @@ test('on a terminal, it says what the terminal answered, and leaves it as it was
   assert.deepEqual(leftOn(run.raw), [])
 })
 
+test('a color that comes after the cursor’s answer, as in GNU screen, is heard and not left to the shell', async () => {
+  const { env, home } = place('late', {}, {})
+  const script = '"$0" "$1" doctor; stty raw -echo; echo; echo reading; dd bs=64 count=1 2>/dev/null | od -c'
+  const child = pty.spawn('/bin/sh', ['-c', script, process.execPath, CLINT], { cols: 100, rows: 60, cwd: home, env })
+  let shown = ''
+  let isAnswered = false
+  child.onData(text => {
+    shown += text
+    if (!isAnswered && shown.includes('\x1b[6n')) {
+      isAnswered = true
+      child.write('\x1b[1;1R')
+      setTimeout(() => child.write('\x1b]11;rgb:1010/1010/2020\x1b\\'), 60)
+    }
+    if (shown.includes('reading')) {
+      setTimeout(() => child.write('q'), 100)
+    }
+  })
+  await new Promise(resolve => child.onExit(() => setTimeout(resolve, 100)))
+
+  assert.match(shown, /background color: answered/)
+  assert.doesNotMatch(shown, /r {3}g {3}b/)
+})
+
 test('on a terminal that answers nothing, it says that after a second', async () => {
   const { env, home } = place('silent', {}, {})
   const child = pty.spawn(process.execPath, [CLINT, 'doctor'], { cols: 100, rows: 60, cwd: home, env: { ...env, CLINT_THEME: 'light' } })

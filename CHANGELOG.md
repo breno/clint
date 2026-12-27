@@ -10,6 +10,8 @@
 - In GNU screen, `clint wrap` no longer types the terminal's answer about its
   color into the program, which also ended `clint play` at once, and scenes
   have their own colors.
+- `clint doctor` hears the background color in GNU screen, and does not leave
+  the answer to the shell.
 - With the scene off again, `clint wrap` leaves the blank parts of the screen as
   it found them, so a smaller window no longer spreads out or scrolls away what
   is on it. Inside tmux it still may.

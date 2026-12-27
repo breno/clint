@@ -84,6 +84,8 @@ export const PROGRAMS: readonly Program[] = [
 const VERSION_MS = 5000
 /** How long the terminal has to answer: as long as `clint wrap` gives it. */
 const PROBE_MS = 1000
+/** How long the color may take after the cursor's answer. */
+const LATE_MS = 250
 
 /** Prints it all, and returns 0 whatever it found: this is a report, not a test. */
 export async function doctor(version: string): Promise<number> {
@@ -303,7 +305,9 @@ async function terminalLines(): Promise<string[]> {
     return ['Terminal: this did not run on one, so it was asked nothing. clint wrap draws nothing here either', colors]
   }
   stdin.setRawMode(true)
-  const { at, isDark } = await probe(stdin, stdout, PROBE_MS)
+  const { at, isDark: isDarkFirst } = await probe(stdin, stdout, PROBE_MS)
+  // Inside GNU screen the color comes after the cursor's answer: left unread, it would be typed into the shell.
+  const isDark = isDarkFirst ?? (await probe(stdin, stdout, LATE_MS, '')).isDark
   stdin.setRawMode(false)
   const theme = env.CLINT_THEME ? ` (CLINT_THEME=${env.CLINT_THEME})` : ''
 
