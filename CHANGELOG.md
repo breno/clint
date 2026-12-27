@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In Claude Code, a backdrop or strip that the program stopped drawing, as it
+  does when the computer stalls for a second, comes back when the scene is
+  turned off and on again.
 - The installer opens with the chatsubo bar sign coming on, where it runs on a
   terminal.
 - `clint wrap` ends when its terminal is closed. It used to stay behind, doing

@@ -444,6 +444,32 @@ test('a scene that is switched to starts from its own beginning', async ($, on) 
   await ui.unmount()
 })
 
+test('a scene the engine stopped drawing is back once it is turned off and on again', async ($, on) => {
+  engine(on, { scene: 'xmas' })
+  await $.session.start(START)
+
+  for (const [site, size, tooLarge] of [
+    [UNDERLAY, WINDOW, { columns: 1, rows: 30_000 }],
+    [BAND, { columns: 75, rows: 2 }, { columns: 1_000_000, rows: 2 }],
+  ] as const) {
+    const ui = await $.ui.mount(site)
+    const key = async () => String((await ui.find({ type: 'Client' }))?.props.key)
+    const old = await key()
+    // The engine drops a client on one bad call, such as one that a stalled computer
+    // holds past its second. A test cannot stall it: a drawing past the engine's bounds is dropped alike.
+    await ui.resize({ ...tooLarge, in: old }).catch(() => undefined)
+    await ui.resize({ ...size, in: old }).catch(() => undefined)
+    expect(await ui.drawn({ in: old }).then(() => 'drawn', () => 'dropped')).toBe('dropped')
+
+    await $.command.run(typed('xmas', 'off'))
+    await $.command.run(typed('xmas', 'on'))
+    const now = await key()
+    await ui.resize({ ...size, in: now })
+    expect(textOf(await ui.drawn({ in: now })).trim()).not.toBe('')
+    await ui.unmount()
+  }
+})
+
 test('xmas hangs its lights above the prompt, and they twinkle', async ($, on) => {
   engine(on, { scene: 'xmas' })
   await $.session.start(START)

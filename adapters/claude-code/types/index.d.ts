@@ -16,6 +16,8 @@ declare module 'claude-code' {
       due: string
       fall: Fall
       words: Words
+      /** How often a scene was turned off: the next one is drawn afresh, by a key of its own. */
+      rests: number
       /** Counts up while a scene shows: each count moves the spinner on a word. */
       beat: number
       /** Whether the scenes take their colors for a dark theme, or for a light one. */

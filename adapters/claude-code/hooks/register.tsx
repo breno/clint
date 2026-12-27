@@ -36,6 +36,7 @@ const scene = atom({ plugin: 'clint', key: 'scene' } as const, 'off')
 const due = atom({ plugin: 'clint', key: 'due' } as const, 'off')
 const fall = atom({ plugin: 'clint', key: 'fall' } as const, 'normal')
 const wordsKept = atom({ plugin: 'clint', key: 'words' } as const, 'on')
+const rests = atom({ plugin: 'clint', key: 'rests' } as const, 0)
 const beat = atom({ plugin: 'clint', key: 'beat' } as const, 0)
 const isDark = atom({ plugin: 'clint', key: 'isDark' } as const, true)
 
@@ -77,7 +78,22 @@ async function tellTime($: Dollar): Promise<Date> {
 async function show($: Dollar, wanted: Choice): Promise<void> {
   await tellTime($)
   await update($, scene, () => wanted)
+  if (wanted === 'off') {
+    await update($, rests, count => count + 1)
+  }
   await $.store.set(SCENE_KEY, wanted)
+}
+
+/**
+ * What a scene's drawings are keyed by, so that each scene starts its own clock.
+ *
+ * The engine drops a drawing when one call of it outlasts a second, as where the computer
+ * stalls, and may leave it dropped under the same key. Off and on again gives it a new one.
+ */
+async function keyOf($: Dollar, now: Scene): Promise<string> {
+  const count = await read($, rests)
+
+  return count === 0 ? now : `${now} ${count}`
 }
 
 /** The name of the person's theme, off its row in `/config`; nothing where it has none. */
@@ -229,11 +245,10 @@ export const register: Register = on => {
     const amount = SCENES[now].amounts[await read($, fall)]
     const { Box, Client } = $.ui.resolve(e)
 
-    // Keyed by the scene, so that each one starts its own clock.
     return (
       <Box>
         <Client
-          key={now}
+          key={await keyOf($, now)}
           module="./backdrop-client.ts"
           props={{ scene: now, amount, isDark: await read($, isDark), isWorking: e.props.isWorking }}
           width="100%"
@@ -257,7 +272,7 @@ export const register: Register = on => {
     return (
       <Box>
         <Client
-          key={now}
+          key={await keyOf($, now)}
           module="./strip-client.ts"
           props={{ scene: now }}
           width={e.props.bodyColumns}
