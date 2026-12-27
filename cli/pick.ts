@@ -4,7 +4,7 @@ import { NOTHING, describe, resolved } from '../adapters/claude-code/hooks/lib/s
 import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { FALLS, NAMES, isSceneName } from '../adapters/claude-code/hooks/scenes.ts'
 import { hasTerminal, show } from './play.ts'
-import type { Lines, Playing } from './play.ts'
+import type { Lines, Playing, Span } from './play.ts'
 import { probe } from './probe.ts'
 import type { Probed } from './probe.ts'
 import { readState, statePath } from './state.ts'
@@ -43,6 +43,9 @@ export const NO_PICKER = 'CLINT_NO_PICKER'
  */
 export const LEAST = { columns: 48, rows: 12 } as const
 
+/** The smallest window with room for its box and for the scene around it. In a smaller one, lines at the edges say the same. */
+export const BOXED = { columns: 64, rows: 20 } as const
+
 /** How the picker ended: Enter keeps what shows, any other key leaves. Neither, where a signal ended it. */
 type End = 'keep' | 'leave'
 
@@ -65,12 +68,41 @@ export function keyed(keys: string, { scene, fall }: Playing): { now: Playing; e
   return { now: { scene, fall } }
 }
 
+/** That it leaves by itself, for as long as it would. */
+function limitOf(limitMs?: number): string {
+  return limitMs === undefined ? '' : `With no key in ${Math.round(limitMs / 1000)} seconds, it skips by itself.`
+}
+
+/** The box: what is showing, and what the keys do. It keeps its size, whatever shows and whether or not the limit still stands. */
+function boxOf({ scene, fall }: Playing, offer?: { limitMs?: number }): Span[][] {
+  const wide = Math.max(...[...NAMES, ...FALLS].map(({ length }) => length))
+  const limit = limitOf(offer?.limitMs)
+
+  return [
+    [{ text: offer ? 'clint: pick a scene' : 'Pick a scene', isBold: true }],
+    [],
+    [{ text: '\u2190 \u2192  scene   ' }, { text: scene.padEnd(wide), isBold: true }, { text: `  ${NAMES.indexOf(scene) + 1} of ${NAMES.length}` }],
+    [{ text: '\u2191 \u2193  fall    ' }, { text: fall, isBold: true }],
+    [],
+    [{ text: 'Enter', isBold: true }, { text: ` keeps it    any other key ${offer ? 'skips' : 'quits'}` }],
+    ...(offer ? [[{ text: limit.padEnd(limitOf(LIMIT_MS).length) }]] : []),
+  ]
+}
+
 /**
- * The lines that stand: at the foot, what is showing and what the keys do. A picker that opened by
- * itself says at the head why it is there, and until a first key that it leaves by itself. In a
- * window too narrow for all of a line, less of it.
+ * What stands while the picker is open: the box, where the window has room for it. Where not, what is
+ * showing and what the keys do at the foot, and at the head, in a picker that opened by itself, why
+ * it is there, and until a first key that it leaves by itself. In a window too narrow for all of a
+ * line, less of it.
  */
-export function linesOf({ scene, fall }: Playing, columns: number, offer?: { limitMs?: number }): Lines {
+export function linesOf(
+  { scene, fall }: Playing,
+  { columns, rows }: { columns: number; rows: number },
+  offer?: { limitMs?: number },
+): Lines {
+  if (columns >= BOXED.columns && rows >= BOXED.rows) {
+    return { box: boxOf({ scene, fall }, offer) }
+  }
   const name = { text: `${scene} ${NAMES.indexOf(scene) + 1}/${NAMES.length}`, isBold: true }
   const thick = { text: fall, isBold: true }
   const full = [
@@ -89,7 +121,7 @@ export function linesOf({ scene, fall }: Playing, columns: number, offer?: { lim
   const why = 'clint: no scene is picked yet.'
   const how = `${why} Pick one, or press any other key to skip.`
   const { limitMs } = offer
-  const limit = limitMs === undefined ? [] : [`With no key in ${Math.round(limitMs / 1000)} seconds, it skips by itself.`]
+  const limit = limitMs === undefined ? [] : [limitOf(limitMs)]
 
   return { head: [fits(how) ? how : why, ...limit], foot }
 }
@@ -112,7 +144,7 @@ async function picker(offered?: { probed: Probed; limitMs: number }): Promise<{ 
 
       return last.end === undefined ? last.now : undefined
     },
-    linesOf: (now, columns) => linesOf(now, columns, offered && (isTimed ? { limitMs: offered.limitMs } : {})),
+    linesOf: (now, window) => linesOf(now, window, offered && (isTimed ? { limitMs: offered.limitMs } : {})),
     ...offered,
   })
 

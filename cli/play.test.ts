@@ -12,7 +12,7 @@ import type { Terminal } from '@xterm/headless'
 import { stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { NAMES, SCENES } from '../adapters/claude-code/hooks/scenes.ts'
 import { leftOn } from './dev/screen.ts'
-import { LEAST, LIMIT_MS, NO_PICKER, keyed, linesOf } from './pick.ts'
+import { BOXED, LEAST, LIMIT_MS, NO_PICKER, keyed, linesOf } from './pick.ts'
 import { HINT_MS, WORD_MS, frameOf } from './play.ts'
 import type { Lines, Moment } from './play.ts'
 import { picture, screen, terminalOf, type } from './rig.ts'
@@ -323,16 +323,16 @@ test('the picker’s line says which scene shows and what the keys do, and stand
   const of = `1/${NAMES.length}`
   const full = `\u2190 \u2192 scene: ${NAME} ${of}   \u2191 \u2193 fall: heavy   Enter keeps it   other keys quit`
 
-  assert.equal(footOf(linesOf(now, 80)), full)
-  assert.equal(linesOf(now, 80).head, undefined)
+  assert.equal(footOf(linesOf(now, { columns: 80, rows: 16 })), full)
+  assert.equal(linesOf(now, { columns: 80, rows: 16 }).head, undefined)
   // In a window too narrow for all of it, the keys without their names.
-  assert.equal(footOf(linesOf(now, 60)), `\u2190 \u2192 ${NAME} ${of}   \u2191 \u2193 heavy   Enter keeps it`)
+  assert.equal(footOf(linesOf(now, { columns: 60, rows: 16 })), `\u2190 \u2192 ${NAME} ${of}   \u2191 \u2193 heavy   Enter keeps it`)
   for (const scene of NAMES) {
-    assert.match(footOf(linesOf({ scene, fall: 'normal' }, 80)), /other keys quit$/, scene)
+    assert.match(footOf(linesOf({ scene, fall: 'normal' }, { columns: 80, rows: 16 })), /other keys quit$/, scene)
   }
 
   for (const ms of [0, HINT_MS * 10]) {
-    const frame = frameOf(moment({ ...now, ms, lines: linesOf(now, 80) }))
+    const frame = frameOf(moment({ ...now, ms, lines: linesOf(now, { columns: 80, rows: 16 }) }))
     // The scene falls on past it, a blank after its last letter.
     assert.ok(plain(frame).at(-1)?.startsWith(`${full} `))
     assert.doesNotMatch(plain(frame).join('\n'), HINT)
@@ -340,10 +340,10 @@ test('the picker’s line says which scene shows and what the keys do, and stand
     assert.match(frame.at(-1) ?? '', new RegExp(`\\x1b\\[0;1;[\\d;]+m${NAME} ${of}\\x1b\\[0;[^1]`))
   }
   // It is in one grey on a dark ground and in another on a light one, and a frame with it is still the window's size.
-  const dark = frameOf(moment({ ...now, lines: linesOf(now, 80) })).at(-1)
-  assert.notEqual(dark, frameOf(moment({ ...now, isDark: false, lines: linesOf(now, 80) })).at(-1))
+  const dark = frameOf(moment({ ...now, lines: linesOf(now, { columns: 80, rows: 16 }) })).at(-1)
+  assert.notEqual(dark, frameOf(moment({ ...now, isDark: false, lines: linesOf(now, { columns: 80, rows: 16 }) })).at(-1))
   for (const [columns, rows] of [[200, 60], [20, 5], [3, 2], [1, 1]] as const) {
-    const frame = plain(frameOf(moment({ columns, rows, lines: linesOf(now, columns, { limitMs: LIMIT_MS }) })))
+    const frame = plain(frameOf(moment({ columns, rows, lines: linesOf(now, { columns, rows }, { limitMs: LIMIT_MS }) })))
     assert.deepEqual([frame.length, ...new Set(frame.map(row => [...row].length))], [rows, columns])
   }
 })
@@ -354,14 +354,46 @@ test('a picker that opened by itself says at the head why, and that it leaves by
   const limit = `With no key in ${LIMIT_MS / 1000} seconds, it skips by itself.`
 
   assert.equal(LIMIT_MS, 30_000)
-  assert.deepEqual(linesOf(now, 80, { limitMs: LIMIT_MS }).head, [`${why} Pick one, or press any other key to skip.`, limit])
-  assert.deepEqual(linesOf(now, 80, {}).head, [`${why} Pick one, or press any other key to skip.`])
-  assert.deepEqual(linesOf(now, 60, { limitMs: LIMIT_MS }).head, [why, limit])
-  assert.match(footOf(linesOf(now, 80, {})), /Enter keeps it   other keys skip$/)
+  assert.deepEqual(linesOf(now, { columns: 80, rows: 16 }, { limitMs: LIMIT_MS }).head, [`${why} Pick one, or press any other key to skip.`, limit])
+  assert.deepEqual(linesOf(now, { columns: 80, rows: 16 }, {}).head, [`${why} Pick one, or press any other key to skip.`])
+  assert.deepEqual(linesOf(now, { columns: 60, rows: 16 }, { limitMs: LIMIT_MS }).head, [why, limit])
+  assert.match(footOf(linesOf(now, { columns: 80, rows: 16 }, {})), /Enter keeps it   other keys skip$/)
 
-  const frame = plain(frameOf(moment({ ms: HINT_MS * 10, lines: linesOf(now, 80, { limitMs: LIMIT_MS }) })))
+  const frame = plain(frameOf(moment({ ms: HINT_MS * 10, lines: linesOf(now, { columns: 80, rows: 16 }, { limitMs: LIMIT_MS }) })))
   assert.ok(frame[0]?.startsWith(`${why} Pick one, or press any other key to skip. `))
   assert.ok(frame[1]?.startsWith(`${limit} `))
+})
+
+test('in a window with room for it, the picker says it all in a box of one size in the middle, with the scene around it', () => {
+  const sizes = new Set<string>()
+  for (const [columns, rows] of [[BOXED.columns, BOXED.rows], [120, 40]] as const) {
+    for (const scene of NAMES) {
+      for (const offer of [{ limitMs: LIMIT_MS }, {}, undefined]) {
+        const now = { scene, fall: 'storm' } as const
+        const lines = linesOf(now, { columns, rows }, offer)
+        assert.deepEqual([lines.head, lines.foot], [undefined, undefined])
+        const frame = plain(frameOf(moment({ ...now, columns, rows, lines })))
+        assert.deepEqual([frame.length, ...new Set(frame.map(row => [...row].length))], [rows, columns])
+        const top = frame.findIndex(row => row.includes('\u256d'))
+        const foot = frame.findIndex(row => row.includes('\u2570'))
+        const left = [...(frame[top] ?? '')].indexOf('\u256d')
+        const right = [...(frame[top] ?? '')].indexOf('\u256e')
+        sizes.add(`${offer ? 'offered' : 'asked'} ${columns} ${right - left} ${foot - top}`)
+        assert.ok(top > 0 && left > 1 && right < columns - 2 && foot < rows - 4, `${scene} at ${columns} by ${rows}`)
+        const inside = frame.slice(top, foot + 1).map(row => [...row].slice(left, right + 1).join('')).join('\n')
+        assert.match(inside, new RegExp(`scene {3}${scene} +${NAMES.indexOf(scene) + 1} of ${NAMES.length} `))
+        assert.match(inside, /fall {4}storm /)
+        assert.match(inside, offer ? /Enter keeps it {4}any other key skips / : /Enter keeps it {4}any other key quits /)
+        assert.equal(inside.includes('30 seconds'), offer?.limitMs !== undefined)
+        // A blank edge around it, and the scene beyond.
+        for (const row of frame.slice(top - 1, foot + 2)) {
+          assert.match([...row].slice(left - 2, left).join('') + [...row].slice(right + 1, right + 3).join(''), /^ {4}$/)
+        }
+        assert.ok(frame.slice(0, foot).some(row => !blank([...row].slice(0, left - 2).join(''))), `${scene}: it falls beside the box`)
+      }
+    }
+  }
+  assert.equal(sizes.size, 4, 'one size for each, whatever shows')
 })
 
 test('the picker opens on the scene that is kept, shows each scene as the arrows move, and Enter keeps what shows', async () => {
@@ -394,7 +426,8 @@ test('the picker opens on the scene that is kept, shows each scene as the arrows
   await until(() => foot().includes('\u2191 \u2193 storm'), 'up is thicker, to the end')
   terminal.resize(90, 30)
   child.resize(90, 30)
-  await until(() => screen(terminal).at(-1)?.includes('fall: storm   Enter keeps it   other keys quit ') === true, 'the whole line, in a wider window')
+  await until(() => screen(terminal).some(row => /\u2502 {3}\u2191 \u2193  fall    storm +\u2502/.test(row)), 'the box, in a larger window')
+  assert.ok(!screen(terminal).at(-1)?.includes('Enter'), 'and nothing at the foot')
 
   child.write('\r')
   assert.equal(await run.exit, 0)
@@ -500,7 +533,7 @@ test('pick once stays shut, says nothing and keeps nothing where something is ke
   assert.equal(rest.at(-1)?.trimEnd(), `\u2190 \u2192 ${NAME} 1/${NAMES.length}   \u2191 \u2193 normal   Enter keeps it`)
   // Every scene's name fits there, with the longest word for a fall.
   for (const scene of NAMES) {
-    const foot = footOf(linesOf({ scene, fall: 'normal' }, LEAST.columns, {}))
+    const foot = footOf(linesOf({ scene, fall: 'normal' }, LEAST, {}))
     assert.ok(foot.endsWith('Enter keeps it') && foot.length < LEAST.columns, scene)
   }
   small.child.write('q')

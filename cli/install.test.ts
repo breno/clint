@@ -106,7 +106,7 @@ function place(name: string, programs: Record<string, number> = { npm: 0, claude
       })
       let isAnswered = false
       const ended = await run.until(() => {
-        if (!isAnswered && run.terminal.buffer.active.type === 'alternate' && run.raw.includes('Enter keeps it')) {
+        if (!isAnswered && run.terminal.buffer.active.type === 'alternate' && /Enter\S* keeps it/.test(run.raw)) {
           isAnswered = true
           run.send(key)
         }
@@ -293,7 +293,7 @@ test('the first time, on a terminal, the picker opens before the steps for each 
 
   assert.equal(status, 0)
   assert.match(raw, PICKER)
-  assert.match(raw, /clint: no scene is picked yet\. Pick one, or press any other key to skip\./)
+  assert.match(raw, /clint: pick a scene/)
   // Right, then Enter: the second scene, kept where every program that reads it finds it.
   assert.deepEqual(JSON.parse(readFileSync(join(home, '.config', 'clint', 'state.json'), 'utf8')), { scene: 'winter', fall: 'normal' })
   // What it kept is said once the picker is gone, and the steps come after it: they are the last on the screen.
