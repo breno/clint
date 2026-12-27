@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { statusOf } from '../agy/strip.ts'
 import type { Moment } from '../agy/strip.ts'
 import { NOTHING } from '../claude-code/hooks/lib/showing.ts'
+import { NAMES } from '../claude-code/hooks/scenes.ts'
 import { LINE_LIMIT, conversationOf, isWorking, rowOf } from './row.ts'
 
 const CHATSUBO = { scene: 'chatsubo', fall: 'normal' } as const
@@ -89,7 +90,7 @@ test('a row that fits is the strip as it is drawn anywhere', () => {
 })
 
 test('no line is longer than Grok keeps, at any width', () => {
-  for (const showing of [CHATSUBO, XMAS, WINTER]) {
+  for (const showing of NAMES.map(scene => ({ scene, fall: 'heavy' }) as const)) {
     for (const isWorking of [false, true]) {
       for (const columns of [1, 39, 80, 116, 150, 151, 199, 236, 316, 500, 1000]) {
         for (const ms of [0, 4321, 1_798_000_000_000]) {

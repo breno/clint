@@ -10,6 +10,7 @@ import type { Moment } from './strip.ts'
 const CHATSUBO = { scene: 'chatsubo', fall: 'normal' } as const
 const XMAS = { scene: 'xmas', fall: 'normal' } as const
 const WINTER = { scene: 'winter', fall: 'normal' } as const
+const EVERY = NAMES.map(scene => ({ scene, fall: 'normal' }) as const)
 
 const FLAKES = /^[ '\u00b7.*\u2745\u2746\u273b]+$/
 const DROP = /[\u2575\u2577\u2502]/
@@ -119,7 +120,7 @@ test('winter\'s row snows, and rains in its spells of rain', () => {
 })
 
 test('no line is wider than the terminal, at any width', () => {
-  for (const showing of [CHATSUBO, XMAS, WINTER]) {
+  for (const showing of EVERY) {
     for (const isWorking of [false, true]) {
       for (let columns = 1; columns <= 130; columns++) {
         for (const ms of [0, 4321, 1_798_000_000_000]) {
@@ -198,6 +199,21 @@ test('the word keeps its place while the reflection under the sign sways', () =>
   }
 })
 
+test('beside every scene the word keeps its place, whatever moves', () => {
+  for (const { scene, fall } of EVERY) {
+    // Inside the half minute that one word stays.
+    const places = Array.from({ length: 100 }, (_, frame) => {
+      const [line = ''] = statusOf(at({ showing: { scene, fall }, ms: frame * 290, isWorking: true })).split('\n')
+      const word = SCENES[scene].doing.find(doing => plain(line).endsWith(`   ${doing}\u2026`))
+
+      return word === undefined ? -1 : [...plain(line)].length - word.length
+    })
+
+    assert.ok((places[0] ?? -1) > 0, scene)
+    assert.equal(new Set(places).size, 1, `${scene}: ${[...new Set(places)].join(', ')}`)
+  }
+})
+
 test('a strand or a row of snow gives the word its columns, and stays whole', () => {
   const [wire, bulbs] = statusOf(at({ showing: XMAS, isWorking: true })).split('\n')
   const row = plain(statusOf(at({ showing: WINTER, isWorking: true })))
@@ -211,7 +227,7 @@ test('a strand or a row of snow gives the word its columns, and stays whole', ()
 })
 
 test('where the word would leave too little of the strip, the strip keeps the row', () => {
-  for (const showing of [CHATSUBO, XMAS, WINTER]) {
+  for (const showing of EVERY) {
     assert.equal(
       statusOf(at({ showing, columns: 42, isWorking: true })),
       statusOf(at({ showing, columns: 42 })),

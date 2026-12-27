@@ -11,6 +11,7 @@ itself. Either works without the other.
 | `xmas` | Steady snow | A strand of twinkling lights |
 | `winter` | Snow that turns to rain in spells, and back | One row of the same snow and rain |
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection |
+| `inferno` | Embers that rise, cool and go out | A bed of coals with slow heat in it |
 
 While a turn runs, the scene's word shows beside the strip. `clint words off`
 leaves it out, and the strip and Codex's own words stay.
@@ -81,7 +82,7 @@ clint wrap codex                         run Codex with it falling around it
 
 ```
 clint scene                              what is showing, and how to switch
-clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+clint scene <name|auto|off> [light|normal|heavy]
 clint words <on|off>                     the scene's word in the footer, or none
 ```
 

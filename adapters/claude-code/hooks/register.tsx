@@ -146,6 +146,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'xmas', description: saidOf('xmas'), argumentHint: ON_OFF }).catch(refused)
     await $.command.register({ name: 'winter', description: saidOf('winter'), argumentHint: ON_OFF }).catch(refused)
     await $.command.register({ name: 'chatsubo', description: saidOf('chatsubo'), argumentHint: ON_OFF }).catch(refused)
+    await $.command.register({ name: 'inferno', description: saidOf('inferno'), argumentHint: ON_OFF }).catch(refused)
     // Started here, as work that outlives this dispatch. With no scene's words showing they stay where they are.
     $.clock.every(WORD_MS, () => {
       // The same clock sees that `auto` changes when its hour comes.
@@ -218,6 +219,7 @@ export const register: Register = on => {
   on('command.run', { command: 'xmas' }, ($, e) => toggle($, e, 'xmas'))
   on('command.run', { command: 'winter' }, ($, e) => toggle($, e, 'winter'))
   on('command.run', { command: 'chatsubo' }, ($, e) => toggle($, e, 'chatsubo'))
+  on('command.run', { command: 'inferno' }, ($, e) => toggle($, e, 'inferno'))
 
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     const now = await showing($)

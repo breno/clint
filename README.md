@@ -28,7 +28,7 @@ agent are [below](#install).
 Pick a scene:
 
 ```
-/xmas   /winter   /chatsubo     in Claude Code and OpenCode; the same again turns it off
+/xmas, or any scene's name      in Claude Code and OpenCode; the same again turns it off
 clint scene xmas                for every other program, which you start through clint:
 clint wrap codex                  Codex
 clint wrap agy                    Antigravity CLI, `grok`, or any other program
@@ -44,7 +44,7 @@ Antigravity CLI and Cursor/Grok Build, where a slash command goes through the
 model: `/clint` there takes a turn and spends tokens, and `!clint scene ...`
 does neither.
 
-Three scenes come with it, and they are meant to be added to. Ask your agent
+These scenes come with it, and they are meant to be added to. Ask your agent
 for one of your own: [`CONTRIBUTING.md`](CONTRIBUTING.md) tells it how.
 Contributions are welcome.
 
@@ -53,6 +53,8 @@ Contributions are welcome.
 | `xmas` | Steady snow | A strand of twinkling lights | "Jingling", "Sleighed" |
 | `winter` | Snow that turns to rain in spells, and back | Nothing | "Brewing cocoa", "Snowed in" |
 | `chatsubo` | Neon rain, with a band of static rolling down now and then | A flickering bar sign and its reflection | "Jacking in", "Flatlined" |
+| `inferno` | Embers that rise, cool and go out | A bed of coals with slow heat in it | "Abandoning all hope", "Rebeheld the stars", after Dante |
+| `inferno` | Embers that rise, cool and go out | A bed of coals with slow heat in it | "Abandoning all hope", "Rebeheld the stars", after Dante |
 
 How much of a scene shows depends on the program. Where a plugin cannot draw the
 backdrop, `clint wrap` draws it from outside:
@@ -253,7 +255,7 @@ After the installer, the command can name its clone instead: `node
 ~/.local/share/clint/adapters/agy/statusline.ts`. The plugin then adds only the
 slash commands. Start agy again.
 
-Those slash commands (`/clint`, `/xmas`, `/winter`, `/chatsubo`) spend tokens.
+Those slash commands (`/clint`, and each scene's name) spend tokens.
 In agy a plugin's command is a skill that the model runs, so each one takes a
 turn. To switch for nothing, type `!clint scene chatsubo`: the `!` runs it in
 your shell, with no model.
@@ -299,9 +301,9 @@ including how to keep a status line command you already have.
 
 ```
 /clint                                   what is showing, and the scenes
-/clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+/clint scene <name|auto|off> [light|normal|heavy]
 /clint words <on|off>                    the scene's words, or your agent's own
-/xmas, /winter, /chatsubo                shortcuts: that scene on or off
+/xmas, or any scene's name               a shortcut: that scene on or off
 ```
 
 - `auto` goes by the date and the hour on your computer's clock: `xmas` from 1
@@ -352,9 +354,9 @@ In OpenCode:
 
 In Codex, Antigravity CLI and Cursor/Grok Build:
 
-- `clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]` switches,
-  from any terminal. Inside any of them, start the line with `!` to run it where
-  you are: `!clint scene winter heavy`.
+- `clint scene <name|auto|off> [light|normal|heavy]` switches, from any terminal.
+  Inside any of them, start the line with `!` to run it where you are:
+  `!clint scene winter heavy`.
 - `clint words off` takes the scene's word out of the status line or footer, and
   the strip has the line to itself. The program's own words stay as they are.
 - A program running under `clint wrap` shows the change within about a second.
@@ -365,9 +367,9 @@ In Codex, Antigravity CLI and Cursor/Grok Build:
   has the terminal report the window's focus, as Codex does.
 - If `clint wrap` itself is killed with `kill -9`, it cannot put the terminal
   back as it was, and what you type may not show: type `reset` and press Enter.
-- In Antigravity CLI and Cursor/Grok Build, `/clint`, `/xmas`, `/winter` and
-  `/chatsubo` work too, but they go through the model: each takes a turn and
-  spends tokens. `!clint scene ...` does neither.
+- In Antigravity CLI and Cursor/Grok Build, `/clint` and each scene's name, as
+  `/xmas`, work too, but they go through the model: each takes a turn and spends
+  tokens. `!clint scene ...` does neither.
 - These three share one kept scene, in `~/.config/clint/state.json` (under
   `$XDG_CONFIG_HOME` where that is set). Claude Code and OpenCode each keep
   their own.

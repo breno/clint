@@ -8,6 +8,7 @@ place, the status line under the prompt, so that is where a scene shows.
 | `xmas` | A strand of twinkling lights | "Jingling…" |
 | `winter` | One row of drifting snow, which turns to rain in spells | "Brewing cocoa…" |
 | `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
+| `inferno` | A bed of coals with slow heat in it | "Abandoning all hope…" |
 
 While agy works, one of the scene's words stands beside the strip.
 `clint words off` leaves it out, and the strip and agy's own words stay.
@@ -70,9 +71,9 @@ A command that is more than a program and its words, such as a pipe, goes in
 
 ```
 /clint                                   what is showing, and how to switch
-/clint scene <xmas|winter|chatsubo|auto|off> [light|normal|heavy]
+/clint scene <name|auto|off> [light|normal|heavy]
 /clint words <on|off>                    the scene's word beside the strip, or none
-/xmas, /winter, /chatsubo                shortcuts: that scene on or off
+/xmas, or any scene's name               a shortcut: that scene on or off
 ```
 
 - These go through the model. In agy they are skills: the model reads the

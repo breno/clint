@@ -92,6 +92,10 @@
 - Under `clint wrap`, a letter at the end of a full row no longer turns into a
   line after a program that uses line drawing restores the cursor or leaves the
   other screen.
+- A new scene, `inferno`: embers that rise and go out, a bed of coals, and
+  words after Dante. Its shortcut is `/inferno`.
+- In a status line, a scene's word keeps its place while the strip beside it
+  moves.
 
 ## 1.0.0
 

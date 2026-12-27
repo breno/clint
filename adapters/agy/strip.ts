@@ -126,10 +126,9 @@ export function statusOf(moment: Moment): string {
   }
 
   const { cells, inks, rows } = strip(room)
-  // A scene's own row is as wide as it is given; a sign or a wire ends where its last cell does.
-  const end = own
-    ? room
-    : Math.max(0, ...cells.filter(({ y }) => y === 0).map(({ x }) => x + 1))
+  // A scene's own row is as wide as it is given; a strip ends where the last cell of it at rest does,
+  // so that the word keeps its place whatever moves.
+  const end = own ? room : Math.max(0, ...(band?.cells(room, 0, true) ?? []).map(({ x }) => x + 1))
   const letters = [...word].map((glyph, index) => ({
     x: end + GAP + index,
     y: 0,

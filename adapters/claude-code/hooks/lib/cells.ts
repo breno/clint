@@ -27,3 +27,8 @@ export function noise(seed: number, first: number, second = 0): number {
 
   return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296
 }
+
+/** The `count` of a backdrop that has one piece to this many cells of the window, at a share of 1. */
+export function oneTo(cells: number): (columns: number, rows: number, amount: number) => number {
+  return (columns, rows, amount) => Math.round(((columns * rows) / cells) * amount)
+}

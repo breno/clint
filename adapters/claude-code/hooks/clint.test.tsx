@@ -604,22 +604,22 @@ test('a turn thins no fall: in a window too large for more, the most that fits s
 })
 
 test('a heavy fall in a very large window still fits one drawing', async ($, on) => {
-  engine(on, { scene: 'chatsubo', fall: 'heavy' })
+  engine(on, { fall: 'heavy' })
   await $.session.start(START)
-  const rain = await $.ui.mount(UNDERLAY)
-  await rain.resize({ columns: 500, rows: 200, in: 'chatsubo' })
-  const wet = JSON.stringify(await rain.drawn({ in: 'chatsubo' }))
-  expect(wet).toMatch(DROP)
-  expect(wet.length).toBeLessThan(100_000)
-  await rain.unmount()
 
-  await $.command.run(typed('xmas'))
-  const snow = await $.ui.mount(UNDERLAY)
-  await snow.resize({ columns: 500, rows: 200, in: 'xmas' })
-  const white = JSON.stringify(await snow.drawn({ in: 'xmas' }))
-  expect(white).toMatch(FLAKE)
-  expect(white.length).toBeLessThan(100_000)
-  await snow.unmount()
+  for (const name of NAMES) {
+    await $.command.run(typed('clint', `scene ${name}`))
+    const ui = await $.ui.mount(UNDERLAY)
+    await ui.resize({ columns: 500, rows: 200, in: name })
+    // Seconds in, by when a band or a beam that comes and goes has come.
+    for (let second = 0; second < 8; second++) {
+      const drawn = await ui.drawn({ in: name })
+      expect(textOf(drawn).trim()).not.toBe('')
+      expect(JSON.stringify(drawn).length).toBeLessThan(100_000)
+      await ui.advance(1000)
+    }
+    await ui.unmount()
+  }
 })
 
 test('chatsubo lights its sign above the prompt, and the sign flickers', async ($, on) => {
@@ -647,6 +647,31 @@ test('chatsubo lights its sign above the prompt, and the sign flickers', async (
   await ui.resize({ columns: 8, rows: 2, in: 'chatsubo' })
   expect(textOf(await ui.drawn({ in: 'chatsubo' }))).toBe('')
   await ui.unmount()
+})
+
+test('inferno is hot at the foot of the window and grey at the top, over a bed of coals', async ($, on) => {
+  engine(on, { scene: 'inferno', fall: 'heavy' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'inferno' })
+  const hot = /#c4551f|#ffb347/
+  let isHotBelow = false
+  for (let second = 0; second < 30; second++) {
+    const { children = [] } = (await ui.drawn({ in: 'inferno' })) as { children?: unknown[] }
+    expect(JSON.stringify(children.slice(0, 6))).not.toMatch(hot)
+    isHotBelow ||= hot.test(JSON.stringify(children.slice(12)))
+    await ui.advance(1000)
+  }
+  expect(isHotBelow).toBe(true)
+  await ui.unmount()
+
+  const band = await $.ui.mount(BAND)
+  await band.resize({ columns: 75, rows: 1, in: 'inferno' })
+  const first = await band.drawn({ in: 'inferno' })
+  expect(textOf(first)).toMatch(/^[\u2581\u2582\u2583\u2584]{75}$/)
+  await band.advance(5000)
+  expect(JSON.stringify(await band.drawn({ in: 'inferno' }))).not.toBe(JSON.stringify(first))
+  await band.unmount()
 })
 
 test('each scene gives the spinner and the finished turn its own words', async ($, on) => {
