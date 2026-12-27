@@ -8,6 +8,12 @@ falls in the cells the interface leaves blank, a strip above the prompt, and its
 own words on the spinner. One scene shows at a time, and nothing shows until you
 pick one.
 
+![The xmas scene: a little snow, and a strand of colored lights above the prompt](docs/xmas.svg)
+
+It draws in Claude Code, OpenCode, Antigravity CLI, Cursor/Grok Build and
+Codex, and around any other terminal program:
+[How it works](#how-it-works) says how much in each.
+
 It is decoration only. It sends nothing over the network, and all it keeps is
 the scene you picked: see [Security](#security).
 
@@ -17,35 +23,55 @@ the scene you picked: see [Security](#security).
 curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | sh
 ```
 
-On macOS or Linux, with git and Node 22.18 or later. Then start your agent
-again: a session that is already open does not have clint.
-
-![The xmas scene: snow falling, and a strand of lights above the prompt](docs/xmas.svg)
+On macOS or Linux, with git and Node 22.18 or later. It runs
+[`install.sh`](install.sh), which is short, and worth reading first:
+[Install](#install) says what it does. Then start your agent again: a session
+that is already open does not have clint.
 
 ## Quick start
 
-Claude Code and OpenCode need the least setup.
+The first time, on a terminal, the quick install shows the scenes for you to
+keep one. To look through them again:
 
-- **Claude Code:** the quick install has added the plugin.
+```
+clint pick
+```
+
+![clint pick: a box names the scene and the fall, and the matrix scene falls around it](docs/pick.svg)
+
+Left and right go through the scenes, and up and down make the fall heavier or
+lighter. Enter keeps the one showing, and any other key leaves things as they
+were. It is part of the `clint` command, which the quick install sets up.
+Claude Code and OpenCode take what it keeps once, where they have kept no scene
+of their own yet: after that, `/clint` picks there.
+
+Claude Code and OpenCode need the least setup:
+
+- **Claude Code:** the quick install has added the plugin. In a new session,
+  type `/clint xmas`: that is the scene in the first picture. The backdrop
+  shows in the fullscreen layout only: `/tui fullscreen`. `/clint off` turns it
+  off, and `/clint` lists the scenes.
 - **OpenCode:** name clint's folder in its config first. It is one line, which
-  [OpenCode](#opencode) shows.
-
-Then, in a new session of Claude Code, type:
-
-```
-/clint xmas
-```
-
-That is the scene in the picture above. The backdrop shows in the fullscreen
-layout only: `/tui fullscreen`. `/clint off` turns it off, and `/clint` lists
-the scenes. In OpenCode, type `/clint` and pick from the list.
+  [OpenCode](#opencode) shows. Then type `/clint` and pick from the list.
 
 Antigravity CLI, Cursor/Grok Build and Codex take a step or two more:
 [Set up your program](#set-up-your-program) has each. And `clint wrap` draws
 the backdrop around any other terminal program: `clint scene xmas`, then
 `clint wrap vim`.
 
+To watch one scene the same way, alone in the terminal, with no agent and
+nothing set up:
+
+```
+clint play chatsubo
+```
+
+It shows the backdrop, the strip above a prompt, and the scene's words in turn.
+Any key ends it, and it never changes which scene is showing.
+
 ## How it works
+
+![The chatsubo scene in a storm: neon rain, and a bar sign above the prompt](docs/chatsubo-storm.svg)
 
 Everything is drawn on your machine: through each program's own plugin surface
 where it has one, and around the program with `clint wrap` where it has none.
@@ -67,7 +93,9 @@ Contributions are welcome.
 | `swamp` | Will-o'-the-wisps low over the water, and fireflies | Cattails and lily pads in rippling water, and now and then a pair of eyes | "Wading in", "Bogged down" |
 | `matrix` | Green glyphs that rain down behind bright heads, and fade | Nothing | "Tracing the signal", "Deciphered" |
 
-![The matrix scene: green glyphs raining down the window](docs/matrix.svg)
+The pictures on this page are not screenshots:
+[`docs/preview.ts`](docs/preview.ts) draws them from the code that draws the
+scenes, at a `heavy` fall or, where the label says so, in a storm.
 
 How much of a scene shows depends on the program. Where a plugin cannot draw the
 backdrop, `clint wrap` draws it from outside:
@@ -132,30 +160,9 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
   Any other folder on your `PATH` does as well.
 - Where a section below says `~/.local/share/clint`, name your clone.
 
-### Try a scene
-
-To watch a scene alone in the terminal, with no agent and nothing set up:
-
-```
-clint play chatsubo
-```
-
-It shows the backdrop, the strip above a prompt, and the scene's words in turn.
-Any key ends it, and it never changes which scene is showing.
-
-To look through all of them the same way, and keep one:
-
-```
-clint pick
-```
-
-Left and right go through the scenes, and up and down make the fall heavier or
-lighter. Enter keeps the one showing, and any other key leaves things as they
-were.
-
-![The chatsubo scene: neon rain, and a bar sign above the prompt](docs/chatsubo.svg)
-
 ## Set up your program
+
+![The inferno scene in a storm: embers rising over a bed of coals](docs/inferno-storm.svg)
 
 Each section starts from the quick install, and has the same four steps.
 [What was checked](#what-was-checked) gives the oldest version of each program
@@ -324,8 +331,6 @@ and there are no words.
 
 ## Use
 
-![The inferno scene: embers rising over a bed of coals](docs/inferno.svg)
-
 Switching needs no restart. In Claude Code and OpenCode:
 
 ```
@@ -406,6 +411,8 @@ included. A key brings the work back, and is not passed on to the program.
 on what the wrapper does and does not do around any program.
 
 ## When a scene does not show
+
+![The matrix scene on a light ground: green glyphs raining down the window](docs/matrix.svg)
 
 ```
 clint doctor
@@ -500,7 +507,7 @@ breno@breno.org.
 
 ## What was checked
 
-![The swamp scene: will-o'-the-wisps over rippling water](docs/swamp.svg)
+![The swamp scene: will-o'-the-wisps over reeds and rippling water](docs/swamp.svg)
 
 These programs ship a new version every few days. "Needs" is the version in
 which what clint draws on arrived, and the month it came out; for OpenCode 2,
@@ -521,7 +528,12 @@ for version 1. If a newer version breaks a scene, open an issue with what
 `clint wrap` itself needs no version: it uses nothing of the program it runs,
 only what that program writes to the terminal.
 
-Checked:
+Known problems in terminals: inside tmux, making the window smaller after
+`clint scene off` can put blank rows between lines; rxvt-unicode 9 lacks some
+of the strips' characters; and in WezTerm the idle scene never covers a shell.
+
+<details>
+<summary>Checked: the tests, the programs themselves, their newest versions, by hand, and in terminals</summary>
 
 - **The tests**, on every push to `main` and every pull request: on Linux
   (Ubuntu) under Node 22 and 24, and on macOS under Node 24.
@@ -547,9 +559,8 @@ Checked:
   - On Linux, on a virtual display: xterm 390, GNOME Terminal 3, Konsole 23,
     kitty 0.32, Alacritty 0.13, WezTerm 20240203, Ghostty 1, foot 1, tmux 3,
     zellij 0.46, GNU screen 4, and over `ssh`.
-  - Known problems: inside tmux, making the window smaller after `clint scene
-    off` can put blank rows between lines; rxvt-unicode 9 lacks some of the
-    strips' characters; and in WezTerm the idle scene never covers a shell.
+
+</details>
 
 Not checked:
 
@@ -577,40 +588,25 @@ Not checked:
 
 ## Add a scene
 
+![The winter scene: snow falling, and nothing above the prompt](docs/winter.svg)
+
 A scene is one folder: its words for the spinner, and functions that say which
 cells to draw at a moment. [`CONTRIBUTING.md`](CONTRIBUTING.md) gives the
 steps. It is written for a coding agent, so in a clone "add a scene called
 harbor" is a fair thing to ask yours. `clint play` shows it while it is being
 written.
 
-![The winter scene: snow that turns to rain in spells](docs/winter.svg)
-
-## Develop
-
 Everything runs under plain Node 22.18 or later, with no build step.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) also says where each part is, how to
+check a change, and the rules a change is held to. How the wrapper is laid out
+is in [`adapters/codex/README.md`](adapters/codex/README.md).
 
-- The scenes are in `adapters/claude-code/hooks/scenes/`, a folder each, and
-  what they share in `adapters/claude-code/hooks/lib/`. They are in the Claude
-  Code adapter because its folder alone is what Claude Code installs as the
-  plugin. The other adapters read them from there.
-- A scene is drawn by pure functions of the window's size and the time. They
-  return cells, and know nothing of the program that shows them.
-- Each program's adapter is a folder under `adapters/`. It only places those
-  cells.
-- The `clint` command and the wrapper are in `cli/`.
+## Credits
 
-To check a change, from the repository's root:
-
-```
-(cd cli && npm ci --ignore-scripts && node --test)
-node --test adapters/agy/*.test.ts adapters/grok/*.test.ts adapters/codex/*.test.ts
-(cd adapters/opencode/dev && npm ci --ignore-scripts && npm run check && npm test)
-claude plugin validate ./adapters/claude-code && claude plugin test ./adapters/claude-code
-```
-
-[`CONTRIBUTING.md`](CONTRIBUTING.md) has the rules a change is held to, and
-says where each part is. How the wrapper is laid out is in
-[`adapters/codex/README.md`](adapters/codex/README.md).
+To the OGs: [Xsnow](https://www.ratrabbit.nl/ratrabbit/xsnow/),
+[XScreenSaver](https://www.jwz.org/xscreensaver/) and
+[CMatrix](https://github.com/abishekvashok/cmatrix). And to all their
+descendants, spawn and mutations, this one included.
 
 ## License
 

@@ -31,8 +31,9 @@ that a coding agent can follow it.
   properties.
 - A scene is a folder under `adapters/claude-code/hooks/scenes/`, listed in
   `adapters/claude-code/hooks/scenes.ts`. It is drawn by pure functions of the
-  window's size and the time, which return cells (`lib/cells.ts`). What scenes
-  share is in `adapters/claude-code/hooks/lib/`.
+  window's size and the time, which return cells (`lib/cells.ts`) and know
+  nothing of the program that shows them. What scenes share is in
+  `adapters/claude-code/hooks/lib/`.
 - No adapter knows a scene by name. Each reads the list and places the cells of
   the scene that is on.
 - The scenes are in the Claude Code adapter's folder because that folder alone
@@ -106,8 +107,9 @@ installer's clone is `~/.local/share/clint`.
 To share it, say it too, wherever the other scenes are named:
 `git grep chatsubo` finds every place. Among them are a row in the scenes
 table of `README.md`, the description in the Claude Code plugin's manifest,
-and, for a picture of it, its lines in `docs/preview.ts` (then `node
-docs/preview.ts <name> > docs/<name>.svg`).
+and, for a picture of it, its lines in `docs/preview.ts`: its colors, the
+moment it starts at and what is said in it (then `node docs/preview.ts <name> >
+docs/<name>.svg`).
 Add a line to `CHANGELOG.md` and a test of what it draws at one moment, beside
 the other scenes' in `adapters/claude-code/hooks/clint.test.tsx`, and open a
 pull request.
