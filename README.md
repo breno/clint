@@ -124,7 +124,7 @@ ln -s "$PWD/bin/clint" ~/.local/bin/clint
 To watch a scene alone in the terminal, with no agent and nothing set up:
 
 ```
-clint play chatsubo heavy
+clint play chatsubo
 ```
 
 It shows the backdrop, the strip above a prompt, and the scene's words in turn.
@@ -189,8 +189,8 @@ that works.
 3. **Pick a scene:** `/clint`, which opens a list to pick from
 4. **Turn it off:** `/clint` again, and `off` in that list
 
-- OpenCode 2 also takes `/clint` typed out, as in
-  `/clint scene chatsubo heavy`. OpenCode 1 has the list only.
+- OpenCode 2 also takes `/clint` typed out, as in `/clint chatsubo`. OpenCode 1
+  has the list only.
 - The backdrop falls on the open background, and keeps off the sidebar, the
   prompt and any dialog.
 - The strip sits above the prompt in OpenCode 2, and along the foot of the
@@ -302,25 +302,25 @@ and there are no words.
 Switching needs no restart. In Claude Code and OpenCode:
 
 ```
-/clint                                   what is showing, and the scenes
-/clint [scene] <name|auto|off> [light|normal|heavy]
-/clint words <on|off>                    the scene's words, or your agent's own
+/clint              what is showing, and the scenes
+/clint xmas         a scene by its name, or auto, or off
+/clint words off    your agent's own words; on brings the scene's back
 ```
 
 Everywhere else, from any terminal, or after a `!` at the program's prompt:
 
 ```
-clint scene                              what is showing, and the scenes
-clint scene <name|auto|off> [light|normal|heavy]
-clint words <on|off>                     the scene's word by the strip, or none
+clint scene         what is showing, and the scenes
+clint scene xmas    a scene by its name, or auto, or off
+clint words off     no word by the strip; on brings it back
 ```
 
 - `auto` goes by the date and the hour on your computer's clock: `xmas` from 1
   December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
   changes by itself when the time comes. While `auto` is picked, `clint scene`,
   or `/clint` in Claude Code, says the rules and which scene they come to.
-- `light`, `normal` and `heavy` set how thick the backdrop falls. It starts at
-  `normal`.
+- The backdrop can fall thinner or thicker: add `light` or `heavy` after the
+  scene's name, as in `/clint xmas heavy`. `normal` puts it back.
 - In Claude Code and OpenCode the backdrop follows the work: while a turn runs
   it falls a good half thicker than you picked, `heavy` too, and it calms when
   the agent is done. Under `clint wrap` the fall stays as you picked it.

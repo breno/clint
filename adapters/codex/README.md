@@ -90,10 +90,10 @@ clint words <on|off>                     the scene's word in the footer, or none
 To switch while Codex runs:
 
 - In Codex, start the line with `!`, which runs a terminal command with no
-  model in between: `!clint scene winter heavy`. On Codex 0.166.0 this ran, and
+  model in between: `!clint scene winter`. On Codex 0.166.0 this ran, and
   the scene changed, under the default permissions and under
   `--sandbox read-only`.
-- Or run `clint scene winter heavy` in another terminal.
+- Or run `clint scene winter` in another terminal.
 
 Either way the wrapper and the footer see it within about a second, with no
 restart. The scene is kept in `~/.config/clint/state.json` (under
