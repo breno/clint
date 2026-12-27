@@ -18,7 +18,7 @@ const PLACE = /^\x1b\[\d+;\d+R$/
  * and each begins in a way of its own.
  */
 const REPORTS =
-  /\x1b\[(?:[IO]|[?>=][\d;$]*[a-zA-Z]|\d+n|[\d;:]+t|[\d;]+\$y|\d+;\d+R)|\x1b(?:\][\dlL]|P[\d>!$+]|_G)[^\x00-\x1f\x7f]*(?:\x07|\x1b\\)/g
+  /\x1b\[(?:[IO]|[?>=][\d;$]*[a-zA-Z]|\d+n|[\d;:]+t|[\d;]+\$y|\d+;\d+R)|\x1b(?:\][\dlL]|P[\d>!$+@]|_G)[^\x00-\x1f\x7f]*(?:\x07|\x1b\\)/g
 /** A key or a button let go, and the mouse on its way there with the button down. */
 const RELEASES = /^(?:\x1b\[<(?:3[2-4];\d+;\d+M|\d+;\d+;\d+m)|\x1b\[M#[^]{2}|\x1b\[[\d:;]*;\d*:3(?:;[\d:]*)?[u~A-Z])+/
 /** A sequence with its end still to come. */

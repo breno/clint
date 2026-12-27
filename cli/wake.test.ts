@@ -62,6 +62,8 @@ test('what the terminal says by itself wakes nothing, and always goes through', 
   const reports = [
     ...['\x1b[I', '\x1b[O', '\x1b[?997;1n', '\x1b[0n', '\x1b[48;40;120;800;960t', '\x1b]11;rgb:10/10/20\x1b\\', '\x1b[?62;22c'],
     ...['\x1b[>1;10;0c', '\x1b[?2026;2$y', '\x1b[4;2$y', '\x1b[?7u', '\x1bP>|term 1\x1b\\'],
+    // What kitty answers a program that steers it.
+    '\x1bP@kitty-cmd{"ok":true}\x1b\\',
   ]
   for (const report of reports) {
     const name = JSON.stringify(report)
