@@ -21,7 +21,7 @@ On macOS or Linux, with git and Node 22.18 or later. Then start your agent
 again: a session that is already open does not have clint. The steps for each
 agent are [below](#install).
 
-![The three scenes: xmas, winter and chatsubo](docs/preview.svg)
+![The xmas scene: snow falling, and a strand of lights above the prompt](docs/xmas.svg)
 
 ## How it works
 
@@ -177,6 +177,8 @@ It shows the backdrop, the strip above a prompt, and the scene's words in turn.
 Any key ends it. With no scene named it plays the one that is showing, and it
 never changes which one that is.
 
+![The chatsubo scene: neon rain, and a bar sign above the prompt](docs/chatsubo.svg)
+
 The scene can also take the whole screen while nobody is at work, like a
 screensaver. This is experimental: it is checked on emulated terminals, and
 not yet by eye on real ones.
@@ -298,6 +300,8 @@ wrap grok`. More in [`adapters/grok/README.md`](adapters/grok/README.md),
 including how to keep a status line command you already have.
 
 ## Use
+
+![The inferno scene: embers rising over a bed of coals](docs/inferno.svg)
 
 ```
 /clint                                   what is showing, and the scenes
@@ -446,6 +450,8 @@ breno@breno.org.
 
 ## What was checked
 
+![The swamp scene: will-o'-the-wisps over rippling water](docs/swamp.svg)
+
 These programs ship a new version every few days. "Checked on" is where clint
 was last seen to work, in December 2026, and no promise for the version after.
 If a newer one breaks a scene, open an issue with what `clint doctor` prints. A
@@ -505,6 +511,8 @@ spinner, and a pure function that says which cells to draw at a moment.
 agent, so in a clone "add a scene called harbor" is a fair thing to ask yours.
 `clint play` shows it while it is being written.
 
+![The winter scene: snow that turns to rain in spells](docs/winter.svg)
+
 ## Develop
 
 Each program's adapter is a folder under `adapters/`. The `clint` command and
@@ -516,8 +524,8 @@ pure functions of the window's size and the time. Each scene has a folder under
 static, `chatsubo/neon.ts` the bar sign, `xmas/lights.ts` the strand. What
 scenes share is in `adapters/claude-code/hooks/lib/`, as `weather.ts` is, the
 snow and its rain. Each returns cells, and knows nothing of the program that
-shows them. The adapters only place those cells. `node docs/preview.ts >
-docs/preview.svg` redraws the picture above from them.
+shows them. The adapters only place those cells. `node docs/preview.ts xmas >
+docs/xmas.svg` redraws a scene's picture from them.
 
 The Claude Code plugin is in `adapters/claude-code/`. `hooks/scenes.ts` lists
 the scenes, and `hooks/register.tsx` shows the one that is on through two
