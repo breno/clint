@@ -349,8 +349,8 @@ clint words off     no word by the strip; on brings it back
   Apple M1, and a little less on an M5 Pro.
 
 The scene can also take the whole screen while nobody is at work, like a
-screensaver. This is experimental: it is checked on emulated terminals, and
-not yet by eye on real ones.
+screensaver. This is experimental: it is checked on emulated terminals and was
+seen in Linux ones, not yet on macOS.
 
 ```
 clint idle 5
@@ -491,11 +491,22 @@ Checked:
 - **By hand**, on macOS: each program above (OpenCode 1 at 1.19.4 and Codex at
   0.166.0), the last three without signing in; the installer, in a home folder
   of its own; and the footer in Codex 0.180.0, for every scene and with none.
+- **In terminals**, from screenshots: `clint play`, and `clint wrap` around a
+  shell and around full-screen programs.
+  - On macOS 26: Terminal 2. Ghostty 1 is where clint is written and used.
+  - On Linux, on a virtual display: xterm 390, GNOME Terminal 3, Konsole 23,
+    kitty 0.32, Alacritty 0.13, WezTerm 20240203, Ghostty 1, foot 1, tmux 3,
+    zellij 0.46, and over `ssh`.
+  - Known problems: resizing the window while `clint wrap` runs a plain shell
+    loses the shell's text; GNU screen 4 shows wrong colors and stray
+    characters; rxvt-unicode 9 lacks some of the strips' characters; and in
+    WezTerm the idle scene never covers a shell.
 
 Not checked:
 
-- The wrapper, the status lines and Codex's footer by eye on a real terminal:
-  they were checked on emulated ones.
+- The status lines and Codex's footer by eye on a real terminal: they were
+  checked on emulated ones.
+- On macOS, terminals other than Terminal and Ghostty.
 - A signed-in Codex, Antigravity CLI or Cursor/Grok Build session: so no slash
   command there has been run through a model, nor `!` at Antigravity CLI's
   prompt.
