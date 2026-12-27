@@ -29,6 +29,8 @@ const FRAMES = 78
 const GROUND = '#0b0f17'
 const FAINT = '#5b6577'
 const PLAIN = '#c9d1dc'
+/** The scene's name, which has to stand out from whatever falls around it. */
+const BRIGHT = '#ffffff'
 /** What the person typed, apart from the agent's reply. */
 const TYPED = '#8fb4dc'
 
@@ -111,7 +113,7 @@ function inked({ cells, inks }: { cells: Cell[]; inks: readonly string[] }, top:
 /** What stays put: how the scene is asked for, the exchange, the scene's word, and a prompt. */
 function wordsOf(name: SceneName, { asked, reply, from }: { asked: string; reply: string; from: string }): Mark[] {
   return [
-    ...written(`scene ${name}`, 1, 1, FAINT),
+    ...written(`scene ${name}`, 1, 1, BRIGHT).map(mark => ({ ...mark, isBold: true })),
     ...written('>', 1, 3, FAINT),
     ...written(asked, 3, 3, TYPED),
     ...written('\u25cf', 1, 5, PLAIN),
