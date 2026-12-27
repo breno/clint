@@ -63,6 +63,10 @@ function startOf(head: string, middle: string, rest: string): RegExp {
  * with a bracket and a digit, in one piece. A terminal sends its answer whole.
  */
 export const CUT_MS = 150
+/** From this many bytes on nobody typed it, and a slow line has longer to bring the rest. */
+const SURE_LENGTH = 5
+/** How long a line may be silent in the middle of an answer or a paste. After that the rest is not coming. */
+export const LOST_MS = 3000
 const [PASTE, PASTED] = ['\x1b[200~', '\x1b[201~']
 
 /**
@@ -93,6 +97,7 @@ export function withoutLate(
   let cut = ''
   let waiting: ReturnType<typeof setTimeout> | undefined
   let isPasting = false
+  let stalled: ReturnType<typeof setTimeout> | undefined
   /** The last of what came before, which may hold the first part of a paste's mark. */
   let before = ''
 
@@ -126,6 +131,7 @@ export function withoutLate(
       return
     }
     clearTimeout(waiting)
+    clearTimeout(stalled)
     let text = cut + bytes.toString('latin1')
     let passed = ''
     while (text !== '') {
@@ -149,8 +155,16 @@ export function withoutLate(
         cut = ''
         before = held.slice(1 - PASTE.length)
         send(held)
-      }, CUT_MS)
+      }, cut.length < SURE_LENGTH ? CUT_MS : LOST_MS)
       waiting.unref()
+    }
+    if (isPasting) {
+      // Its last mark may be lost, and the answers still owed would then go to the program.
+      stalled = setTimeout(() => {
+        isPasting = false
+        before = ''
+      }, LOST_MS)
+      stalled.unref()
     }
     send(passed)
   }

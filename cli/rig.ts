@@ -26,6 +26,7 @@ export type RigOptions = {
   depth?: Depth
   /** Whether the terminal was seen to have a second screen; it was, where nothing is said. */
   hasOther?: boolean
+  isFar?: boolean
 }
 
 /** One thing written to the terminal, and whether the stage wrote it for itself. */
@@ -194,6 +195,7 @@ export class Rig {
       isDark: true,
       depth: options.depth ?? 'true',
       hasOther: options.hasOther ?? true,
+      isFar: options.isFar ?? false,
       write: (bytes, isOurs) => {
         const text = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('latin1')
         this.written.push({ text, isOurs })

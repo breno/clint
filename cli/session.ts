@@ -51,6 +51,7 @@ export async function session(path: string, args: string[]): Promise<number> {
     isDark: isDarkBy(process.env, isDark),
     depth: depthBy(process.env),
     hasOther: other?.hasOther,
+    isFar: Boolean(process.env.SSH_CONNECTION),
     write: bytes => written.push(bytes),
   })
   const wake = new Wake({

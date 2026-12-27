@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
 import { isDarkTheme } from '../adapters/claude-code/hooks/lib/theme.ts'
-import { CUT_MS, answersIn, isDarkBy, withoutLate } from './probe.ts'
+import { CUT_MS, LOST_MS, answersIn, isDarkBy, withoutLate } from './probe.ts'
 
 test('a terminal’s answers say where the cursor is and whether its background is dark', () => {
   const dark = answersIn(Buffer.from('\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\\x1b[12;1R'))
@@ -144,6 +144,30 @@ test('keys that look like the start of an answer wait a moment and no longer, on
   // What no answer begins with does not wait at all.
   for (const keys of ['\x1b]12', '\x1b]1x', '\x1b]11;?', '\x1b[?2', '\x1b[1;2;3', '\x1b[12345']) {
     assert.deepEqual(sifted('', [keys]), [keys])
+  }
+})
+
+test('an answer that stops halfway on a slow line is still taken out, and a paste that never ends does not let one through', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    for (const [color, cursor] of [[COLOR, ''], ['', CURSOR]] as const) {
+      const answer = color || cursor
+      let got = ''
+      const own = withoutLate({}, bytes => (got += bytes.toString('latin1')))
+      own(Buffer.from(answer.slice(0, 5)))
+      mock.timers.tick(LOST_MS - 1)
+      own(Buffer.from(`${answer.slice(5)}a`))
+      assert.equal(got, 'a')
+    }
+
+    let got = ''
+    const own = withoutLate({}, bytes => (got += bytes.toString('latin1')))
+    own(Buffer.from('\x1b[200~text'))
+    mock.timers.tick(LOST_MS)
+    own(Buffer.from(`x${COLOR}y`))
+    assert.equal(got, '\x1b[200~textxy')
+  } finally {
+    mock.timers.reset()
   }
 })
 

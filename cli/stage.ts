@@ -23,6 +23,8 @@ export type StageOptions = {
   depth: Depth
   /** The terminal was seen to have a second screen, and to come back from it as it was. */
   hasOther?: boolean
+  /** The terminal is at the far end of a network: it may have a new size for a while before this hears of it. */
+  isFar?: boolean
   /** Writes to the terminal. `isOurs` is false for the program's own bytes, which go as they came. */
   write: (bytes: Uint8Array | string, isOurs: boolean) => void
 }
@@ -614,7 +616,9 @@ export class Stage {
     }
     const [hide, show] = this.veil
     // What the emulator cannot hold, or not surely in its place, goes up with the rest.
-    const up = `\x1b[0m\x1b[r\x1b[${shadow.rows};1H${'\n'.repeat(stream.hasStrange ? shadow.rows : mending)}`
+    // So does all of it where the terminal may have grown meanwhile, and brought rows back. Its last row is then further down.
+    const isAll = stream.hasStrange || this.options.isFar
+    const up = `\x1b[0m\x1b[r\x1b[9999;1H${'\n'.repeat(isAll ? shadow.rows : mending)}`
     const own = `${shadow.repaint(false) ?? ''}${this.placing()}`
     this.painted.clear()
     this.mending = undefined

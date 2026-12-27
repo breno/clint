@@ -528,6 +528,22 @@ test('a window dragged to a new size, in many small steps, is written again once
   }
 })
 
+test('over a network, a window that grows as the screen is written again keeps its history', () => {
+  const rig = new Rig({ columns: 60, rows: 10, isFar: true, before: Array.from({ length: 40 }, (_, row) => `before ${row}.`) })
+  rig.feed(`\x1b[H\x1b[J${Array.from({ length: 9 }, (_, row) => `row ${row}.\r\n`).join('')}$ `)
+  rig.settle()
+  rig.resize(60, 9)
+  const kept = held(rig).match(/(before|row) \d+\./g) ?? []
+  assert.ok(kept.length > 30, `${kept.length} rows`)
+  // The terminal has grown, and the word of it is still on its way.
+  rig.real.resize(60, 16)
+  rig.tick(SIZED_MS)
+  rig.bare.resize(60, 16)
+  rig.stage.resize(60, 16, rig.now)
+  rig.settle()
+  assert.deepEqual(kept.filter(row => !held(rig).includes(row)), [])
+})
+
 test('rows the terminal brought back as it changed size, or was still to scroll away, are not lost', () => {
   const before = Array.from({ length: 50 }, (_, row) => `$ before ${row}.`)
   const start = () => {
