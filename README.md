@@ -496,11 +496,10 @@ Checked:
   - On macOS 26: Terminal 2. Ghostty 1 is where clint is written and used.
   - On Linux, on a virtual display: xterm 390, GNOME Terminal 3, Konsole 23,
     kitty 0.32, Alacritty 0.13, WezTerm 20240203, Ghostty 1, foot 1, tmux 3,
-    zellij 0.46, and over `ssh`.
-  - Known problems: resizing the window while `clint wrap` runs a plain shell
-    loses the shell's text; GNU screen 4 shows wrong colors and stray
-    characters; rxvt-unicode 9 lacks some of the strips' characters; and in
-    WezTerm the idle scene never covers a shell.
+    zellij 0.46, GNU screen 4, and over `ssh`.
+  - Known problems: inside tmux, making the window smaller after `clint scene
+    off` can put blank rows between lines; rxvt-unicode 9 lacks some of the
+    strips' characters; and in WezTerm the idle scene never covers a shell.
 
 Not checked:
 

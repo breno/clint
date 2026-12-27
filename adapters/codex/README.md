@@ -150,8 +150,9 @@ draws for a dark or a light one. Where the terminal does not say, it takes
 `COLORFGBG`, and failing that a dark one. `CLINT_THEME=light` or
 `CLINT_THEME=dark` settles it yourself.
 
-It draws in 24-bit color where `COLORTERM` is `truecolor` or `24bit`, and in
-the nearest of 256 colors anywhere else. With `NO_COLOR` set, the scene is
+It draws in 24-bit color where `COLORTERM` is `truecolor` or `24bit` and not
+inside GNU screen, which cannot show it, and in the nearest of 256 colors
+anywhere else. With `NO_COLOR` set, the scene is
 drawn faint, in the terminal's own color.
 
 ## What the wrapper does, and does not do
@@ -163,7 +164,7 @@ drawn faint, in the terminal's own color.
   beside it, and never under the cursor.
 - Before anything that can move what is on the screen (a scroll, a clear, a
   line inserted, the other screen) the scene is taken away, so none of it is
-  carried into the scrollback. It comes back once the screen has been still
+  carried into the scrollback, but for a window that changes size. It comes back once the screen has been still
   for a third of a second, or a second if it keeps moving.
 - It never writes in the middle of one of Codex's sequences, nor inside a
   frame Codex has open. The cursor, the colors and a wrap owed at the right
@@ -201,10 +202,10 @@ drawn faint, in the terminal's own color.
 ## What does not work
 
 - **A window that changes size.** The terminal moves what is on it before the
-  wrapper hears, drops included, and the wrapper cannot say where to. It
-  paints nothing more until the program has cleared the screen. Codex, `vim`
-  and `less` clear it at once and the scene carries on. A shell at its prompt
-  does not: the drops that were up stay until `clear`.
+  wrapper hears, drops included. Codex, `vim` and `less` draw themselves again.
+  Around a shell the wrapper writes the screen again itself, and the scene
+  carries on. The scrollback may keep a copy of the screen with bits of the
+  scene in it, and links on the screen are lost.
 - **Ctrl-Z.** Codex cannot be suspended under the wrapper. It redraws and
   carries on.
 - **`kill -9`.** If the wrapper itself is killed that way, it cannot put the
@@ -223,7 +224,7 @@ drawn faint, in the terminal's own color.
   The answers do not reach Codex and nothing shows. A terminal that answers
   neither costs a second, once, and the scene then waits for the program to
   clear the screen. An answer that comes later than that, as over a slow
-  connection, is dropped too: the first answer to each question is the
+  connection, is dropped too, in whatever order they come: the first answer to each question is the
   wrapper's, and any after it goes to the program, which may have asked the
   same. With `clint idle` set there is one more: the wrapper goes to the
   terminal's second screen and back, and asks whether it was there and where the

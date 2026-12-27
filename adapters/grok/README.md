@@ -114,9 +114,9 @@ them, and writes `… N more` in place of the rest.
   `normal`.
 - The strip is drawn for a dark terminal unless the terminal says it is a light
   one in `COLORFGBG`; `CLINT_THEME=light` or `CLINT_THEME=dark` settles it
-  yourself. It is in 24-bit color where `COLORTERM` is `truecolor` or `24bit`,
-  in the nearest of 256 colors anywhere else, and in the terminal's own color
-  with `NO_COLOR` set.
+  yourself. It is in 24-bit color where `COLORTERM` is `truecolor` or `24bit`
+  and not inside GNU screen, which cannot show it, in the nearest of 256
+  colors anywhere else, and in the terminal's own color with `NO_COLOR` set.
 
 ## What Grok does not allow
 
