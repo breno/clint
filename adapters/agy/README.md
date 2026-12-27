@@ -9,6 +9,7 @@ place, the status line under the prompt, so that is where a scene shows.
 | `winter` | One row of drifting snow, which turns to rain in spells | "Brewing cocoa…" |
 | `chatsubo` | A flickering bar sign and its reflection | "Jacking in…" |
 | `inferno` | A bed of coals with slow heat in it | "Abandoning all hope…" |
+| `swamp` | Cattails and lily pads in rippling water, and now and then a pair of eyes | "Wading in…" |
 
 While agy works, one of the scene's words stands beside the strip.
 `clint words off` leaves it out, and the strip and agy's own words stay.

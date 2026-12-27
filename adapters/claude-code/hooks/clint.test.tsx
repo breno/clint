@@ -3,6 +3,7 @@ import type { On } from 'claude-code'
 
 import { NAMES, SCENES } from './scenes.ts'
 import type { SceneName } from './scenes.ts'
+import { eyesAt } from './scenes/swamp/reeds.ts'
 
 const UNDERLAY = {
   plugin: 'clint',
@@ -698,6 +699,47 @@ test('inferno is hot at the foot of the window and grey at the top, over a bed o
   await band.advance(5000)
   expect(JSON.stringify(await band.drawn({ in: 'inferno' }))).not.toBe(JSON.stringify(first))
   await band.unmount()
+})
+
+test('swamp has wisps of every color over water that ripples, and eyes that come up seldom and blink', async ($, on) => {
+  engine(on, { scene: 'swamp' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(UNDERLAY)
+  await ui.resize({ ...WINDOW, in: 'swamp' })
+  // A bright wisp of each color, green, blue, violet and bone, and a firefly's amber.
+  const pale = ['#b6f0c6', '#b2daff', '#d3c3ff', '#eeeada', '#d8b548']
+  const seen = new Set<string>()
+  for (let second = 0; second < 90; second++) {
+    const drawn = await ui.drawn({ in: 'swamp' })
+    expect(textOf(drawn)).toMatch(/^[\u00b7\u2022\u25cf ]+$/)
+    pale.filter(ink => JSON.stringify(drawn).includes(ink)).forEach(ink => seen.add(ink))
+    await ui.advance(1000)
+  }
+  expect([...seen].sort()).toEqual([...pale].sort())
+  await ui.unmount()
+
+  const band = await $.ui.mount(BAND)
+  await band.resize({ columns: 75, rows: 2, in: 'swamp' })
+  const water = async () => textOf(await band.drawn({ in: 'swamp' })).replace(/[^\u2800-\u28ff]/g, '')
+  const before = await water()
+  expect(before.length).toBeGreaterThan(75)
+  await band.advance(1000)
+  expect(await water()).not.toBe(before)
+  await band.unmount()
+
+  // An hour of the eyes, by steps that no blink falls between.
+  let looks = 0
+  let last = ''
+  const looked = new Set<string>()
+  for (let ms = 0; ms < 3_600_000; ms += 400) {
+    const eyes = eyesAt(75, ms)?.glyph ?? ''
+    looks += eyes !== '' && last === '' ? 1 : 0
+    last = eyes
+    looked.add(eyes)
+  }
+  expect([...looked].sort()).toEqual(['', '-', '.', 'o'])
+  expect(looks).toBeGreaterThan(5)
+  expect(looks).toBeLessThan(41)
 })
 
 test('each scene gives the spinner and the finished turn its own words', async ($, on) => {

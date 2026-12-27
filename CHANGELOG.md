@@ -97,6 +97,8 @@
   other screen.
 - A new scene, `inferno`: embers that rise and go out, a bed of coals, and
   words after Dante. Its shortcut is `/inferno`.
+- A new scene, `swamp`: will-o'-the-wisps low over rippling water, fireflies,
+  and now and then a pair of eyes. Its shortcut is `/swamp`.
 - In a status line, a scene's word keeps its place while the strip beside it
   moves.
 
