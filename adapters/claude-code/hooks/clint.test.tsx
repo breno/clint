@@ -720,23 +720,27 @@ test('a turn thins no fall: in a window too large for more, the most that fits s
   await ui.unmount()
 })
 
+// Seconds in, by when a band or a beam that comes and goes has come. In halves, since a test has five seconds.
 for (const name of NAMES) {
-  test(`a storm of ${name} in a very large window still fits one drawing`, async ($, on) => {
-    engine(on, { scene: name, fall: 'storm' })
-    await $.session.start(START)
-    const ui = await $.ui.mount(UNDERLAY)
-    // Seconds in, by when a band or a beam that comes and goes has come.
-    for (let second = 0; second < 8; second++) {
-      await ui.resize({ columns: 500, rows: 200, in: name })
-      const drawn = await ui.drawn({ in: name })
-      expect(textOf(drawn).trim()).not.toBe('')
-      expect(JSON.stringify(drawn).length).toBeLessThan(100_000)
-      // The time between goes by in a small window, where its frames cost little.
+  for (const from of [0, 4]) {
+    test(`a storm of ${name} in a very large window still fits one drawing, from second ${from}`, async ($, on) => {
+      engine(on, { scene: name, fall: 'storm' })
+      await $.session.start(START)
+      const ui = await $.ui.mount(UNDERLAY)
       await ui.resize({ ...WINDOW, in: name })
-      await ui.advance(1000)
-    }
-    await ui.unmount()
-  })
+      await ui.advance(from * 1000)
+      for (let second = from; second < from + 4; second++) {
+        await ui.resize({ columns: 500, rows: 200, in: name })
+        const drawn = await ui.drawn({ in: name })
+        expect(textOf(drawn).trim()).not.toBe('')
+        expect(JSON.stringify(drawn).length).toBeLessThan(100_000)
+        // The time between goes by in a small window, where its frames cost little.
+        await ui.resize({ ...WINDOW, in: name })
+        await ui.advance(1000)
+      }
+      await ui.unmount()
+    })
+  }
 }
 
 test('chatsubo lights its sign above the prompt, and the sign flickers', async ($, on) => {
