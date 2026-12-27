@@ -3,23 +3,33 @@ import type { Hook, Register } from 'claude-code'
 
 import { dueAt, ruling } from './lib/auto.ts'
 import {
+  SCENE_WORDS,
   USAGE,
   WORDS_USAGE,
   asked,
   askedWords,
   describe,
   describeWords,
+  firstOf,
+  isSceneWord,
   isWords,
+  keptPath,
   stripRowsOf,
 } from './lib/showing.ts'
+import type { Kept } from './lib/showing.ts'
 import { isDarkBy, isDarkTheme } from './lib/theme.ts'
-import { CHOICES, FALLS, NAMES, SCENES, isChoice, isFall, isSceneName, pick } from './scenes.ts'
+import { FALLS, NAMES, SCENES, isChoice, isFall, isSceneName, pick } from './scenes.ts'
 import type { Choice, Scene } from './scenes.ts'
 
 /** Kept in the store, so that the next session opens on the scene this one left. */
 const SCENE_KEY = 'scene'
 const FALL_KEY = 'fall'
 const WORDS_KEY = 'words'
+/** Kept once the hint below was shown, so that it shows in one session only. */
+const HINTED_KEY = 'hinted'
+/** Said once, where no scene was ever picked: nothing else tells a person that the plugin is there. */
+const HINT = 'Pick a scene: /clint xmas, or /clint for the list.'
+const HINT_MS = 10_000
 /** The one name to keep free on every host: what it does is the word after it. */
 const COMMAND = 'clint'
 const BOTH_USAGES = `${USAGE}\n${WORDS_USAGE.replace('Usage:', '      ')}`
@@ -93,6 +103,16 @@ async function keyOf($: Dollar, now: Scene): Promise<string> {
   return count === 0 ? now : `${now} ${count}`
 }
 
+/**
+ * The scene the `clint` command keeps, in `~/.config/clint/state.json`: what `clint pick` and
+ * `clint scene` set for every program. Nothing where there is no such file, or no scene in it.
+ */
+async function keptByCommand($: Dollar): Promise<Kept | undefined> {
+  const path = keptPath({ XDG_CONFIG_HOME: await $.env.get('XDG_CONFIG_HOME'), HOME: await $.env.get('HOME') })
+
+  return path === undefined ? undefined : firstOf(await $.fs.read(path))
+}
+
 /** The name of the person's theme, off its row in `/config`; nothing where it has none. */
 async function themeOf($: Dollar): Promise<unknown> {
   return (await $.config.list()).find(row => row.key === 'theme')?.value
@@ -108,11 +128,18 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // First, so that a refused command name still leaves the scene as it was kept.
     await tellTime($)
-    const kept = await $.store.get(SCENE_KEY)
+    const own = await $.store.get(SCENE_KEY)
+    // A plugin that never kept a scene starts with the one the command keeps, and from then on keeps its own.
+    const first = own === undefined ? await keptByCommand($).catch(() => undefined) : undefined
+    if (first) {
+      await $.store.set(SCENE_KEY, first.scene)
+      await $.store.set(FALL_KEY, first.fall)
+    }
+    const kept = first?.scene ?? own
     if (isChoice(kept)) {
       await update($, scene, () => kept)
     }
-    const keptFall = await $.store.get(FALL_KEY)
+    const keptFall = first?.fall ?? (await $.store.get(FALL_KEY))
     if (isFall(keptFall)) {
       await update($, fall, () => keptFall)
     }
@@ -125,7 +152,7 @@ export const register: Register = on => {
     await $.command.register({
       name: COMMAND,
       description: `Scenes for the terminal: ${NAMES.join(', ')}`,
-      argumentHint: `scene [${CHOICES.join('|')}] [${FALLS.join('|')}], or words [on|off]`,
+      argumentHint: `scene [${SCENE_WORDS.join('|')}] [${FALLS.join('|')}], or words [on|off]`,
     })
     // Started here, as work that outlives this dispatch. With no scene's words showing they stay where they are.
     $.clock.every(WORD_MS, () => {
@@ -134,6 +161,16 @@ export const register: Register = on => {
         .then(() => speaking($))
         .then(now => (now === 'off' ? undefined : update($, beat, count => count + 1)))
     })
+    // With no scene ever picked, a person is told once how to pick one, by a line that asks for nothing.
+    if (kept === undefined && e.isInteractive && e.surface === 'terminal' && (await $.store.get(HINTED_KEY)) === undefined) {
+      await $.store.set(HINTED_KEY, true)
+      try {
+        // Called plainly, as the validator asks. A Claude Code with no such call throws here, and says nothing.
+        await $.ui.toast(HINT, { timeoutMs: HINT_MS })
+      } catch {
+        // The scene is not the hint's to break.
+      }
+    }
 
     return next(e)
   })
@@ -166,7 +203,7 @@ export const register: Register = on => {
     const now = { scene: await picked($), fall: await read($, fall) }
     const at = await tellTime($)
     // The same words as on every other host: `scene` may be left out.
-    const wanted = asked(words, now)
+    const wanted = asked(words, now, at)
     if (wanted === 'usage') {
       return { text: BOTH_USAGES, isTextDisplayOnly: true }
     }
@@ -186,7 +223,7 @@ export const register: Register = on => {
       await update($, fall, () => wanted.fall)
       await $.store.set(FALL_KEY, wanted.fall)
     }
-    if (words.split(/\s+/).some(isChoice)) {
+    if (words.split(/\s+/).some(isSceneWord)) {
       await show($, wanted.scene)
     }
     // With no scene showing, the fall just set would otherwise go unsaid.

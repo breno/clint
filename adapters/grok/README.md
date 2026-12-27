@@ -93,7 +93,7 @@ them, and writes `… N more` in place of the rest.
 
 ```
 /clint                                   what is showing, and how to switch
-/clint scene <name|auto|off> [light|normal|heavy|storm]
+/clint scene <name|next|auto|off> [light|normal|heavy|storm]
 /clint words <on|off>                    the scene's word beside the strip, or none
 ```
 

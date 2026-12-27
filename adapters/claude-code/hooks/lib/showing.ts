@@ -1,4 +1,4 @@
-import { CHOICES, FALLS, SCENES, isChoice, isFall } from '../scenes.ts'
+import { FALLS, NAMES, SCENES, isChoice, isFall } from '../scenes.ts'
 import type { Choice, Scene, SceneName } from '../scenes.ts'
 import type { Fall, Words } from '../../types'
 import { dueAt } from './auto.ts'
@@ -27,7 +27,17 @@ export function paced(ms: number, fall: Fall): number {
   return fall === 'storm' ? ms * STORM_PACE : ms
 }
 
-export const USAGE = `Usage: /clint scene [${CHOICES.join('|')}] [${FALLS.join('|')}]`
+/** The word that goes to the scene after the one showing. */
+const NEXT = 'next'
+
+/** Every word that says which scene: a scene's name, the next one, `auto`, or none. */
+export const SCENE_WORDS: readonly string[] = [...NAMES, NEXT, 'auto', 'off']
+
+export function isSceneWord(value: unknown): boolean {
+  return SCENE_WORDS.some(word => word === value)
+}
+
+export const USAGE = `Usage: /clint scene [${SCENE_WORDS.join('|')}] [${FALLS.join('|')}]`
 
 export const WORDS_USAGE = 'Usage: /clint words [on|off]'
 
@@ -46,6 +56,30 @@ export function showingOf(kept: unknown): Kept {
     scene: isChoice(scene) ? scene : NOTHING.scene,
     fall: isFall(fall) ? fall : NOTHING.fall,
     ...(isWords(words) ? { words } : {}),
+  }
+}
+
+/**
+ * The file where the `clint` command keeps the scene, for a host that cannot ask
+ * `cli/state.ts`: under `XDG_CONFIG_HOME`, or `.config` in the home folder.
+ */
+export function keptPath(env: { XDG_CONFIG_HOME?: string | undefined; HOME?: string | undefined }): string | undefined {
+  const config = env.XDG_CONFIG_HOME || (env.HOME ? `${env.HOME}/.config` : undefined)
+
+  return config ? `${config}/clint/state.json` : undefined
+}
+
+/**
+ * What a program that keeps its own scene starts with where it has never kept
+ * one: the scene and the fall in that file's text. Nothing where it reads as no scene.
+ */
+export function firstOf(text: string): Kept | undefined {
+  try {
+    const { scene, fall } = showingOf(JSON.parse(text))
+
+    return scene === 'off' ? undefined : { scene, fall }
+  } catch {
+    return undefined
   }
 }
 
@@ -125,11 +159,17 @@ export function askedWords(input: string | undefined): Words | 'ask' | 'usage' |
   return isWords(word) && more.length === 0 ? word : 'usage'
 }
 
+/** The scene after this one in the list, round its end. After no scene, the first. */
+function after(scene: Scene): Scene {
+  return NAMES[(NAMES.findIndex(name => name === scene) + 1) % NAMES.length] ?? scene
+}
+
 /**
- * What `/clint` was asked for: `scene <name|auto|off> [fall]`, with `scene`
+ * What `/clint` was asked for: `scene <name|next|auto|off> [fall]`, with `scene`
  * optional. Words that name nothing give `'usage'`; no words at all `'ask'`.
+ * `next` is the scene after the one showing at `at`: under `auto`, after the one that is due.
  */
-export function asked(input: string | undefined, now: Kept): Kept | 'ask' | 'usage' {
+export function asked(input: string | undefined, now: Kept, at = new Date()): Kept | 'ask' | 'usage' {
   const words = typedIn(input)
   if (words[0] === 'scene') {
     words.shift()
@@ -141,8 +181,8 @@ export function asked(input: string | undefined, now: Kept): Kept | 'ask' | 'usa
   let scene: Kept['scene'] | undefined
   let fall: Kept['fall'] | undefined
   for (const word of words) {
-    if (scene === undefined && isChoice(word)) {
-      scene = word
+    if (scene === undefined && isSceneWord(word)) {
+      scene = isChoice(word) ? word : after(resolved(now, at).scene)
     } else if (fall === undefined && isFall(word)) {
       fall = word
     } else {

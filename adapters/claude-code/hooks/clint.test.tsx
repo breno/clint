@@ -146,7 +146,7 @@ test('/clint says what is showing and what there is', async ($, on) => {
   for (const name of NAMES) {
     expect(text).toContain(`  ${name}: ${SCENES[name].about}`)
   }
-  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|auto|off] [light|normal|heavy|storm]`)
+  expect(text).toContain(`Usage: /clint scene [${NAMES.join('|')}|next|auto|off] [light|normal|heavy|storm]`)
   expect(text).toContain('/clint words [on|off]')
   expect(text).not.toContain('Words:')
 
@@ -233,7 +233,25 @@ test('auto shows the scene that is due, and changes by itself when the hour come
   // The scene that shows can be picked by its name, and `off` turns it off, picked or not.
   expect((await $.command.run(typed('chatsubo'))).text).toBe('Scene: chatsubo. Fall: normal.')
   expect((await $.command.run(typed('scene auto light'))).text).toBe('Scene: auto, now chatsubo. Fall: light.')
+  // From auto, the next scene is the one after the scene that is due.
+  const after = NAMES[NAMES.indexOf('chatsubo') + 1]
+  expect((await $.command.run(typed('next'))).text).toBe(`Scene: ${after}. Fall: light.`)
   expect((await $.command.run(typed('off'))).text).toBe('Scene: off.')
+})
+
+test('/clint next goes through the scenes in turn, round the end, and shows each', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  // With no scene showing, the next is the first.
+  for (const name of [...NAMES, NAMES[0]]) {
+    expect((await $.command.run(typed('next'))).text).toBe(`Scene: ${name}. Fall: normal.`)
+    const backdrop = await $.ui.mount(UNDERLAY)
+    expect((await backdrop.find({ type: 'Client' }))?.props.key).toBe(name)
+    await backdrop.unmount()
+  }
+  expect((await $.command.run(typed('scene next heavy'))).text).toBe(`Scene: ${NAMES[1]}. Fall: heavy.`)
+  expect((await $.command.run(typed('next xmas'))).text).toMatch(/^Usage:/)
 })
 
 test('a session opens on the scene and the fall the last one left', async ($, on) => {
@@ -251,6 +269,110 @@ test('a session opens on the scene and the fall the last one left', async ($, on
   const sign = await $.ui.mount(BAND)
   expect((await sign.find({ type: 'Client' }))?.props.props).toEqual({ scene: 'chatsubo' })
   await sign.unmount()
+})
+
+/** The files the engine finds, by path: the rest are missing. */
+function files(on: On, found: Record<string, string>) {
+  on('fs.read', (_, e) => {
+    const text = found[e.path]
+    if (text === undefined) {
+      throw new Error(`ENOENT: ${e.path}`)
+    }
+
+    return { value: text }
+  })
+}
+
+/** Every toast the engine is asked for, as it was asked. */
+function toasted(on: On): { text: string; timeoutMs?: number }[] {
+  const toasts: { text: string; timeoutMs?: number }[] = []
+  on('ui.toast', (_, { text, timeoutMs }) => {
+    toasts.push({ text, ...(timeoutMs === undefined ? {} : { timeoutMs }) })
+
+    return { value: undefined }
+  })
+
+  return toasts
+}
+
+const HINT = { text: 'Pick a scene: /clint xmas, or /clint for the list.', timeoutMs: 10_000 }
+
+test('with no scene of its own ever kept, the first session takes the scene the clint command keeps, once', async ($, on) => {
+  const found = { '/home/me/.config/clint/state.json': JSON.stringify({ scene: 'chatsubo', fall: 'heavy', idle: 5 }) }
+  engine(on, undefined, [], { HOME: '/home/me' })
+  files(on, found)
+  const toasts = toasted(on)
+  await $.session.start(START)
+
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: chatsubo\. Fall: heavy\./)
+  const sign = await $.ui.mount(BAND)
+  expect((await sign.find({ type: 'Client' }))?.props.props).toEqual({ scene: 'chatsubo' })
+  await sign.unmount()
+  // It starts with a scene, so there is nothing to tell.
+  expect(toasts).toEqual([])
+
+  // From then on the scene is its own: what the command keeps later is not looked at.
+  found['/home/me/.config/clint/state.json'] = JSON.stringify({ scene: 'xmas', fall: 'light' })
+  await $.session.start(START)
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: chatsubo\. Fall: heavy\./)
+})
+
+test('the command’s file is looked for where XDG_CONFIG_HOME says, and a scene of the plugin’s own stands before it', async ($, on) => {
+  engine(on, undefined, [], { HOME: '/home/me', XDG_CONFIG_HOME: '/elsewhere' })
+  files(on, {
+    '/home/me/.config/clint/state.json': JSON.stringify({ scene: 'xmas', fall: 'light' }),
+    '/elsewhere/clint/state.json': JSON.stringify({ scene: 'auto', fall: 'normal' }),
+  })
+  await $.session.start(START)
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: auto, now \w+\. Fall: normal\./)
+})
+
+test('a plugin that kept no scene on purpose keeps to it, whatever the command keeps', async ($, on) => {
+  engine(on, { scene: 'off' }, [], { HOME: '/home/me' })
+  files(on, { '/home/me/.config/clint/state.json': JSON.stringify({ scene: 'xmas', fall: 'light' }) })
+  const toasts = toasted(on)
+  await $.session.start(START)
+
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: off\./)
+  expect(toasts).toEqual([])
+})
+
+test('where no scene was ever picked, the first session says once how to pick one', async ($, on) => {
+  engine(on, undefined, [], { HOME: '/home/me' })
+  // The command keeps no scene either: declined, as at a first `clint wrap`.
+  files(on, { '/home/me/.config/clint/state.json': JSON.stringify({ scene: 'off', fall: 'normal' }) })
+  const toasts = toasted(on)
+  await $.session.start(START)
+
+  expect(toasts).toEqual([HINT])
+  expect((await $.command.run(typed())).text).toMatch(/^Scene: off\./)
+  // Once: not in the next session, and not when the plugin is loaded again.
+  await $.session.start(START)
+  expect(toasts).toEqual([HINT])
+})
+
+test('the hint is for a person at a terminal: not for a session that nobody watches, nor on another surface', async ($, on) => {
+  engine(on)
+  const toasts = toasted(on)
+  await $.session.start({ ...START, isInteractive: false })
+  await $.session.start({ ...START, surface: 'desktop' })
+  expect(toasts).toEqual([])
+
+  // It was not used up: the first session with a person at it says it.
+  await $.session.start(START)
+  expect(toasts).toEqual([HINT])
+})
+
+test('a Claude Code that cannot say the hint starts the session all the same', async ($, on) => {
+  const registered: string[] = []
+  engine(on, undefined, registered)
+  on('ui.toast', () => {
+    throw new Error('no such call')
+  })
+  await $.session.start(START)
+
+  expect(registered).toEqual(['clint'])
+  expect((await $.command.run(typed('xmas'))).text).toBe('Scene: xmas. Fall: normal.')
 })
 
 test('a kept scene that is not in the list reads as off, and the fall kept with it stays', async ($, on) => {

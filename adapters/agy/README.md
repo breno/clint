@@ -76,7 +76,7 @@ A command that is more than a program and its words, such as a pipe, goes in
 
 ```
 /clint                                   what is showing, and how to switch
-/clint scene <name|auto|off> [light|normal|heavy|storm]
+/clint scene <name|next|auto|off> [light|normal|heavy|storm]
 /clint words <on|off>                    the scene's word beside the strip, or none
 ```
 

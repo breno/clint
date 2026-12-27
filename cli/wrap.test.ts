@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -9,6 +9,7 @@ import pty from '@lydell/node-pty'
 import type { Terminal } from '@xterm/headless'
 
 import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { NAMES } from '../adapters/claude-code/hooks/scenes.ts'
 import { apart, picture, screen, startingAt, terminalOf, type } from './rig.ts'
 import { writeState } from './state.ts'
 import { QUIET_MS } from './wake.ts'
@@ -48,14 +49,14 @@ type Run = {
 }
 
 /** Starts a command on a terminal of its own, which may be one that leaves what it is asked to the test. */
-function start(command: string, args: string[], columns = 60, rows = 16, answers = true): Run {
+function start(command: string, args: string[], columns = 60, rows = 16, answers = true, more: Record<string, string> = {}): Run {
   const terminal = terminalOf(columns, rows)
   const child = pty.spawn(command, args, {
     name: 'xterm-256color',
     cols: columns,
     rows,
     cwd: scratch,
-    env: { ...process.env, COLORTERM: 'truecolor', CLINT_WRAPPED: '', CLINT_THEME: '' },
+    env: { ...process.env, COLORTERM: 'truecolor', CLINT_WRAPPED: '', CLINT_THEME: '', ...more },
     encoding: null,
   })
   running.add(child)
@@ -96,8 +97,8 @@ function start(command: string, args: string[], columns = 60, rows = 16, answers
   }
 }
 
-function wrapped(args: string[], columns?: number, rows?: number, answers?: boolean): Run {
-  return start(process.execPath, [CLINT, 'wrap', ...args], columns, rows, answers)
+function wrapped(args: string[], columns?: number, rows?: number, answers?: boolean, more?: Record<string, string>): Run {
+  return start(process.execPath, [CLINT, 'wrap', ...args], columns, rows, answers, more)
 }
 
 /** Waits until something holds, or says what never did. */
@@ -614,4 +615,141 @@ test('a terminal with no second screen keeps its only one', async () => {
     // Its answers were for the wrapper, and the program heard none of them.
     assert.deepEqual(under.raw().match(/<[0-9a-f]+>/g), ['<71>'], what)
   }
+})
+
+/**
+ * The first run: a place where nothing is kept, so no scene was ever picked or declined, and
+ * nothing says that no person is there. Every run above has something kept before it starts.
+ */
+const first = (name: string) => ({ XDG_CONFIG_HOME: join(scratch, name), CI: '', CLINT_NO_PICKER: '' })
+/** What the wrapper says where the picker ended with no scene. */
+const UNPICKED = 'clint: no scene was picked, so the program starts without one. To pick one later: clint pick'
+const keptIn = (place: { XDG_CONFIG_HOME: string }): unknown =>
+  JSON.parse(readFileSync(join(place.XDG_CONFIG_HOME, 'clint', 'state.json'), 'utf8'))
+const isOffered = (run: Run): boolean =>
+  run.terminal.buffer.active.type === 'alternate' && /no scene is picked yet/.test(screen(run.terminal).join('\n'))
+/** What reached a `teller`, in hex. */
+const heardBy = (run: Run): string => [...run.raw().matchAll(/<(\w+)>/g)].map(([, hex]) => hex).join('')
+
+test('the first time, with nothing kept, the picker opens before the program: Enter keeps the scene and starts the program with it', async () => {
+  const place = first('first, kept')
+  const under = wrapped(teller('\x1b[2J\x1b[H'), 80, 16, true, place)
+
+  await until(() => isOffered(under), 'the picker opens')
+  assert.doesNotMatch(under.raw(), /ready/)
+  assert.match(screen(under.terminal)[0] ?? '', /^clint: no scene is picked yet\. Pick one, or press any other key to skip\. /)
+  assert.match(screen(under.terminal).at(-1) ?? '', /Enter keeps it   other keys skip /)
+  under.write('\x1b[C')
+  await until(() => screen(under.terminal).at(-1)?.includes(` ${NAMES[1]} 2/${NAMES.length} `) === true, 'right is the next scene')
+  under.write('\r')
+
+  await until(() => /ready/.test(screen(under.terminal).join('\n')), 'the program starts')
+  assert.equal(under.terminal.buffer.active.type, 'normal')
+  assert.deepEqual(keptIn(place), { scene: NAMES[1], fall: 'normal' })
+  await until(() => dropsOn(under.terminal).count > 0, 'the scene falls around it')
+  // The picker's keys were its own, and the program's are the program's.
+  assert.equal(heardBy(under), '')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.equal(heardBy(under), '71')
+})
+
+test('any other key there starts the program with no scene, which is kept, and the picker does not open again', async () => {
+  const place = first('first, skipped')
+  const under = wrapped(teller(''), 80, 16, true, place)
+
+  await until(() => isOffered(under), 'the picker opens')
+  under.write('n')
+  await until(() => under.raw().includes('ready'), 'the program starts')
+  assert.deepEqual(keptIn(place), { scene: 'off', fall: 'normal' })
+  // It says once how a scene is picked later, before the program has the terminal.
+  assert.ok(under.raw().includes(`\x1b[?1049l${UNPICKED}\r\n`))
+  assert.ok(under.raw().indexOf(UNPICKED) < under.raw().indexOf('ready'))
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  // The key that skipped never reached the program.
+  assert.equal(heardBy(under), '71')
+
+  // From then on, it is the program alone.
+  const script = 'printf "one\\ntwo\\n"; exit 5'
+  const alone = start('/bin/sh', ['-c', script])
+  const again = wrapped(['/bin/sh', '-c', script], 60, 16, true, place)
+  assert.equal(await alone.exit, 5)
+  assert.equal(await again.exit, 5)
+  assert.equal(again.raw(), `${PROBE}${alone.raw()}`)
+})
+
+test('keys typed before the picker could open are the program’s: it stays shut, nothing is kept, and they reach the program', async () => {
+  const place = first('first, typed ahead')
+  const under = wrapped(teller(''), 80, 16, true, place)
+  under.write('ab')
+
+  await until(() => heardBy(under) === '6162', 'the program hears them')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.doesNotMatch(under.raw(), /\x1b\[\?1049h/)
+  assert.ok(!existsSync(place.XDG_CONFIG_HOME), 'nothing is kept')
+})
+
+test('the picker stays shut where CI or CLINT_NO_PICKER is set, in a window too small, and inside another wrap: nothing is said, and nothing kept', async () => {
+  const script = 'echo it ran; exit 4'
+  const shut: [string, Record<string, string>, [number, number]?][] = [
+    ['in CI', { CI: 'true' }],
+    ['told not to', { CLINT_NO_PICKER: '1' }],
+    ['too narrow', {}, [46, 30]],
+    ['too short', {}, [100, 11]],
+  ]
+  for (const [name, more, [columns, rows] = [60, 16]] of shut) {
+    const place = { ...first(`first, ${name}`), ...more }
+    const alone = start('/bin/sh', ['-c', script], columns, rows)
+    const under = wrapped(['/bin/sh', '-c', script], columns, rows, true, place)
+
+    assert.equal(await alone.exit, 4, name)
+    assert.equal(await under.exit, 4, name)
+    // But for what the wrapper asks the terminal, it is the program alone.
+    assert.equal(under.raw(), `${PROBE}${alone.raw()}`, name)
+    assert.ok(!existsSync(place.XDG_CONFIG_HOME), `${name}: nothing is kept`)
+  }
+
+  // Inside another wrap there is no wrapper at all.
+  const place = { ...first('first, wrapped'), CLINT_WRAPPED: '1' }
+  const inside = wrapped(['/bin/sh', '-c', script], 60, 16, true, place)
+  assert.equal(await inside.exit, 4)
+  assert.equal(inside.raw(), 'it ran\r\n')
+  assert.ok(!existsSync(place.XDG_CONFIG_HOME), 'wrapped: nothing is kept')
+})
+
+test('with no key in its time the picker leaves by itself: the program starts with no scene, and that is kept', async () => {
+  const place = first('first, nobody')
+  const script = join(scratch, 'first.ts')
+  // The wrapper as the command runs it, but for the time the picker waits.
+  writeFileSync(
+    script,
+    `import { wrap } from ${JSON.stringify(join(REPO, 'cli/wrap.ts'))}
+     process.exit(await wrap('/bin/sh', ['-c', 'echo it ran; exit 4'], 400))`,
+  )
+  const under = start(process.execPath, [script], 60, 16, true, place)
+
+  await until(() => isOffered(under), 'the picker opens')
+  assert.equal(await under.exit, 4)
+  assert.deepEqual(keptIn(place), { scene: 'off', fall: 'normal' })
+  // It says that no scene was picked and what to type for one, then the program runs.
+  assert.ok(under.raw().endsWith(`\x1b[?1049l${UNPICKED}\r\n${PROBE}it ran\r\n`), under.raw().slice(-300))
+
+  // That was the one time: the next run is the program alone.
+  const again = wrapped(['/bin/sh', '-c', 'echo it ran; exit 4'], 60, 16, true, place)
+  assert.equal(await again.exit, 4)
+  assert.equal(again.raw(), `${PROBE}it ran\r\n`)
+})
+
+test('told to stop while the picker shows, the wrapper stops: the program never starts, and nothing is kept', async () => {
+  const place = first('first, stopped')
+  const under = wrapped(['/bin/sh', '-c', 'echo it ran'], 60, 16, true, place)
+
+  await until(() => isOffered(under), 'the picker opens')
+  process.kill(under.pid, 'SIGTERM')
+  assert.equal(await under.exit, 143)
+  assert.equal(under.terminal.buffer.active.type, 'normal')
+  assert.doesNotMatch(everything(under.terminal), /it ran/)
+  assert.ok(!existsSync(place.XDG_CONFIG_HOME), 'nothing is kept')
 })

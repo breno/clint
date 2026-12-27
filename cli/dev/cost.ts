@@ -119,6 +119,7 @@ async function lineOf({ scene, fall, columns, rows }: Case, run: Run, seconds: n
 async function inWrapper(one: Case, home: string, seconds: number, program: string[]): Promise<string> {
   const env = envOf(home)
   mkdirSync(home, { recursive: true })
+  // With no scene too: where nothing is kept, the first `clint wrap` would open the picker.
   const { status, stderr } = spawnSync(CLINT, ['scene', one.scene, ...(one.scene === 'off' ? [] : [one.fall])], { env, encoding: 'utf8' })
   if (status !== 0) {
     throw new Error(`clint scene ${one.scene}: ${stderr}`)

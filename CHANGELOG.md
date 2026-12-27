@@ -7,6 +7,28 @@
 - A new scene, `construct`: green glyphs that rain down behind bright heads and
   fade.
 - In a very large window, Claude Code shows more of a thick fall than it did.
+- `clint pick` shows the scenes one at a time, as `clint play` shows one. The
+  arrows go through them, and Enter keeps the one showing.
+- Claude Code and OpenCode start with the scene that `clint pick` or
+  `clint scene` kept, until they have kept one of their own.
+- Where no scene was ever picked, Claude Code and OpenCode say once how to pick
+  one: `/clint xmas` in Claude Code, `/clint` in OpenCode.
+- In OpenCode 1, each scene shows as you move through the list that `/clint`
+  opens. Enter keeps it, and closing the list puts back what was showing.
+- The installer shows the scenes at its end, the first time, where it runs on
+  a terminal: Enter keeps the one showing, and any other key skips it. With no
+  key in 30 seconds it skips by itself.
+- Where the scenes show unasked, at the installer's end and at the first
+  `clint wrap`, `CLINT_NO_PICKER=1` stops it, and so does `CI`. It does not
+  open for a pipe, in a window under 48 columns by 12 rows, or where keys were
+  typed ahead. Where it does not open, nothing is kept, so it asks later.
+- The first `clint wrap`, where no scene was ever picked, shows the scenes
+  before it starts the program. Enter keeps the one showing. Any other key, or
+  30 seconds with no key, starts the program with no scene, says how to pick
+  one later, and does not ask again. Keys typed ahead go to the program.
+- `next` goes to the scene after the one showing, round the end: `/clint next`
+  in Claude Code and OpenCode 2, `clint scene next` everywhere else. From no
+  scene it is the first, and under `auto` the one after the scene that is due.
 - The scenes have no shortcuts of their own any more: `/clint` is the one slash
   command clint adds. What was `/xmas` is `/clint xmas`, and `/clint off` turns
   a scene off. In OpenCode 1, pick either from the list that `/clint` opens.

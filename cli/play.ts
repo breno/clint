@@ -9,6 +9,7 @@ import type { SceneName } from '../adapters/claude-code/hooks/scenes.ts'
 import { depthBy } from './ink.ts'
 import type { Depth } from './ink.ts'
 import { isDarkBy, probe, withoutLate } from './probe.ts'
+import type { Probed } from './probe.ts'
 import { readState } from './state.ts'
 
 /**
@@ -28,19 +29,28 @@ export const HINT_MS = 5000
 /** Greys that read on a dark and on a light ground: the words, and the fainter hint. */
 const TEXT_INKS = ['#8791a3', '#6b7280'] as const
 
-export type Moment = {
-  scene: SceneName
-  fall: Showing['fall']
+/** What plays: a scene, and how thick it falls. */
+export type Playing = { scene: SceneName; fall: Showing['fall'] }
+
+/** A run of a line's text. What it names is bold. */
+export type Span = { text: string; isBold?: boolean }
+
+/** The lines that stand for as long as it plays: the first rows of the window, and its last. */
+export type Lines = { head?: string[]; foot?: Span[] }
+
+export type Moment = Playing & {
   columns: number
   rows: number
   /** How long it has played. */
   ms: number
   isDark: boolean
   depth: Depth
+  /** What `clint pick` says: its foot stands in place of the hint that goes. */
+  lines?: Lines
 }
 
 /** The whole window at one moment, a line a row, each as wide as the window: it covers the frame before. */
-export function frameOf({ scene, fall, columns, rows, ms, isDark, depth }: Moment): string[] {
+export function frameOf({ scene, fall, columns, rows, ms, isDark, depth, lines }: Moment): string[] {
   const { doing, strip } = SCENES[scene]
   const backdrop = backdropOf({ scene, fall }, columns, rows, ms, isDark)
   // A strip moves at its own pace, as it does above an agent's prompt.
@@ -51,21 +61,30 @@ export function frameOf({ scene, fall, columns, rows, ms, isDark, depth }: Momen
   const promptAt = rows - 2
   const bandAt = promptAt - stripRowsOf(scene)
   const word = doing[Math.floor(ms / WORD_MS) % doing.length]
-  const texts = [
-    { y: bandAt - 1, text: word === undefined ? '' : `* ${word}\u2026`, ink: 0 },
-    { y: promptAt, text: '>', ink: 0 },
-    { y: rows - 1, text: ms < HINT_MS ? `${scene}, ${fall}: any key ends it` : '', ink: 1 },
+  const hint: Span[] = [{ text: ms < HINT_MS ? `${scene}, ${fall}: any key ends it` : '' }]
+  // A line that stands is in the grey that reads better on its ground. The hint that goes is the fainter.
+  const standing = isDark ? 0 : 1
+  const said: { y: number; spans: Span[]; ink: number }[] = [
+    ...(lines?.head ?? []).map((text, y) => ({ y, spans: [{ text }], ink: standing })),
+    { y: bandAt - 1, spans: [{ text: word === undefined ? '' : `* ${word}\u2026` }], ink: 0 },
+    { y: promptAt, spans: [{ text: '>' }], ink: 0 },
+    { y: rows - 1, spans: lines?.foot ?? hint, ink: lines?.foot ? standing : 1 },
   ]
+  const texts = said.map(({ y, spans, ink }) => ({
+    y,
+    ink,
+    letters: spans.flatMap(({ text, isBold = false }) => [...text].map(glyph => ({ glyph, isBold }))),
+  }))
   /** The strip has its rows to itself, and a text a blank after it. */
   const isOpen = ({ x, y }: Cell) =>
-    !(y >= bandAt && y < promptAt) && !texts.some(line => line.y === y && line.text !== '' && x <= line.text.length)
+    !(y >= bandAt && y < promptAt) && !texts.some(text => text.y === y && text.letters.length > 0 && x <= text.letters.length)
 
   const bandInk = backdrop.inks.length
   const textInk = bandInk + band.inks.length
   const cells: Cell[] = [
     ...backdrop.cells.filter(isOpen),
     ...band.cells.map(cell => ({ ...cell, y: cell.y + bandAt, ink: cell.ink + bandInk })),
-    ...texts.flatMap(({ y, text, ink }) => [...text].map((glyph, x) => ({ x, y, glyph, ink: textInk + ink }))),
+    ...texts.flatMap(({ y, letters, ink }) => letters.map((letter, x) => ({ ...letter, x, y, ink: textInk + ink }))),
     // A blank at the end of each row that has nothing there, so that every row is whole.
     ...Array.from({ length: rows }, (_, y) => ({ x: columns - 1, y, glyph: ' ', ink: 0 })),
   ]
@@ -73,7 +92,17 @@ export function frameOf({ scene, fall, columns, rows, ms, isDark, depth }: Momen
   return painted(cells, [...backdrop.inks, ...band.inks, ...TEXT_INKS], columns, rows, depth)
 }
 
-/** Plays a scene until a key or a signal ends it, and leaves the terminal as it was. Returns the exit code. */
+/** Whether there is a terminal to draw on. Where there is none, it says so for the command of this name. */
+export function hasTerminal(command: string): boolean {
+  if (process.stdin.isTTY && process.stdout.isTTY) {
+    return true
+  }
+  process.stderr.write(`clint: ${command} needs a terminal to draw on.\n`)
+
+  return false
+}
+
+/** Plays a scene until a key or a signal ends it. Returns the exit code. */
 export async function play(words: string[]): Promise<number> {
   const kept = readState()
   const wanted = asked(words.join(' ').toLowerCase(), kept)
@@ -89,32 +118,51 @@ export async function play(words: string[]): Promise<number> {
 
     return 2
   }
+
+  return hasTerminal('play') ? show({ first: { scene, fall }, typed: () => undefined }) : 1
+}
+
+/** What `show` is given. */
+export type Show = {
+  /** What plays first. */
+  first: Playing
+  /** The keys typed, with what is playing: it says what plays next, or nothing, which ends it. */
+  typed: (keys: string, now: Playing) => Playing | undefined
+  /** The lines that stand. */
+  linesOf?: (now: Playing, columns: number) => Lines
+  /** What the terminal said of itself, where it was asked already and is in raw mode. */
+  probed?: Probed
+  /** With no key in this long, it ends by itself. A first key takes the limit away. */
+  limitMs?: number
+}
+
+/**
+ * Shows a scene on the terminal's other screen until a key or a signal ends it, and leaves the
+ * terminal as it was. Returns the exit code: 0 for a key, and for the limit.
+ */
+export async function show({ first, typed, linesOf, probed: known, limitMs }: Show): Promise<number> {
   const { env, stdin, stdout } = process
-  if (!stdin.isTTY || !stdout.isTTY) {
-    process.stderr.write('clint: play needs a terminal to draw on.\n')
-
-    return 1
-  }
-
   const { promise: ending, resolve: end } = Promise.withResolvers<number>()
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const) {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const
+  // These stay once it has ended: a second signal on the way out, as when a window closes, then
+  // finds a listener and not the default, which would end the process with no exit code.
+  for (const signal of signals) {
     process.on(signal, () => end(128 + os.signals[signal]))
   }
   // A window that closed takes the terminal with it. Made now, since making this stream blocks once it is gone.
   void process.stderr
-  // That is a hang-up, whether the signal is first to say so or a write that fails.
-  const gone = 128 + os.signals.SIGHUP
-  stdout.on('error', () => end(gone))
-  stdin.on('error', () => end(gone))
-  stdin.setRawMode(true)
-  const probed = await probe(stdin, stdout, PROBE_MS)
+  // That is a hang-up, whether the signal is first to say so or a write that fails. These two
+  // stay to the end: what is written on the way out fails on such a terminal too.
+  const gone = () => end(128 + os.signals.SIGHUP)
+  stdout.on('error', gone)
+  stdin.on('error', gone)
+  if (!known) {
+    stdin.setRawMode(true)
+  }
+  const probed = known ?? (await probe(stdin, stdout, PROBE_MS))
 
-  const typed = withoutLate(probed, () => end(0))
-  typed(probed.typed)
-  stdin.on('data', typed)
-  stdin.resume()
-
-  const since = performance.now()
+  let now = first
+  let since = performance.now()
   const look = { isDark: isDarkBy(env, probed.isDark), depth: depthBy(env) }
   let failure: unknown
   const draw = () => {
@@ -125,7 +173,8 @@ export async function play(words: string[]): Promise<number> {
     let frame: string[]
     try {
       const { columns, rows } = stdout
-      frame = frameOf({ scene, fall, columns, rows, ms: performance.now() - since, ...look })
+      const lines = linesOf?.(now, columns)
+      frame = frameOf({ ...now, columns, rows, ms: performance.now() - since, ...look, ...(lines ? { lines } : {}) })
     } catch (error) {
       // Most likely a scene that is still being written.
       failure = error
@@ -136,19 +185,45 @@ export async function play(words: string[]): Promise<number> {
     try {
       stdout.write(`\x1b[?2026h${frame.map((row, y) => `\x1b[${y + 1}H${row}`).join('')}\x1b[?2026l`)
     } catch {
-      end(gone)
+      gone()
     }
   }
+  const limit = limitMs === undefined ? undefined : setTimeout(() => end(0), limitMs)
+  let isOver = false
+  const heard = withoutLate(probed, bytes => {
+    // A key that was held for a moment, as the start of an answer, may come after the end.
+    if (isOver) {
+      return
+    }
+    clearTimeout(limit)
+    const next = typed(bytes.toString('latin1'), now)
+    if (next === undefined) {
+      end(0)
+
+      return
+    }
+    // Each scene starts from its own beginning.
+    if (next.scene !== now.scene) {
+      since = performance.now()
+    }
+    now = next
+    draw()
+  })
   // The other screen, with the cursor out of sight.
   stdout.write('\x1b[?1049h\x1b[?25l')
+  heard(probed.typed)
+  stdin.on('data', heard)
+  stdin.resume()
   draw()
   const frames = setInterval(draw, FRAME_MS)
   stdout.on('resize', draw)
 
   const code = await ending
+  isOver = true
   clearInterval(frames)
+  clearTimeout(limit)
   stdout.off('resize', draw)
-  stdin.off('data', typed)
+  stdin.off('data', heard)
   try {
     stdout.write('\x1b[?25h\x1b[0m\x1b[?1049l')
     stdin.setRawMode(false)
@@ -157,7 +232,7 @@ export async function play(words: string[]): Promise<number> {
   }
   stdin.pause()
   if (failure !== undefined) {
-    process.stderr.write(`clint: ${scene} could not be drawn: ${failure instanceof Error ? failure.stack : String(failure)}\n`)
+    process.stderr.write(`clint: ${now.scene} could not be drawn: ${failure instanceof Error ? failure.stack : String(failure)}\n`)
   }
 
   return code

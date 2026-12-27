@@ -12,16 +12,20 @@ import type { Terminal } from '@xterm/headless'
 import { stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { NAMES, SCENES } from '../adapters/claude-code/hooks/scenes.ts'
 import { leftOn } from './dev/screen.ts'
+import { LEAST, LIMIT_MS, NO_PICKER, keyed, linesOf } from './pick.ts'
 import { HINT_MS, WORD_MS, frameOf } from './play.ts'
-import type { Moment } from './play.ts'
+import type { Lines, Moment } from './play.ts'
 import { picture, screen, terminalOf, type } from './rig.ts'
 
-/** `clint play`: its frames as they are composed, and the command itself on a pseudo-terminal. */
+/** `clint play` and `clint pick`: their frames as they are composed, and the commands themselves on a pseudo-terminal. */
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const CLINT = join(REPO, 'cli', 'clint.ts')
 const [NAME = 'xmas'] = NAMES
 const HINT = /any key ends it/
+const [UP, DOWN, RIGHT, LEFT] = ['\x1b[A', '\x1b[B', '\x1b[C', '\x1b[D']
+/** What `clint pick` says when Enter kept a scene, after the scene and the fall. */
+const ELSEWHERE = 'Claude Code and OpenCode take it once, where they have kept none yet. After that, /clint picks there.'
 
 const scratch = mkdtempSync(join(tmpdir(), 'clint-play-'))
 const running = new Set<{ kill(signal?: string): void }>()
@@ -118,9 +122,16 @@ const envOf = (home: string) => ({
   COLORTERM: 'truecolor',
 })
 
-function start(home: string, command: string, args: string[], answers = true): Run {
-  const terminal = terminalOf(60, 16)
-  const child = pty.spawn(command, args, { cols: 60, rows: 16, cwd: home, env: envOf(home), encoding: null })
+function start(
+  home: string,
+  command: string,
+  args: string[],
+  answers = true,
+  more: Record<string, string> = {},
+  [cols, rows] = [60, 16],
+): Run {
+  const terminal = terminalOf(cols, rows)
+  const child = pty.spawn(command, args, { cols, rows, cwd: home, env: { ...envOf(home), ...more }, encoding: null })
   running.add(child)
   let raw = ''
   terminal.onData(answer => answers && child.write(answer))
@@ -272,4 +283,299 @@ test('with no terminal, no scene, or a word that names nothing, it says so in a 
   const usage = `Usage: clint play [${NAMES.join('|')}] [light|normal|heavy|storm]\n`
   assert.deepEqual(ran(), { status: 2, stderr: `clint: name a scene to play.\n${usage}` })
   assert.deepEqual(ran('tokyo'), { status: 2, stderr: usage })
+})
+
+const isPicking = ({ terminal }: Run) =>
+  terminal.buffer.active.type === 'alternate' && /Enter keeps it/.test(screen(terminal).join('\n'))
+const footOf = (lines: Lines): string => (lines.foot ?? []).map(({ text }) => text).join('')
+/** What it wrote once the other screen was gone. */
+const saidAfter = (run: Run): string => run.raw().split('\x1b[?1049l')[1] ?? ''
+const keptIn = (home: string): unknown => JSON.parse(readFileSync(join(home, '.config', 'clint', 'state.json'), 'utf8'))
+
+test('in the picker the arrows go through the scenes and the falls, Enter keeps, and any other key leaves', () => {
+  const [first, second] = NAMES
+  const at = { scene: NAME, fall: 'normal' } as const
+
+  assert.deepEqual(keyed(RIGHT, at), { now: { scene: second, fall: 'normal' } })
+  assert.deepEqual(keyed(LEFT, at), { now: { scene: NAMES.at(-1), fall: 'normal' } })
+  // Round the end, and back to where it was.
+  assert.deepEqual(keyed(RIGHT.repeat(NAMES.length), at), { now: { scene: first, fall: 'normal' } })
+  assert.deepEqual(keyed(LEFT + RIGHT, at), { now: at })
+  // Up is heavier and down lighter, and neither goes round.
+  assert.equal(keyed(UP, at).now.fall, 'heavy')
+  assert.equal(keyed(UP + UP + UP, at).now.fall, 'storm')
+  assert.equal(keyed(DOWN, at).now.fall, 'light')
+  assert.equal(keyed(DOWN + DOWN, at).now.fall, 'light')
+  // A terminal may send its arrows the other way.
+  assert.deepEqual(keyed('\x1bOC\x1bOA', at), keyed(RIGHT + UP, at))
+
+  assert.deepEqual(keyed('\r', at), { now: at, end: 'keep' })
+  assert.deepEqual(keyed(`${RIGHT}${UP}\r`, at), { now: { scene: second, fall: 'heavy' }, end: 'keep' })
+  for (const key of ['q', ' ', '\x1b', '\x03', '\x1a', '\t', '\x1b[Z', '\x1b[5~', 'xmas']) {
+    assert.deepEqual(keyed(key, at), { now: at, end: 'leave' }, JSON.stringify(key))
+  }
+  // What comes after the key that ends it moves nothing.
+  assert.deepEqual(keyed(`q${RIGHT}\r`, at), { now: at, end: 'leave' })
+})
+
+test('the picker’s line says which scene shows and what the keys do, and stands for as long as it plays', () => {
+  const now = { scene: NAME, fall: 'heavy' } as const
+  const of = `1/${NAMES.length}`
+  const full = `\u2190 \u2192 scene: ${NAME} ${of}   \u2191 \u2193 fall: heavy   Enter keeps it   other keys quit`
+
+  assert.equal(footOf(linesOf(now, 80)), full)
+  assert.equal(linesOf(now, 80).head, undefined)
+  // In a window too narrow for all of it, the keys without their names.
+  assert.equal(footOf(linesOf(now, 60)), `\u2190 \u2192 ${NAME} ${of}   \u2191 \u2193 heavy   Enter keeps it`)
+  for (const scene of NAMES) {
+    assert.match(footOf(linesOf({ scene, fall: 'normal' }, 80)), /other keys quit$/, scene)
+  }
+
+  for (const ms of [0, HINT_MS * 10]) {
+    const frame = frameOf(moment({ ...now, ms, lines: linesOf(now, 80) }))
+    // The scene falls on past it, a blank after its last letter.
+    assert.ok(plain(frame).at(-1)?.startsWith(`${full} `))
+    assert.doesNotMatch(plain(frame).join('\n'), HINT)
+    // The scene's name and the fall are bold.
+    assert.match(frame.at(-1) ?? '', new RegExp(`\\x1b\\[0;1;[\\d;]+m${NAME} ${of}\\x1b\\[0;[^1]`))
+  }
+  // It is in one grey on a dark ground and in another on a light one, and a frame with it is still the window's size.
+  const dark = frameOf(moment({ ...now, lines: linesOf(now, 80) })).at(-1)
+  assert.notEqual(dark, frameOf(moment({ ...now, isDark: false, lines: linesOf(now, 80) })).at(-1))
+  for (const [columns, rows] of [[200, 60], [20, 5], [3, 2], [1, 1]] as const) {
+    const frame = plain(frameOf(moment({ columns, rows, lines: linesOf(now, columns, { limitMs: LIMIT_MS }) })))
+    assert.deepEqual([frame.length, ...new Set(frame.map(row => [...row].length))], [rows, columns])
+  }
+})
+
+test('a picker that opened by itself says at the head why, and that it leaves by itself until a first key', () => {
+  const now = { scene: NAME, fall: 'normal' } as const
+  const why = 'clint: no scene is picked yet.'
+  const limit = `With no key in ${LIMIT_MS / 1000} seconds, it skips by itself.`
+
+  assert.equal(LIMIT_MS, 30_000)
+  assert.deepEqual(linesOf(now, 80, { limitMs: LIMIT_MS }).head, [`${why} Pick one, or press any other key to skip.`, limit])
+  assert.deepEqual(linesOf(now, 80, {}).head, [`${why} Pick one, or press any other key to skip.`])
+  assert.deepEqual(linesOf(now, 60, { limitMs: LIMIT_MS }).head, [why, limit])
+  assert.match(footOf(linesOf(now, 80, {})), /Enter keeps it   other keys skip$/)
+
+  const frame = plain(frameOf(moment({ ms: HINT_MS * 10, lines: linesOf(now, 80, { limitMs: LIMIT_MS }) })))
+  assert.ok(frame[0]?.startsWith(`${why} Pick one, or press any other key to skip. `))
+  assert.ok(frame[1]?.startsWith(`${limit} `))
+})
+
+test('the picker opens on the scene that is kept, shows each scene as the arrows move, and Enter keeps what shows', async () => {
+  const home = folder('picked')
+  mkdirSync(join(home, '.config', 'clint'), { recursive: true })
+  const last = NAMES.at(-1)
+  const count = NAMES.length
+  // Kept beside the scene: whether its words show, and the minutes of `clint idle`.
+  writeFileSync(join(home, '.config', 'clint', 'state.json'), JSON.stringify({ scene: last, fall: 'light', words: 'off', idle: 5 }))
+  const run = start(home, process.execPath, [CLINT, 'pick'])
+  const { terminal, child } = run
+  const foot = () => screen(terminal).at(-1) ?? ''
+
+  await until(() => isPicking(run), 'it opens')
+  assert.ok(foot().startsWith(`\u2190 \u2192 ${last} ${count}/${count}   \u2191 \u2193 light   Enter keeps it `))
+  // Right of the last is the first, and so on through them all.
+  for (const [at, scene] of NAMES.entries()) {
+    const { doing } = SCENES[scene]
+    const wordAt = 16 - 2 - stripRowsOf(scene) - 1
+    child.write(RIGHT)
+    await until(() => foot().startsWith(`\u2190 \u2192 ${scene} ${at + 1}/${count} `), `${scene} is named`)
+    await until(() => screen(terminal).slice(0, wordAt).some(row => !blank(row)), `${scene}: its backdrop`)
+    if (doing.length > 0) {
+      await until(() => screen(terminal)[wordAt]?.startsWith(`* ${doing[0]}\u2026`) === true, `${scene}: its first word`)
+    }
+  }
+  child.write(LEFT)
+  await until(() => foot().includes(` ${NAMES.at(-2)} ${count - 1}/${count} `), 'left is the scene before')
+  child.write(UP + UP + UP)
+  await until(() => foot().includes('\u2191 \u2193 storm'), 'up is thicker, to the end')
+  terminal.resize(90, 30)
+  child.resize(90, 30)
+  await until(() => screen(terminal).at(-1)?.includes('fall: storm   Enter keeps it   other keys quit ') === true, 'the whole line, in a wider window')
+
+  child.write('\r')
+  assert.equal(await run.exit, 0)
+  assert.equal(saidAfter(run), `Scene: ${NAMES.at(-2)}. Fall: storm. ${ELSEWHERE}\r\n`)
+  assert.deepEqual(keptIn(home), { scene: NAMES.at(-2), fall: 'storm', words: 'off', idle: 5 })
+  assert.deepEqual(leftOn(run.raw()), [])
+})
+
+test('however the picker ends, the terminal is as if it had only said its line, and only Enter keeps anything', async () => {
+  const kept = `Scene: ${NAME}. Fall: normal. ${ELSEWHERE}`
+  const PICK = `exec "${process.execPath}" "${CLINT}" pick`
+  const ends: [string, number, string, (run: Run, home: string) => void][] = [
+    ['a letter', 0, 'Nothing changed.', run => run.child.write('q')],
+    ['Escape', 0, 'Nothing changed.', run => run.child.write('\x1b')],
+    ['Ctrl-C', 0, 'Nothing changed.', run => run.child.write('\x03')],
+    ['Enter', 0, kept, run => run.child.write('\r')],
+    ['SIGTERM', 143, '', (_, home) => process.kill(pidOf(home), 'SIGTERM')],
+    ['SIGHUP', 129, '', (_, home) => process.kill(pidOf(home), 'SIGHUP')],
+  ]
+  for (const [how, code, said, end] of ends) {
+    const still = folder(`picking, still: ${how}`)
+    const control = start(still, '/bin/sh', ['-c', around(said === '' ? 'true' : `echo "${said}"`)])
+    await control.exit
+    const home = folder(`picking: ${how}`)
+    const run = start(home, '/bin/sh', ['-c', around(PICK)])
+    await until(() => isPicking(run), `${how}: it opens`)
+    end(run, home)
+    await run.exit
+
+    assert.equal(Number(readFileSync(join(home, 'code'), 'utf8')), code, how)
+    assert.deepEqual(picture(run.terminal), picture(control.terminal), how)
+    assert.equal(readFileSync(join(home, 'settings'), 'utf8'), readFileSync(join(still, 'settings'), 'utf8'), how)
+    assert.deepEqual(leftOn(run.raw()), [], how)
+    if (how === 'Enter') {
+      assert.deepEqual(keptIn(home), { scene: NAME, fall: 'normal' })
+    } else {
+      assert.ok(!existsSync(join(home, '.config')), `${how}: it keeps nothing`)
+    }
+  }
+})
+
+test('a pick that cannot be kept says so once the terminal is back', async () => {
+  const home = folder('unkept')
+  // A file where the folder for what is kept would go.
+  writeFileSync(join(home, '.config'), '')
+  const run = start(home, process.execPath, [CLINT, 'pick'])
+  await until(() => isPicking(run), 'it opens')
+  run.child.write('\r')
+
+  assert.equal(await run.exit, 1)
+  assert.equal(run.terminal.buffer.active.type, 'normal')
+  assert.match(saidAfter(run), /^clint: the scene could not be kept in .*state\.json: /)
+  assert.deepEqual(leftOn(run.raw()), [])
+})
+
+test('with no terminal the picker says so, with a word it does not take how it is used, and it keeps nothing', () => {
+  const home = folder('unpicked')
+  const ran = (...words: string[]) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLINT, 'pick', ...words], { env: envOf(home), encoding: 'utf8' })
+
+    return { status, stdout, stderr }
+  }
+
+  assert.deepEqual(ran(), { status: 1, stdout: '', stderr: 'clint: pick needs a terminal to draw on.\n' })
+  assert.deepEqual(ran(NAME), { status: 2, stdout: '', stderr: 'Usage: clint pick\n' })
+  assert.deepEqual(ran('once', 'more'), { status: 2, stdout: '', stderr: 'Usage: clint pick\n' })
+  // The picker that opens by itself does not open at all, and says nothing.
+  assert.deepEqual(ran('once'), { status: 0, stdout: '', stderr: '' })
+  assert.ok(!existsSync(join(home, '.config')))
+})
+
+test('pick once stays shut, says nothing and keeps nothing where something is kept, CI or CLINT_NO_PICKER is set, or the window is too small', async () => {
+  const ONCE = [CLINT, 'pick', 'once']
+  // With anything kept, a scene or none, it has been picked or declined.
+  const declined = folder('once, declined')
+  mkdirSync(join(declined, '.config', 'clint'), { recursive: true })
+  writeFileSync(join(declined, '.config', 'clint', 'state.json'), JSON.stringify({ scene: 'off', fall: 'normal' }))
+  const shut: [string, Record<string, string>, [number, number]?][] = [
+    [declined, {}],
+    // Any value says it, as the tools that read CI take it.
+    [folder('once, in CI'), { CI: 'true' }],
+    [folder('once, in CI by any word'), { CI: 'no' }],
+    [folder('once, told not to'), { [NO_PICKER]: '1' }],
+    [folder('once, told not to by any word'), { [NO_PICKER]: '0' }],
+    // One column, or one row, under the smallest window.
+    [folder('once, too narrow'), {}, [LEAST.columns - 1, 30]],
+    [folder('once, too short'), {}, [120, LEAST.rows - 1]],
+  ]
+  for (const [home, more, size] of shut) {
+    const run = start(home, process.execPath, ONCE, true, more, size)
+    assert.equal(await run.exit, 0, home)
+    assert.equal(run.raw(), '', home)
+    assert.equal(existsSync(join(home, '.config')), home === declined, home)
+  }
+
+  // The smallest window it opens in holds its lines whole, in their shorter form, and rows of the scene alone.
+  assert.deepEqual(LEAST, { columns: 48, rows: 12 })
+  const small = start(folder('once, smallest'), process.execPath, ONCE, true, {}, [LEAST.columns, LEAST.rows])
+  await until(() => isPicking(small), 'it opens in the smallest window')
+  const [head, limited, ...rest] = screen(small.terminal)
+  assert.ok(head?.startsWith('clint: no scene is picked yet. '))
+  assert.equal(limited?.trimEnd(), `With no key in ${LIMIT_MS / 1000} seconds, it skips by itself.`)
+  assert.equal(rest.at(-1)?.trimEnd(), `\u2190 \u2192 ${NAME} 1/${NAMES.length}   \u2191 \u2193 normal   Enter keeps it`)
+  // Every scene's name fits there, with the longest word for a fall.
+  for (const scene of NAMES) {
+    const foot = footOf(linesOf({ scene, fall: 'normal' }, LEAST.columns, {}))
+    assert.ok(foot.endsWith('Enter keeps it') && foot.length < LEAST.columns, scene)
+  }
+  small.child.write('q')
+  assert.equal(await small.exit, 0)
+
+  // Asked for by its own name, the picker opens whatever the variable says.
+  const asked = start(folder('asked for'), process.execPath, [CLINT, 'pick'], true, { [NO_PICKER]: '1', CI: 'true' })
+  await until(() => isPicking(asked), 'clint pick opens')
+  asked.child.write('q')
+  assert.equal(await asked.exit, 0)
+  assert.equal(saidAfter(asked), 'Nothing changed.\r\n')
+})
+
+test('pick once opens where nothing is kept, and keeps a scene only on Enter', async () => {
+  const ONCE = [CLINT, 'pick', 'once']
+  const why = 'clint: no scene is picked yet.'
+  const limit = `With no key in ${LIMIT_MS / 1000} seconds, it skips by itself.`
+
+  const taken = folder('once, taken')
+  const run = start(taken, process.execPath, ONCE)
+  await until(() => isPicking(run), 'it opens')
+  assert.ok(screen(run.terminal)[0]?.startsWith(`${why} `))
+  assert.ok(screen(run.terminal)[1]?.startsWith(`${limit} `))
+  assert.match(screen(run.terminal).at(-1) ?? '', new RegExp(`${NAME} 1/${NAMES.length} `))
+  // A first key shows that somebody is there: it no longer leaves by itself.
+  run.child.write(RIGHT)
+  await until(() => !screen(run.terminal).join('\n').includes(limit), 'the limit is gone')
+  assert.ok(screen(run.terminal)[0]?.startsWith(`${why} `))
+  run.child.write('\r')
+  assert.equal(await run.exit, 0)
+  assert.equal(saidAfter(run), `Scene: ${NAMES[1]}. Fall: normal.\r\n`)
+  assert.deepEqual(keptIn(taken), { scene: NAMES[1], fall: 'normal' })
+
+  const skipped = folder('once, skipped')
+  const other = start(skipped, process.execPath, ONCE)
+  await until(() => isPicking(other), 'it opens')
+  other.child.write('q')
+  assert.equal(await other.exit, 0)
+  assert.equal(saidAfter(other), '')
+  assert.ok(!existsSync(join(skipped, '.config')), 'a key that skips keeps nothing')
+  assert.deepEqual(leftOn(other.raw()), [])
+})
+
+test('keys typed before the picker could open by itself keep it shut, and with no key at all it leaves by itself', async () => {
+  // Typed while what ran before it was still at work: they were not meant for it.
+  const early = folder('once, typed ahead')
+  const ahead = start(early, process.execPath, [CLINT, 'pick', 'once'])
+  ahead.child.write('\r')
+  assert.equal(await ahead.exit, 0)
+  assert.doesNotMatch(ahead.raw(), /\x1b\[\?1049h/)
+  assert.ok(!existsSync(join(early, '.config')))
+
+  // The limit, with a shorter one than a person is given.
+  const home = folder('once, nobody')
+  const script = join(home, 'offer.ts')
+  writeFileSync(
+    script,
+    `import { offer } from ${JSON.stringify(join(REPO, 'cli/pick.ts'))}
+     const { code, isOpened, end } = await offer(400)
+     process.stdout.write(JSON.stringify({ code, isOpened, end }))`,
+  )
+  const alone = start(home, process.execPath, [script])
+  await until(() => isPicking(alone), 'it opens')
+  assert.match(screen(alone.terminal)[1] ?? '', /^With no key in 0 seconds, it skips by itself\./)
+  assert.equal(await alone.exit, 0)
+  // As a key that is not Enter ends it.
+  assert.equal(saidAfter(alone), '{"code":0,"isOpened":true,"end":"leave"}')
+  assert.deepEqual(leftOn(alone.raw()), [])
+
+  const stays = start(folder('once, somebody'), process.execPath, [script])
+  await until(() => isPicking(stays), 'it opens')
+  stays.child.write(RIGHT)
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  assert.equal(stays.terminal.buffer.active.type, 'alternate')
+  stays.child.write('\r')
+  assert.equal(await stays.exit, 0)
+  assert.equal(saidAfter(stays), '{"code":0,"isOpened":true,"end":"keep"}')
 })

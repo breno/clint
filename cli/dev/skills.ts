@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { WORDS } from '../../adapters/agy/switch.ts'
-import { CHOICES, FALLS, NAMES } from '../../adapters/claude-code/hooks/scenes.ts'
+import { SCENE_WORDS } from '../../adapters/claude-code/hooks/lib/showing.ts'
+import { FALLS, NAMES } from '../../adapters/claude-code/hooks/scenes.ts'
 
 /**
  * Writes the `/clint` of agy and of Grok Build. A slash command is a skill
@@ -42,7 +43,7 @@ const HOSTS = [
   },
   {
     folder: 'adapters/grok/skills',
-    hint: `argument-hint: scene <${CHOICES.join('|')}> [${FALLS.join('|')}], or words <on|off>\n`,
+    hint: `argument-hint: scene <${SCENE_WORDS.join('|')}> [${FALLS.join('|')}], or words <on|off>\n`,
     run:
       'The command is [switch.ts](../../../agy/switch.ts), in the `agy` folder that is\n' +
       "three folders above this file. This file's folder is `${SKILL_DIR}`; where that\n" +

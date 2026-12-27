@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
+import { firstOf, keptPath, showingOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { NAMES } from '../adapters/claude-code/hooks/scenes.ts'
+import { statePath } from './state.ts'
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const CLINT = join(REPO, 'cli', 'clint.ts')
@@ -43,6 +44,32 @@ test('scene keeps what it is told, and says it in one line', () => {
   assert.equal(run(CLINT, config, 'scene', 'XMAS').stdout, 'Scene: xmas. Fall: light.\n')
   assert.equal(run(CLINT, config, 'scene', 'off').stdout, 'Scene: off.\n')
   assert.deepEqual(kept(config), { scene: 'off', fall: 'light' })
+})
+
+test('scene next goes to the scene after the one kept, round the end, and to the first from none', () => {
+  const config = join(scratch, 'next')
+  const said = NAMES.map(() => run(CLINT, config, 'scene', 'next').stdout)
+
+  assert.deepEqual(said, NAMES.map(name => `Scene: ${name}. Fall: normal.\n`))
+  assert.equal(run(CLINT, config, 'scene', 'next').stdout, `Scene: ${SCENE}. Fall: normal.\n`)
+  assert.equal(run(CLINT, config, 'scene', 'off').status, 0)
+  assert.equal(run(CLINT, config, 'scene', 'next', 'heavy').stdout, `Scene: ${SCENE}. Fall: heavy.\n`)
+  assert.deepEqual(kept(config), { scene: SCENE, fall: 'heavy' })
+})
+
+test('the plugins that start with the kept scene look for it where the command keeps it, and read what it wrote', () => {
+  const { XDG_CONFIG_HOME } = process.env
+  assert.equal(keptPath({ XDG_CONFIG_HOME, HOME: homedir() }), statePath())
+  assert.equal(keptPath({ HOME: homedir() }), join(homedir(), '.config', 'clint', 'state.json'))
+
+  const config = join(scratch, 'for the plugins')
+  assert.equal(run(CLINT, config, 'scene', 'swamp', 'light').status, 0)
+  assert.equal(run(CLINT, config, 'idle', '5').status, 0)
+  const path = keptPath({ XDG_CONFIG_HOME: config, HOME: homedir() }) ?? ''
+  assert.deepEqual(firstOf(readFileSync(path, 'utf8')), { scene: 'swamp', fall: 'light' })
+  // No scene is nothing to start with.
+  assert.equal(run(CLINT, config, 'scene', 'off').status, 0)
+  assert.equal(firstOf(readFileSync(path, 'utf8')), undefined)
 })
 
 test('scene with no words says what is showing and how to change it, and changes nothing', () => {

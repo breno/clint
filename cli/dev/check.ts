@@ -97,7 +97,10 @@ function start(isWrapped: boolean, showing: Showing): Run {
   return run
 }
 
-/** Picks the scene as a person does, with the command. */
+/**
+ * Picks the scene as a person does, with the command. That goes for no scene too: `clint scene off`
+ * is what keeps the picker of a first `clint wrap` shut, so that the program is seen alone.
+ */
 function scene({ scene, fall }: Showing): void {
   const { status, stderr } = spawnSync(CLINT, ['scene', scene, fall], { env, encoding: 'utf8' })
   if (status !== 0) {

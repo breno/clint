@@ -23,9 +23,10 @@ const FOCUS_OUT = '\x1b[O'
 /**
  * One run of a program under the wrapper, on the terminal this process has:
  * the program gets a pseudo-terminal of the same size, its output passes
- * through the stage to the real one, and the keys go straight to it.
+ * through the stage to the real one, and the keys go straight to it. `ahead`
+ * is what was typed for it before this was called.
  */
-export async function session(path: string, args: string[]): Promise<number> {
+export async function session(path: string, args: string[], ahead: Buffer = Buffer.alloc(0)): Promise<number> {
   // Node opens its debugger to this machine on SIGUSR1, and a debugger reads every key that passes
   // through here. A listener of clint's own keeps it shut, from before the terminal is asked anything.
   process.on('SIGUSR1', () => {})
@@ -152,8 +153,8 @@ export async function session(path: string, args: string[]): Promise<number> {
   }
   // The answers to the second time of asking may be late as well.
   const typed = withoutLate({ ...(other ?? probed), isDark }, pass, other !== undefined, () => stage.stream.isColorAsked())
-  // What came in during the wait goes first. It may end in an answer cut short.
-  typed(other ? Buffer.concat([probed.typed, other.typed]) : probed.typed)
+  // What came in before and during the wait goes first. It may end in an answer cut short.
+  typed(Buffer.concat([ahead, probed.typed, ...(other ? [other.typed] : [])]))
   stdin.on('data', typed)
   stdin.resume()
 

@@ -15,7 +15,7 @@ Run one command and say what it printed.
 by its full path, followed by no words but the ones in this list:
 
 `scene`, `xmas`, `winter`, `chatsubo`, `inferno`, `swamp`, `construct`,
-`auto`, `off`, `light`, `normal`, `heavy`, `storm`, `words`, `on`
+`next`, `auto`, `off`, `light`, `normal`, `heavy`, `storm`, `words`, `on`
 
 ```
 node <full path to switch.ts> <words from the list>

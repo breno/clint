@@ -10,14 +10,17 @@
 #   2. Fetches the packages `clint wrap` draws with, as their lockfile pins
 #      them and with their install scripts off.
 #   3. Links the `clint` command into ~/.local/bin.
-#   4. Adds the plugin to Claude Code, where that is installed, with Claude
+#   4. The first time, on a terminal, shows the scenes with `clint pick`, to
+#      pick one. Enter keeps the one showing, in ~/.config/clint/state.json.
+#      Any other key skips it, and so do 30 seconds with no key.
+#   5. Adds the plugin to Claude Code, where that is installed, with Claude
 #      Code's own command.
-#   5. Says what is left to do by hand for each other program it finds.
+#   6. Says what is left to do by hand for each other program it finds.
 #
 # It asks for no password, needs no root, and edits no settings file itself. Run
 # as root in somebody else's home, as sudo can have it, it stops at once.
 # CLINT_HOME names another folder for the clone, and CLINT_BIN another for the
-# link.
+# link. CLINT_NO_PICKER set to anything leaves step 4 out, and so does CI.
 
 set -eu
 
@@ -63,13 +66,19 @@ tubes() {
   printf '\033[0m\n'
 }
 
-# The sign comes on, tube by tube, in about a second and a half. It is drawn
-# on a terminal, and not where NO_COLOR asks for none. Nor on one narrower than
-# the sign, where its rows would wrap and could not be drawn over.
+# Whether this is a terminal to draw on: what is said goes to one, and not
+# where NO_COLOR asks for no color. Nor on one narrower than the sign, where its
+# rows would wrap and could not be drawn over. A terminal can be there with
+# nobody at it, as where an agent or a script runs this on one.
+seen() {
+  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ] || return 1
+  size=$( (stty size </dev/tty) 2>/dev/null) || return 1
+  [ "${size#* }" -ge 40 ] 2>/dev/null
+}
+
+# The sign comes on, tube by tube, in about a second and a half.
 sign() {
-  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ] || return 0
-  size=$( (stty size </dev/tty) 2>/dev/null) || return 0
-  [ "${size#* }" -ge 40 ] 2>/dev/null || return 0
+  seen || return 0
   tubes 53 53 53 53 53 23 94
   while read -r c l i n t word open; do
     sleep 0.1 2>/dev/null || :
@@ -113,6 +122,7 @@ main() {
     fail "Node 22.18 or later is needed, and this is $(node --version)."
 
   sign
+  first=
   if [ -d "$home/.git" ]; then
     git -C "$home" pull --quiet --ff-only || fail "$home could not be brought up to date."
   elif [ -e "$home" ]; then
@@ -120,6 +130,7 @@ main() {
   else
     mkdir -p "$(dirname "$home")"
     git clone --quiet --depth 1 "$REPO" "$home" || fail "$REPO could not be cloned."
+    first=1
   fi
   say "clint is in $home"
 
@@ -141,6 +152,14 @@ main() {
     *":$bin:"*) ;;
     *) say "$bin is not on your PATH: add it, or call the command by its full path." ;;
   esac
+
+  # The first time, a person looks through the scenes now, and one key skips it. `clint pick once`
+  # opens only where no scene was ever picked, never where CI or CLINT_NO_PICKER is set, and leaves
+  # by itself where no key comes. Where it does not open, it says nothing and keeps nothing. Its
+  # keys come from the terminal: this script may be what `sh` reads from a pipe.
+  if [ -n "$first" ] && seen; then
+    "$home/cli/bin/clint" pick once </dev/tty || :
+  fi
 
   say ''
   if has claude; then
@@ -170,8 +189,10 @@ main() {
   say 'Any other program: clint wrap <command>'
   say ''
   say 'A session that is already open does not have clint: start your agent again.'
-  say 'Nothing shows until you pick a scene. Where no line above says how: clint scene xmas'
-  say '`clint scene` lists them all.'
+  case $("$home/cli/bin/clint" scene 2>/dev/null) in
+    'Scene: off.'* | '') say 'Nothing shows until you pick a scene. Where no line above says how: clint scene xmas' ;;
+  esac
+  say '`clint pick` shows the scenes one at a time, and `clint scene` lists them all.'
 }
 
 main "$@"

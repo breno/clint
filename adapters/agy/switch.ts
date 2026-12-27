@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { CHOICES, FALLS } from '../claude-code/hooks/scenes.ts'
+import { SCENE_WORDS } from '../claude-code/hooks/lib/showing.ts'
+import { FALLS } from '../claude-code/hooks/scenes.ts'
 
 /**
  * What agy's slash command runs. A plugin has no command of its own in agy:
@@ -9,7 +10,7 @@ import { CHOICES, FALLS } from '../claude-code/hooks/scenes.ts'
  * It turns what was typed into the words `clint` takes, and leaves the
  * switching, and what to say of it, to that command.
  *
- *   node switch.ts [scene] [<a scene's name>|auto|off] [light|normal|heavy|storm]
+ *   node switch.ts [scene] [<a scene's name>|next|auto|off] [light|normal|heavy|storm]
  *   node switch.ts words [on|off]
  */
 
@@ -17,7 +18,7 @@ import { CHOICES, FALLS } from '../claude-code/hooks/scenes.ts'
  * Every word `/clint` takes. The `clint` skills list them, and have the model
  * put no other word into the command it runs.
  */
-export const WORDS: readonly string[] = ['scene', ...CHOICES, ...FALLS, 'words', 'on']
+export const WORDS: readonly string[] = ['scene', ...SCENE_WORDS, ...FALLS, 'words', 'on']
 
 /** The `clint` command line, which keeps the scene for every program that reads it. */
 const CLINT = fileURLToPath(new URL('../../cli/clint.ts', import.meta.url))

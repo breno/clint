@@ -23,17 +23,23 @@ const HELP = `clint: scenes for the terminal.
 
   ${SCENE.replace('Usage: ', '')}
                                   pick the scene and how thick it falls;
-                                  auto goes by the date and the hour;
+                                  auto goes by the date and the hour, and
+                                  next is the scene after the one showing;
                                   with no words, say what is showing
   ${WORDS.replace('Usage: ', '')}            show the scene's words, or leave the program's
                                   own; the scene stays
-  clint wrap <command> [args...]  run a program with the scene falling around it
+  clint wrap <command> [args...]  run a program with the scene falling around it;
+                                  the first time, with no scene ever picked, it
+                                  shows them first: CLINT_NO_PICKER=1 stops that
   clint idle [<minutes>|off]      experimental: after so long with no key and no
                                   output, give the scene the whole screen under
                                   wrap, until a key; with no words, say what is set
   clint play [scene] [${FALLS.join('|')}]
                                   watch a scene alone in the terminal, with no
                                   agent; a key ends it, and what is kept stays
+  clint pick                      look through the scenes one at a time: the
+                                  arrows move, Enter keeps the one showing,
+                                  any other key leaves what is kept
   clint doctor                    what is installed and what the terminal can do,
                                   to read or to paste into a report
   clint version
@@ -164,6 +170,8 @@ async function main(argv: string[]): Promise<number> {
       return idle(rest)
     case 'play':
       return (await import('./play.ts')).play(rest)
+    case 'pick':
+      return (await import('./pick.ts')).pick(rest, keep)
     case 'doctor':
       return (await import('./doctor.ts')).doctor(version())
     default:

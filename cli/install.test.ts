@@ -49,8 +49,11 @@ type Place = {
   /** How the stand-ins were called, a line a call: the folder, then the words. */
   calls: () => string[]
   run: (env?: Record<string, string>) => Run
-  /** The same, on a terminal this many columns wide. With a file named, what it says goes there. */
-  shown: (columns?: number, env?: Record<string, string>, into?: string) => Promise<Shown>
+  /**
+   * The same, on a terminal this many columns wide. With a file named, what it says goes there.
+   * Where the picker opens, `key` is pressed, once.
+   */
+  shown: (columns?: number, env?: Record<string, string>, into?: string, key?: string) => Promise<Shown>
   /** The linked command, run as the person would. */
   clint: (...words: string[]) => Run
 }
@@ -93,7 +96,7 @@ function place(name: string, programs: Record<string, number> = { npm: 0, claude
     link,
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
     run: more => ran('sh', [INSTALLER], more),
-    shown: async (columns = 80, more = {}, into) => {
+    shown: async (columns = 80, more = {}, into, key = 'q') => {
       const words = into === undefined ? [INSTALLER] : ['-c', 'sh "$0" >"$1"', INSTALLER, into]
       const run = new OnTerminal('sh', words, {
         columns,
@@ -101,7 +104,15 @@ function place(name: string, programs: Record<string, number> = { npm: 0, claude
         env: { ...env, TERM: 'xterm-256color', ...more },
         cwd: root,
       })
-      const ended = await run.until(() => run.ending !== undefined, 30_000)
+      let isAnswered = false
+      const ended = await run.until(() => {
+        if (!isAnswered && run.terminal.buffer.active.type === 'alternate' && run.raw.includes('Enter keeps it')) {
+          isAnswered = true
+          run.send(key)
+        }
+
+        return run.ending !== undefined
+      }, 30_000)
       run.kill()
       assert.ok(ended, 'the installer never ended')
       const buffer = run.terminal.buffer.active
@@ -267,6 +278,82 @@ test('on a terminal, the chatsubo sign comes on once, above what the installer s
   ])
   assert.equal(rows.filter(row => row.includes('c l i n t')).length, 2)
   assert.match(rows[3] ?? '', /^clint is in /)
+})
+
+/** The other screen, where the picker draws. */
+const PICKER = /\x1b\[\?1049h/
+const NOTHING_SHOWS = /^Nothing shows until you pick a scene\. Where no line above says how: clint scene/m
+const POINTER = '`clint pick` shows the scenes one at a time, and `clint scene` lists them all.'
+
+test('the first time, on a terminal, the picker opens before the steps for each program, and Enter keeps a scene', async () => {
+  const { home, shown } = place('picked', { npm: 0, claude: 0, opencode: 0 })
+  const { status, rows, raw } = await shown(80, {}, undefined, '\x1b[C\r')
+  const said = rows.map(row => row.trimEnd()).filter(row => row !== '')
+  const at = (line: RegExp) => said.findIndex(row => line.test(row))
+
+  assert.equal(status, 0)
+  assert.match(raw, PICKER)
+  assert.match(raw, /clint: no scene is picked yet\. Pick one, or press any other key to skip\./)
+  // Right, then Enter: the second scene, kept where every program that reads it finds it.
+  assert.deepEqual(JSON.parse(readFileSync(join(home, '.config', 'clint', 'state.json'), 'utf8')), { scene: 'winter', fall: 'normal' })
+  // What it kept is said once the picker is gone, and the steps come after it: they are the last on the screen.
+  assert.ok(at(/^The clint command is /) < at(/^Scene: winter\. Fall: normal\.$/))
+  assert.ok(at(/^Scene: winter\. Fall: normal\.$/) < at(/^Claude Code: the plugin is added/))
+  assert.ok(at(/^Claude Code: the plugin is added/) < at(/^OpenCode: name this folder/))
+  assert.deepEqual(said.slice(-2), ['A session that is already open does not have clint: start your agent again.', POINTER])
+  assert.doesNotMatch(said.join('\n'), NOTHING_SHOWS)
+})
+
+test('any other key skips the picker and keeps nothing, and it does not open when the installer runs again', async () => {
+  const { home, shown } = place('skipped')
+  const first = await shown()
+  const said = first.rows.map(row => row.trimEnd()).filter(row => row !== '')
+
+  assert.equal(first.status, 0)
+  assert.match(first.raw, PICKER)
+  assert.ok(!existsSync(join(home, '.config')))
+  assert.match(said.join('\n'), NOTHING_SHOWS)
+  assert.equal(said.at(-1), POINTER)
+
+  // To update: nothing was picked or declined, and it does not ask again.
+  const again = await shown()
+  assert.equal(again.status, 0)
+  assert.doesNotMatch(again.raw, PICKER)
+  assert.ok(!existsSync(join(home, '.config')))
+})
+
+test('the picker does not open for a pipe, in CI, with CLINT_NO_PICKER, in a small window, or where a scene was picked before', async () => {
+  // Not on a terminal: what it says is read by a program, an agent's or a script's.
+  const piped = place('piped')
+  const { status, stdout } = piped.run()
+  assert.equal(status, 0)
+  assert.doesNotMatch(stdout, /\x1b/)
+  assert.match(stdout, NOTHING_SHOWS)
+
+  // On a terminal, where CI says that nobody is at it, or the person that they do not want it. And
+  // in a window that takes the sign but is a column too narrow for the picker's lines.
+  for (const [name, columns, more] of [
+    ['ci', 80, { CI: 'true' }],
+    ['told not to', 80, { CLINT_NO_PICKER: '1' }],
+    ['narrow', 46, {}],
+  ] as const) {
+    const quiet = place(name)
+    const { status, raw } = await quiet.shown(columns, more)
+    assert.equal(status, 0, name)
+    assert.doesNotMatch(raw, PICKER, name)
+    // Nothing is kept, so a first `clint wrap` on a terminal still asks. The closing lines say what to type.
+    assert.ok(!existsSync(join(quiet.home, '.config')), name)
+    assert.match(raw.replace(/\r/g, ''), NOTHING_SHOWS, name)
+  }
+
+  // A first install of the clone, but not of clint: a scene is kept from before.
+  const before = place('before')
+  mkdirSync(join(before.home, '.config', 'clint'), { recursive: true })
+  writeFileSync(join(before.home, '.config', 'clint', 'state.json'), JSON.stringify({ scene: 'swamp', fall: 'normal' }))
+  const kept = await before.shown()
+  assert.equal(kept.status, 0)
+  assert.doesNotMatch(kept.raw, PICKER)
+  assert.doesNotMatch(kept.rows.join('\n'), NOTHING_SHOWS)
 })
 
 test('the sign is left out where it would not draw well', async () => {

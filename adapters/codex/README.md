@@ -73,6 +73,10 @@ clint scene chatsubo                     pick a scene
 clint wrap codex                         run Codex with it falling around it
 ```
 
+- `clint pick` shows the scenes one at a time, and Enter keeps the one
+  showing. The first `clint wrap`, with no scene ever picked, opens it by
+  itself before Codex starts.
+
 - Whatever follows `clint wrap codex` goes to Codex:
   `clint wrap codex resume --last`.
 - To have it every time, add `alias codex='clint wrap codex'` to your shell's
@@ -84,7 +88,7 @@ clint wrap codex                         run Codex with it falling around it
 
 ```
 clint scene                              what is showing, and how to switch
-clint scene <name|auto|off> [light|normal|heavy|storm]
+clint scene <name|next|auto|off> [light|normal|heavy|storm]
 clint words <on|off>                     the scene's word in the footer, or none
 ```
 
@@ -299,6 +303,7 @@ rest only when there is a terminal to paint on.
   erases before the screen moves, and paints what `adapters/opencode/paint.ts`
   picks from the cells the scenes in `adapters/claude-code/hooks/` make.
 - `play.ts` is `clint play`: it draws a scene alone, with no program under it.
+  `pick.ts` is `clint pick`, which goes through the scenes on the same drawing.
 - `doctor.ts` is `clint doctor`, with the oldest version of each program that
   the main README gives.
 

@@ -90,13 +90,23 @@ reading first. It:
    is there already;
 2. fetches the packages `clint wrap` draws with, as their lockfile pins them;
 3. links the `clint` command into `~/.local/bin`;
-4. adds the plugin to Claude Code, where that is installed;
-5. prints the step left for each other program it finds: the steps under
+4. the first time, on a terminal, shows the scenes for you to pick one, as
+   `clint pick` does: Enter keeps the one showing, and any other key, or 30
+   seconds with no key, skips it;
+5. adds the plugin to Claude Code, where that is installed;
+6. prints the step left for each other program it finds: the steps under
    [Set up your program](#set-up-your-program).
 
 It needs no password and no sudo, and edits no settings file itself. Run it
 again to update. Where `~/.local/bin` is not on your `PATH`, it says so: add
 it, or type `~/.local/bin/clint` for `clint`.
+
+To install without step 4, set `CLINT_NO_PICKER` for the script. `CI=1` does
+the same:
+
+```
+curl -fsSL https://raw.githubusercontent.com/breno/clint/main/install.sh | CLINT_NO_PICKER=1 sh
+```
 
 ### With your coding agent
 
@@ -132,6 +142,16 @@ clint play chatsubo
 
 It shows the backdrop, the strip above a prompt, and the scene's words in turn.
 Any key ends it, and it never changes which scene is showing.
+
+To look through all of them the same way, and keep one:
+
+```
+clint pick
+```
+
+Left and right go through the scenes, and up and down make the fall heavier or
+lighter. Enter keeps the one showing, and any other key leaves things as they
+were.
 
 ![The chatsubo scene: neon rain, and a bar sign above the prompt](docs/chatsubo.svg)
 
@@ -193,7 +213,7 @@ that works.
 4. **Turn it off:** `/clint` again, and `off` in that list
 
 - OpenCode 2 also takes `/clint` typed out, as in `/clint chatsubo`. OpenCode 1
-  has the list only.
+  has the list only, and shows each scene as you move through it.
 - The backdrop falls on the open background, and keeps off the sidebar, the
   prompt and any dialog.
 - The strip sits above the prompt in OpenCode 2, and along the foot of the
@@ -220,8 +240,9 @@ the words. Either works without the other.
    ```
 
 2. **Start it again**, through clint: `clint wrap agy`
-3. **Pick a scene**, at agy's prompt: `!clint scene xmas`. The `!` runs the
-   line in your shell, with no model.
+3. **Pick a scene**, at agy's prompt: `!clint scene xmas`, or
+   `!clint scene next` for the one after. The `!` runs the line in your shell,
+   with no model.
 4. **Turn it off:** `!clint scene off`
 
 - For `/clint` as a slash command, add the plugin:
@@ -250,8 +271,9 @@ line shows the strip and the words. Either works without the other.
    ```
 
 2. **Start it again**, through clint: `clint wrap grok`
-3. **Pick a scene**, at Grok's prompt: `!clint scene xmas`. The `!` runs the
-   line in your shell, with no model.
+3. **Pick a scene**, at Grok's prompt: `!clint scene xmas`, or
+   `!clint scene next` for the one after. The `!` runs the line in your shell,
+   with no model.
 4. **Turn it off:** `!clint scene off`
 
 - For `/clint` as a slash command, add the plugin:
@@ -278,8 +300,9 @@ the words. Either works without the other.
 2. **Start it again**, through clint: `clint wrap codex`. For the footer, type
    `/statusline` there, choose "Choose a status line provider", and pick
    `clint`.
-3. **Pick a scene**, at Codex's prompt: `!clint scene xmas`. The `!` runs the
-   line in your shell, with no model.
+3. **Pick a scene**, at Codex's prompt: `!clint scene xmas`, or
+   `!clint scene next` for the one after. The `!` runs the line in your shell,
+   with no model.
 4. **Turn it off:** `!clint scene off`
 
 - The footer takes the place of the line where Codex shows the model and the
@@ -295,7 +318,8 @@ and there are no words.
 
 1. **Install.** The quick install is all it needs.
 2. **Start it**, through clint: `clint wrap vim`
-3. **Pick a scene**, before you start or in another terminal: `clint scene xmas`
+3. **Pick a scene**, before you start or in another terminal:
+   `clint scene xmas`, or `clint pick` to look through them
 4. **Turn it off:** `clint scene off`
 
 ## Use
@@ -322,6 +346,9 @@ clint words off     no word by the strip; on brings it back
   December to 6 January, else `chatsubo` from 20:00 to 6:00, else `winter`. It
   changes by itself when the time comes. While `auto` is picked, `clint scene`,
   or `/clint` in Claude Code, says the rules and which scene they come to.
+- `next` goes to the scene after the one showing, and from the last to the
+  first: `/clint next`, or `clint scene next`. At a wrapped program's prompt,
+  `!clint scene next` steps through them.
 - The backdrop can fall thinner or thicker: add `light`, `heavy` or `storm`
   after the scene's name, as in `/clint xmas heavy`. `normal` puts it back. A
   storm is several times as thick as `heavy`, and faster:
@@ -339,7 +366,8 @@ clint words off     no word by the strip; on brings it back
 - The scene, how thick it falls and the words setting are kept for the next
   session. Claude Code and OpenCode each keep their own. Every other program
   shares one, in `~/.config/clint/state.json` (under `$XDG_CONFIG_HOME` where
-  that is set).
+  that is set), which `clint pick` and `clint scene` set. Claude Code and
+  OpenCode start with that scene too, until they have kept one of their own.
 - A scene rests while the window is in the background. Under `clint wrap` it
   can only where the program has the terminal report the window's focus, as
   Codex does.
@@ -351,6 +379,11 @@ clint words off     no word by the strip; on brings it back
 
 ### Under `clint wrap`
 
+- The first time, where no scene was ever picked, it shows the scenes before it
+  starts your program, as `clint pick` does. Enter keeps the one showing. Any
+  other key, or 30 seconds with no key, starts the program with no scene, and
+  it says how to pick one later. It asks once. With `CLINT_NO_PICKER=1` or
+  `CI=1` it does not ask.
 - A program running under it shows a change of scene within about a second.
 - A scene costs 1 to 3% of one processor core and 100 to 200 MB of memory on an
   Apple M1, and a little less on an M5 Pro. A storm costs more, the more so the
@@ -414,14 +447,20 @@ through it. That is so for the backdrop in Codex, Antigravity CLI and
 Cursor/Grok Build, and for any other program you wrap. Use the wrapper at your
 own risk: the license gives no warranty.
 
+The first time, where no scene was ever picked, `clint wrap` shows the scenes
+before it starts your program. The keys you press there are clint's own, and
+none of them reaches the program. What you typed before the scenes showed
+still does.
+
 Everything else stays out of that path:
 
 - **Claude Code** draws the scene itself. The plugin hands it what to draw,
   and never sees what you type. Of your settings it looks only for the theme's
-  name.
+  name. Of your files it reads one, clint's own `~/.config/clint/state.json`,
+  as a session starts, until it has kept a scene of its own.
 - **OpenCode** draws it too. There the plugin reads each finished screen to
   find the blank cells, so what is on the screen passes before it, your typing
-  included. It keeps none of it.
+  included. It keeps none of it. It reads the same one file, in the same way.
 - **The status lines** in Antigravity CLI and Cursor/Grok Build are a small
   command that the program runs, and whose output it shows. It never sees
   what you type either.
@@ -445,7 +484,8 @@ small and closed:
   from the source its author gives.
 - **Little reach.** The `clint` command writes one file,
   `~/.config/clint/state.json`, and a log only where `CLINT_DEBUG` names one.
-  In Claude Code and OpenCode the program keeps the scene itself. Node keeps
+  In Claude Code and OpenCode the program keeps the scene itself, and the
+  plugin only reads that file, for the scene to start with. Node keeps
   its compiled copies of clint's own files in `~/.cache/clint`, which clint
   uses only if the folder is yours and nobody else can write to it. clint
   starts the program you wrap, a status line command you ask it to keep, and
@@ -490,8 +530,10 @@ Checked:
   emulated terminal. At the first screen of Codex, Claude Code, Antigravity CLI
   and Cursor/Grok Build, `clint wrap` with no scene matches the program alone,
   cell for cell. With a scene, only blank cells change, none within two cells
-  of text. In OpenCode 1 and 2, the plugin draws the scene on the first screen
-  once it is picked, and nothing before that or with it off.
+  of text. Each check says `clint scene off` first: where no scene was ever
+  picked, the first `clint wrap` shows the scenes before the program. In
+  OpenCode 1 and 2, the plugin draws the scene on the first screen once it is
+  picked, and nothing before that or with it off.
 - **Their newest versions**, once a week, in the same workflow. An issue opens
   by itself when it fails. It sees only what shows without signing in, and the
   fix is still made by hand. The workflow can also be started on the oldest
@@ -511,12 +553,15 @@ Checked:
 
 Not checked:
 
-- The status lines and Codex's footer by eye on a real terminal: they were
-  checked on emulated ones.
+- The picker, the status lines and Codex's footer by eye on a real terminal:
+  they were checked on emulated ones.
 - On macOS, terminals other than Terminal and Ghostty.
 - By eye, what `clint wrap` does around a shell once a window has been dragged
   to a new size: that was changed after the terminals above were seen, and
   checked on an emulated one.
+- In a real session of Claude Code or OpenCode: the scene they take from the
+  `clint` command, the hint they show once, and the list in OpenCode 1 that
+  shows each scene as you move. Only their tests ran.
 - A signed-in Codex, Antigravity CLI or Cursor/Grok Build session: so no slash
   command there has been run through a model, nor `!` at Antigravity CLI's
   prompt.
