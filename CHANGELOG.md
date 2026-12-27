@@ -85,6 +85,10 @@
 - `clint idle`: a paste that is cut off no longer holds the keyboard, typed keys
   that spell a terminal's answer are kept back like any other, and a terminal
   that says it has no second screen is believed.
+- Under `clint wrap`, the cursor no longer ends up a row or a few columns off
+  when a program restores a cursor it saved before a resize or a reset, or
+  while clint could not tell where it was. The scene waits until the program
+  places the cursor again.
 
 ## 1.0.0
 
