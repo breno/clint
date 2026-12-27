@@ -158,6 +158,34 @@ test('a cursor restored after rows have left the screen, or never saved, is nowh
   assert.equal(never.isCursorKnown, false)
 })
 
+test('a cursor saved in a place nobody knows is no better known when it comes back', () => {
+  // Restored with none saved, it is anywhere, and there it is saved. Then it is sent to a place, which is known.
+  const nowhere = '\x1b[u'
+  const ways = {
+    'by itself': `${nowhere}\x1b7\x1b[4;4H\x1b8`,
+    'by its mode': `${nowhere}\x1b[?1048h\x1b[4;4H\x1b[?1048l`,
+    'on the other screen': `${nowhere}\x1b[?1049h\x1b7\x1b[4;4H\x1b8`,
+    'on the way to the other screen': `${nowhere}\x1b[?1049h\x1b[4;4H\x1b[?1049l`,
+  }
+  for (const [what, said] of Object.entries(ways)) {
+    assert.equal(shadowOf(said).isCursorKnown, false, what)
+  }
+  assert.equal(shadowOf(`${nowhere}\x1b[4;4H\x1b7\x1b[H\x1b8`).isCursorKnown, true)
+})
+
+test('nor is one that terminals put in different places, or that a resize may have moved', () => {
+  // A soft reset forgets what was saved, or does not. The way to the other screen, taken on it, saves the cursor again, or does not.
+  assert.equal(shadowOf('\x1b[4;4H\x1b7\x1b[!p\x1b[H\x1b8').isCursorKnown, false)
+  assert.equal(shadowOf('\x1b[4;4H\x1b[?1049h\x1b[2;2H\x1b[?1049h\x1b[?1049l').isCursorKnown, false)
+
+  const resized = shadowOf('\x1b[4;4H\x1b7')
+  resized.resize(12, 6)
+  resized.write(Buffer.from('\x1b[H\x1b[J'))
+  assert.equal(resized.isCursorKnown, true)
+  resized.write(Buffer.from('\x1b8'))
+  assert.equal(resized.isCursorKnown, false)
+})
+
 test('it says when a wrap is owed, or a mode bends where things land', () => {
   const shadow = shadowOf('x'.repeat(20))
   assert.equal(shadow.owesWrap, true)

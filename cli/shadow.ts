@@ -66,9 +66,10 @@ export class Shadow {
   private hasMoved = false
   /**
    * How many times rows left the main screen for the scrollback, and the count
-   * at which the program last saved the cursor on each screen, if it has.
-   * Terminals differ on whether a saved cursor follows its row up as the
-   * screen scrolls, and a cursor the program never saved is nowhere known.
+   * at which the program last saved the cursor on each screen, if it has and
+   * it was known then where that was. Terminals differ on whether a saved
+   * cursor follows its row up as the screen scrolls, and a cursor the program
+   * never saved is nowhere known.
    */
   private gone = 0
   private savedAt: { normal?: number; alt?: number } = {}
@@ -279,6 +280,7 @@ export class Shadow {
   resize(columns: number, rows: number): void {
     this.terminal.resize(columns, rows)
     this.areas = { normal: lost(rows), alt: lost(rows) }
+    this.savedAt = {}
     this.sheetNow = undefined
   }
 
@@ -416,7 +418,11 @@ export class Shadow {
           if (mode === 1048 || mode === 1049) {
             const screen = mode === 1049 && final === 'l' ? 'normal' : this.screen
             if (final === 'h') {
-              this.savedAt[screen] = this.gone
+              this.saved(screen)
+              if (mode === 1049 && this.isAlt) {
+                // Some save this place for the way back, and some keep the one they had.
+                this.savedAt.normal = undefined
+              }
             } else {
               this.restored(screen)
             }
@@ -426,9 +432,15 @@ export class Shadow {
         return false
       })
     }
+    // A soft reset: some forget what was saved, and some do not.
+    parser.registerCsiHandler({ intermediates: '!', final: 'p' }, () => {
+      this.savedAt = {}
+
+      return false
+    })
     const saved = () => {
       atEdge()
-      this.savedAt[this.screen] = this.gone
+      this.saved(this.screen)
 
       return false
     }
@@ -455,9 +467,15 @@ export class Shadow {
     })
   }
 
+  /** The cursor is saved on a screen. In a place not known now, it is no better known when it comes back. */
+  private saved(screen: 'normal' | 'alt'): void {
+    this.savedAt[screen] = this.isCursorKnown ? this.gone : undefined
+  }
+
   /**
    * The program restored the cursor on a screen. Where it lands is known only
-   * if the program saved it there, and no row has left the screen since.
+   * if the program saved it there, in a place that was known, and no row has
+   * left the screen since.
    */
   private restored(screen: 'normal' | 'alt'): void {
     if (this.savedAt[screen] !== this.gone) {

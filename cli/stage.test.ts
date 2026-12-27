@@ -502,6 +502,34 @@ test('a program that restores a cursor it never saved is on its own until it cle
   assert.ok(rig.stage.count > 0)
 })
 
+test('a cursor saved where nobody knows it is, and restored, is left where the terminal has it', () => {
+  // A row has gone since the first was saved, and terminals differ on whether it goes along. Seed 71803 came to this.
+  const lost = '\x1b[3;1H\x1b7\x1b[10;1H\n\x1b8'
+  const rig = new Rig({ before: ['$ before'] })
+  rig.feed(`${lost}\x1b[?1049h\x1b7\x1b[H\x1b[2J\x1b8`)
+  rig.settle()
+  rig.tick()
+
+  assert.equal(picture(rig.real).at(-1), picture(rig.bare).at(-1))
+  assert.equal(rig.stage.count, 0)
+  // Once it is sent to a place, the scene is back.
+  rig.feed('\x1b[H\x1b[2J')
+  rig.settle()
+  assert.ok(rig.stage.count > 0)
+
+  const resized = new Rig({ before: ['long ago '.repeat(9), '$ run'] })
+  resized.feed('hello\x1b7')
+  for (const terminal of [resized.real, resized.bare]) {
+    terminal.resize(20, 10)
+  }
+  resized.stage.resize(20, 10, resized.now)
+  resized.feed('\x1b[H\x1b[J\x1b8')
+  resized.settle()
+  resized.tick()
+  assert.equal(picture(resized.real).at(-1), picture(resized.bare).at(-1))
+  assert.equal(resized.stage.count, 0)
+})
+
 /** A number in [0, 1) from a seed, the same every run. */
 function dice(seed: number): () => number {
   let state = seed
