@@ -82,6 +82,10 @@ function place(name: string, programs: Record<string, number> = { npm: 0, claude
     PATH: `${tools}:/usr/bin:/bin`,
     CLINT_REPO: `file://${REPO}`,
     CLINT_TEST_CALLS: log,
+    // A pull request is checked out at a commit and not on a branch, and git has a long note on cloning that.
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'advice.detachedHead',
+    GIT_CONFIG_VALUE_0: 'false',
   }
   const ran = (command: string, words: string[], more: Record<string, string> = {}): Run => {
     const { status, stdout, stderr } = spawnSync(command, words, { env: { ...env, ...more }, encoding: 'utf8' })
