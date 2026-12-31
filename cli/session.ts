@@ -6,7 +6,7 @@ import pty from '@lydell/node-pty'
 import { FRAME_MS, resolved } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { depthBy } from './ink.ts'
 import { isDarkBy, probe, probeOther, withoutLate } from './probe.ts'
-import { Stage } from './stage.ts'
+import { SIZED_MS, Stage } from './stage.ts'
 import { readIdle, readState, statePath } from './state.ts'
 import { Wake } from './wake.ts'
 import { WRAPPED } from './wrap.ts'
@@ -158,8 +158,12 @@ export async function session(path: string, args: string[], ahead: Buffer = Buff
   stdin.on('data', typed)
   stdin.resume()
 
+  let settled: ReturnType<typeof setTimeout> | undefined
   const resized = () => {
     act(() => stage.resize(stdout.columns, stdout.rows, performance.now()))
+    // With no scene on, no frame comes to write the screen again.
+    clearTimeout(settled)
+    settled = setTimeout(() => act(() => stage.tick(performance.now())), SIZED_MS + FRAME_MS)
     try {
       child.resize(stdout.columns, stdout.rows)
     } catch (error) {
@@ -195,6 +199,7 @@ export async function session(path: string, args: string[], ahead: Buffer = Buff
   const leave = (isCrash: boolean) => {
     clearInterval(frames)
     clearTimeout(release)
+    clearTimeout(settled)
     unwatchFile(statePath(), show)
     stdin.off('data', typed)
     stdout.off('resize', resized)

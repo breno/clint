@@ -596,6 +596,29 @@ test('a scene turned off after a resize leaves nothing of itself, and writes not
   assert.equal(clean.ours(from), '')
 })
 
+test('what a resize took of the scene into the scrollback does not come back once the scene is off', () => {
+  // A terminal brings rows back from there as it grows. Seen in tmux and GNU screen, also with vim open meanwhile.
+  for (const visit of [false, true]) {
+    const rig = new Rig({ columns: 80, rows: 24, before: ['$ before'] })
+    rig.feed(SHELL)
+    rig.settle()
+    for (const [columns, rows] of [[50, 14], [80, 24]] as const) {
+      rig.resize(columns, rows)
+      rig.settle()
+    }
+    rig.stage.show(NOTHING)
+    assert.match(held(rig), /[\u2502\u2575\u2577]/, 'some of it is in the scrollback')
+    for (const [columns, rows] of [[60, 10], [100, 40]] as const) {
+      rig.feed(visit ? `${ALT}menu` : '')
+      rig.resize(columns, rows)
+      rig.settle()
+      rig.feed(visit ? '\x1b[?1049l\x1b[0m' : '')
+      rig.settle()
+      assert.deepEqual(shown(rig), SHOWN.slice(-10), `at ${columns} by ${rows}${visit ? ', behind the other screen' : ''}`)
+    }
+  }
+})
+
 test('what the emulator cannot hold is not lost to a resize: a picture stays, and text of another size goes up', () => {
   const picture = `\x1b[H\x1b[2J$ show\r\n\x1b_Ga=T,f=100;AAAA\x1b\\\r\n\r\n$ `
   for (const visit of ['', `${ALT}\x1b[H\x1b[2Jmenu\x1b[?1049l\x1b[0m`]) {

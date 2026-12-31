@@ -92,7 +92,11 @@ export class Stage {
   private mending: number | undefined
   /** When the window last changed size. */
   private sizedAt = -Infinity
-  /** Paint was on the main screen as the window changed size, and is wherever the terminal moved it. */
+  /**
+   * Paint was on the main screen as the window changed size, and is wherever the
+   * terminal moved it. Some of that is the scrollback, which a larger window
+   * brings back, so from then on every change of size counts, scene or no scene.
+   */
   private isLittered = false
   /** Something failed in here: from then on the program's output only passes through. */
   private isBroken = false
@@ -278,12 +282,15 @@ export class Stage {
   /** A frame is due: paint what changed since the last one, if the terminal is free. */
   tick(now: number): void {
     const { scene, fall } = this.showing
-    if (this.isBroken || scene === 'off' || this.held.length > 0) {
+    if (this.isBroken || this.held.length > 0) {
       return
     }
-    this.quietSince ??= now
     try {
       this.mend(now)
+      if (scene === 'off') {
+        return
+      }
+      this.quietSince ??= now
       if (this.cover || this.takes(now)) {
         this.fill(now)
 
@@ -574,7 +581,7 @@ export class Stage {
       if (this.mending !== undefined) {
         // By a second change of width a terminal may have folded rows, joined them, and brought back others.
         this.mending = columns === shadow.columns ? Math.min(rows, this.mending + Math.max(0, rows - shadow.rows)) : rows
-      } else if (this.showing.scene !== 'off') {
+      } else if (this.showing.scene !== 'off' || this.isLittered) {
         this.mending = shadow.foreignAt(columns, rows)
       }
       shadow.resize(columns, rows)
@@ -605,9 +612,8 @@ export class Stage {
       return
     }
     if (shadow.isKnown || (this.showing.scene === 'off' && !this.isLittered)) {
-      // The program has cleared it meanwhile, or there is no scene any more, nor anything left of it.
+      // The program has cleared it meanwhile, or there is no scene any more, nor was any of it ever moved.
       this.mending = undefined
-      this.isLittered = false
 
       return
     }
@@ -622,7 +628,6 @@ export class Stage {
     const own = `${shadow.repaint(false) ?? ''}${this.placing()}`
     this.painted.clear()
     this.mending = undefined
-    this.isLittered = false
     this.options.write(`\x1b[?2026h${hide}${up}${this.emptying()}${own}${show}\x1b[?2026l`, true)
     shadow.matched()
     this.rest(now)

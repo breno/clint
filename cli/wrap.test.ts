@@ -358,6 +358,13 @@ test('around a program that does not redraw, the scene goes on after a resize, a
   await until(() => dropsOn(under.terminal).count > 3, 'the scene is back')
   assert.deepEqual(screen(under.terminal).slice(0, 3).map(row => row.replace(/[^\w>].*/, '')), ['one', 'two', '>'])
 
+  // With the scene off no frame is due, and the screen is still written again: the terminal may bring back what it moved.
+  show({ scene: 'off', fall: 'heavy' })
+  await until(() => dropsOn(under.terminal).count === 0, 'the scene is gone')
+  const off = under.raw().length
+  under.resize(60, 16)
+  await until(() => under.raw().slice(off).includes('two'), 'the screen is written again with the scene off')
+
   // Alt with a bracket, and a digit, in one piece.
   under.write('\x1b]1')
   await until(() => under.raw().includes('<1b5d31>'), 'the program hears the keys')
