@@ -257,7 +257,8 @@ export async function show({ first, typed, linesOf, probed: known, limitMs }: Sh
   stdout.off('resize', draw)
   stdin.off('data', heard)
   try {
-    stdout.write('\x1b[?25h\x1b[0m\x1b[?1049l')
+    // Cleared before it goes back: a terminal with no other screen, as GNU screen comes, drew it all on its only one.
+    stdout.write('\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1049l')
     stdin.setRawMode(false)
   } catch {
     // The terminal is gone, and there is nothing to put back.

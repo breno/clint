@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `clint play` and `clint pick` no longer leave their last frame on a terminal
+  that has no second screen, as GNU screen comes.
+
 ## 1.1.0
 
 - A fourth fall, `storm`: several times as thick as `heavy`, and faster, as in

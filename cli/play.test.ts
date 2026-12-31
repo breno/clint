@@ -208,6 +208,19 @@ test('however it ends, the terminal is as if it had never run', async () => {
   }
 })
 
+test('on a terminal with no other screen, the last frame does not stay', async () => {
+  const run = start(folder('only one'), '/bin/sh', ['-c', around(PLAY)])
+  for (const final of ['h', 'l']) {
+    run.terminal.parser.registerCsiHandler({ prefix: '?', final }, ([mode]) => mode === 1049)
+  }
+  await until(() => HINT.test(screen(run.terminal).join('\n')), 'it plays')
+  assert.equal(run.terminal.buffer.active.type, 'normal')
+  run.child.write('q')
+  await run.exit
+
+  assert.deepEqual(screen(run.terminal).filter(row => !blank(row)), ['after'])
+})
+
 test('it plays the scene that is showing, moves, follows the window’s size, and changes nothing kept', async () => {
   const home = folder('kept')
   const state = join(home, '.config', 'clint', 'state.json')
