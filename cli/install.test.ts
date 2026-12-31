@@ -20,6 +20,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { Run as OnTerminal } from './dev/screen.ts'
+import { GLANCE_MS } from './pick.ts'
 
 /**
  * The installer, run as a person would run it, in a home folder of its own.
@@ -109,10 +110,15 @@ function place(name: string, programs: Record<string, number> = { npm: 0, claude
         cwd: root,
       })
       let isAnswered = false
+      let openedAt: number | undefined
       const ended = await run.until(() => {
         if (!isAnswered && run.terminal.buffer.active.type === 'alternate' && /Enter\S* keeps it/.test(run.raw)) {
-          isAnswered = true
-          run.send(key)
+          // As a person does, who has to see it first: a key that comes sooner is not for the picker.
+          openedAt ??= performance.now()
+          if (performance.now() > openedAt + GLANCE_MS + 200) {
+            isAnswered = true
+            run.send(key)
+          }
         }
 
         return run.ending !== undefined

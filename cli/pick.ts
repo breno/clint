@@ -34,6 +34,8 @@ const PROBE_MS = 1000
  * nobody at it: an agent or a script that runs commands on one. With no key, it leaves.
  */
 export const LIMIT_MS = 30_000
+/** How soon after the picker shows a key was surely meant for something else: nobody reads it and answers in less. */
+export const GLANCE_MS = 300
 /** Set to anything, this keeps the picker from opening by itself. `clint pick` opens all the same. */
 export const NO_PICKER = 'CLINT_NO_PICKER'
 /**
@@ -129,13 +131,17 @@ export function linesOf(
 /**
  * Opens the picker on what is kept, or on the first scene. Resolves to the exit code, what showed
  * last, and how it ended. Where it opens by itself, `offered` is what the terminal said of itself
- * and how long it waits for a first key.
+ * and how long it waits for a first key. Keys that come within `unseenMs` were typed before it could be seen: they
+ * end it, and are handed back as `ahead`.
  */
-async function picker(offered?: { probed: Probed; limitMs: number }): Promise<{ code: number; now: Playing; end?: End }> {
+async function picker(
+  offered?: { probed: Probed; limitMs: number; unseenMs: number },
+): Promise<{ code: number; now: Playing; end?: End; ahead?: Buffer }> {
   const kept = readState()
   const due = resolved(kept, new Date()).scene
   let last: { now: Playing; end?: End } = { now: { scene: isSceneName(due) ? due : FIRST, fall: kept.fall } }
   let isTimed = true
+  let ahead: Buffer | undefined
   const code = await show({
     first: last.now,
     typed: keys => {
@@ -146,9 +152,12 @@ async function picker(offered?: { probed: Probed; limitMs: number }): Promise<{ 
     },
     linesOf: (now, window) => linesOf(now, window, offered && (isTimed ? { limitMs: offered.limitMs } : {})),
     ...offered,
+    early: keys => {
+      ahead = ahead ? Buffer.concat([ahead, keys]) : keys
+    },
   })
 
-  return { code, ...last }
+  return { code, ...last, ...(ahead ? { ahead } : {}) }
 }
 
 /**
@@ -157,9 +166,9 @@ async function picker(offered?: { probed: Probed; limitMs: number }): Promise<{ 
  * `CLINT_NO_PICKER` is set to anything. It resolves to how it ended. With no key in `LIMIT_MS`,
  * that is as any key but Enter ends it.
  *
- * Keys typed before it could show were meant for what comes next. It then does not open, and hands
- * them back as `ahead`. `isOpened` says whether it showed at all. Where it did not, nothing was
- * said and nothing is to be kept, so that a person at a later terminal is still asked.
+ * Keys typed before it could be seen were meant for what comes next. It then does not open, or
+ * closes at once, and hands them back as `ahead`. `isOpened` says whether anybody could have seen
+ * it. Where nobody could, nothing is to be kept, so that a person at a later terminal is still asked.
  *
  * None of this shows that a person is there, only that a terminal is and nothing says otherwise.
  */
@@ -176,13 +185,19 @@ export async function offer(
   // As where it draws: made now, since making this stream blocks once the terminal is gone.
   void process.stderr
   stdin.setRawMode(true)
+  const askedAt = performance.now()
   const probed = await probe(stdin, stdout, PROBE_MS)
+  // There and back once more is how long a key may still be on its way that was typed before the picker came.
+  const unseenMs = performance.now() - askedAt + GLANCE_MS
   if (probed.typed.length > 0) {
     stdin.setRawMode(false)
 
     return { ...unopened, ahead: probed.typed }
   }
-  const { code, now, end } = await picker({ probed, limitMs })
+  const { code, now, end, ahead } = await picker({ probed, limitMs, unseenMs })
+  if (ahead && code === 0) {
+    return { ...unopened, ahead }
+  }
 
   // The limit ends it with no key, and that is as a key that skips.
   return { code, isOpened: true, ahead: unopened.ahead, now, ...(code === 0 ? { end: end ?? 'leave' } : {}) }

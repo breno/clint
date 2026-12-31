@@ -166,13 +166,16 @@ export type Show = {
   probed?: Probed
   /** With no key in this long, it ends by itself. A first key takes the limit away. */
   limitMs?: number
+  /** A key that comes sooner than this was typed before the first frame could be seen. It ends this, and goes to `early`. */
+  unseenMs?: number
+  early?: (keys: Buffer) => void
 }
 
 /**
  * Shows a scene on the terminal's other screen until a key or a signal ends it, and leaves the
  * terminal as it was. Returns the exit code: 0 for a key, and for the limit.
  */
-export async function show({ first, typed, linesOf, probed: known, limitMs }: Show): Promise<number> {
+export async function show({ first, typed, linesOf, probed: known, limitMs, unseenMs = 0, early }: Show): Promise<number> {
   const { env, stdin, stdout } = process
   const { promise: ending, resolve: end } = Promise.withResolvers<number>()
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const
@@ -222,12 +225,19 @@ export async function show({ first, typed, linesOf, probed: known, limitMs }: Sh
   }
   const limit = limitMs === undefined ? undefined : setTimeout(() => end(0), limitMs)
   let isOver = false
+  const seenAt = performance.now() + unseenMs
   const heard = withoutLate(probed, bytes => {
     // A key that was held for a moment, as the start of an answer, may come after the end.
     if (isOver) {
       return
     }
     clearTimeout(limit)
+    if (performance.now() < seenAt) {
+      early?.(bytes)
+      end(0)
+
+      return
+    }
     const next = typed(bytes.toString('latin1'), now)
     if (next === undefined) {
       end(0)

@@ -10,6 +10,7 @@ import type { Terminal } from '@xterm/headless'
 
 import type { Kept } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { NAMES } from '../adapters/claude-code/hooks/scenes.ts'
+import { GLANCE_MS } from './pick.ts'
 import { apart, picture, screen, startingAt, terminalOf, type } from './rig.ts'
 import { writeState } from './state.ts'
 import { QUIET_MS } from './wake.ts'
@@ -624,6 +625,27 @@ test('a terminal with no second screen keeps its only one', async () => {
   }
 })
 
+test('in GNU screen, which has one screen, what a program leaves on it stays whole', async () => {
+  writeState({ scene: 'chatsubo', fall: 'heavy' }, SOON)
+  const text = Array.from({ length: 8 }, (_, row) => `line ${row}\r\n`).join('')
+  const under = wrapped(teller(`one\r\n\x1b[?1049h\x1b[2J\x1b[H${text}\x1b[16;1H\x1b[?1049l`), 60, 16, true, { STY: '1.test' })
+  for (const final of ['h', 'l']) {
+    under.terminal.parser.registerCsiHandler({ prefix: '?', final }, ([mode]) => mode === 1049)
+  }
+  await until(() => under.raw().includes('ready'), 'the program starts')
+  await until(() => dropsOn(under.terminal).count > 5, 'the scene falls')
+  for (let look = 0; look < 10; look++) {
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const rows = screen(under.terminal)
+    for (let row = 0; row < 8; row++) {
+      assert.ok(rows[row]?.startsWith(`line ${row}`), JSON.stringify(rows[row]))
+    }
+  }
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.doesNotMatch(everything(under.terminal), DROPS)
+})
+
 /**
  * The first run: a place where nothing is kept, so no scene was ever picked or declined, and
  * nothing says that no person is there. Every run above has something kept before it starts.
@@ -635,6 +657,8 @@ const keptIn = (place: { XDG_CONFIG_HOME: string }): unknown =>
   JSON.parse(readFileSync(join(place.XDG_CONFIG_HOME, 'clint', 'state.json'), 'utf8'))
 const isOffered = (run: Run): boolean =>
   run.terminal.buffer.active.type === 'alternate' && /no scene is picked yet/.test(screen(run.terminal).join('\n'))
+/** The time it takes a person to see the picker: a key that comes sooner is not for it. */
+const seen = () => new Promise(resolve => setTimeout(resolve, GLANCE_MS + 200))
 /** What reached a `teller`, in hex. */
 const heardBy = (run: Run): string => [...run.raw().matchAll(/<(\w+)>/g)].map(([, hex]) => hex).join('')
 
@@ -643,6 +667,7 @@ test('the first time, with nothing kept, the picker opens before the program: En
   const under = wrapped(teller('\x1b[2J\x1b[H'), 80, 16, true, place)
 
   await until(() => isOffered(under), 'the picker opens')
+  await seen()
   assert.doesNotMatch(under.raw(), /ready/)
   assert.match(screen(under.terminal)[0] ?? '', /^clint: no scene is picked yet\. Pick one, or press any other key to skip\. /)
   assert.match(screen(under.terminal).at(-1) ?? '', /Enter keeps it   other keys skip /)
@@ -666,6 +691,7 @@ test('any other key there starts the program with no scene, which is kept, and t
   const under = wrapped(teller(''), 80, 16, true, place)
 
   await until(() => isOffered(under), 'the picker opens')
+  await seen()
   under.write('n')
   await until(() => under.raw().includes('ready'), 'the program starts')
   assert.deepEqual(keptIn(place), { scene: 'off', fall: 'normal' })
@@ -695,6 +721,19 @@ test('keys typed before the picker could open are the program’s: it stays shut
   under.write('q')
   assert.equal(await under.exit, 0)
   assert.doesNotMatch(under.raw(), /\x1b\[\?1049h/)
+  assert.ok(!existsSync(place.XDG_CONFIG_HOME), 'nothing is kept')
+})
+
+test('so are keys typed as the picker opens, before it could be seen: it closes, and nothing is kept', async () => {
+  const place = first('first, on their way')
+  const under = wrapped(teller(''), 80, 16, true, place)
+  await until(() => under.raw().includes('\x1b[?1049h'), 'the picker opens')
+  under.write('ab')
+
+  await until(() => heardBy(under) === '6162', 'the program hears them')
+  under.write('q')
+  assert.equal(await under.exit, 0)
+  assert.doesNotMatch(under.raw(), /no scene was picked/)
   assert.ok(!existsSync(place.XDG_CONFIG_HOME), 'nothing is kept')
 })
 

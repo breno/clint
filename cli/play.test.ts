@@ -12,7 +12,7 @@ import type { Terminal } from '@xterm/headless'
 import { stripRowsOf } from '../adapters/claude-code/hooks/lib/showing.ts'
 import { NAMES, SCENES } from '../adapters/claude-code/hooks/scenes.ts'
 import { leftOn } from './dev/screen.ts'
-import { BOXED, LEAST, LIMIT_MS, NO_PICKER, keyed, linesOf } from './pick.ts'
+import { BOXED, GLANCE_MS, LEAST, LIMIT_MS, NO_PICKER, keyed, linesOf } from './pick.ts'
 import { HINT_MS, WORD_MS, frameOf } from './play.ts'
 import type { Lines, Moment } from './play.ts'
 import { picture, screen, terminalOf, type } from './rig.ts'
@@ -36,6 +36,8 @@ after(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
+/** The time it takes a person to see the picker: a key that comes sooner is not for it. */
+const seen = () => new Promise(resolve => setTimeout(resolve, GLANCE_MS + 200))
 const moment = (more: Partial<Moment> = {}): Moment => ({
   scene: NAME,
   fall: 'heavy',
@@ -568,6 +570,7 @@ test('pick once opens where nothing is kept, and keeps a scene only on Enter', a
   const taken = folder('once, taken')
   const run = start(taken, process.execPath, ONCE)
   await until(() => isPicking(run), 'it opens')
+  await seen()
   assert.ok(screen(run.terminal)[0]?.startsWith(`${why} `))
   assert.ok(screen(run.terminal)[1]?.startsWith(`${limit} `))
   assert.match(screen(run.terminal).at(-1) ?? '', new RegExp(`${NAME} 1/${NAMES.length} `))
@@ -583,6 +586,7 @@ test('pick once opens where nothing is kept, and keeps a scene only on Enter', a
   const skipped = folder('once, skipped')
   const other = start(skipped, process.execPath, ONCE)
   await until(() => isPicking(other), 'it opens')
+  await seen()
   other.child.write('q')
   assert.equal(await other.exit, 0)
   assert.equal(saidAfter(other), '')
@@ -605,23 +609,34 @@ test('keys typed before the picker could open by itself keep it shut, and with n
   writeFileSync(
     script,
     `import { offer } from ${JSON.stringify(join(REPO, 'cli/pick.ts'))}
-     const { code, isOpened, end } = await offer(400)
-     process.stdout.write(JSON.stringify({ code, isOpened, end }))`,
+     const { code, isOpened, end, ahead } = await offer(1500)
+     process.stdout.write(JSON.stringify({ code, isOpened, end, ahead: String(ahead) }))`,
   )
   const alone = start(home, process.execPath, [script])
   await until(() => isPicking(alone), 'it opens')
-  assert.match(screen(alone.terminal)[1] ?? '', /^With no key in 0 seconds, it skips by itself\./)
+  assert.match(screen(alone.terminal)[1] ?? '', /^With no key in 2 seconds, it skips by itself\./)
   assert.equal(await alone.exit, 0)
   // As a key that is not Enter ends it.
-  assert.equal(saidAfter(alone), '{"code":0,"isOpened":true,"end":"leave"}')
+  assert.equal(saidAfter(alone), '{"code":0,"isOpened":true,"end":"leave","ahead":""}')
   assert.deepEqual(leftOn(alone.raw()), [])
 
   const stays = start(folder('once, somebody'), process.execPath, [script])
   await until(() => isPicking(stays), 'it opens')
+  await seen()
   stays.child.write(RIGHT)
-  await new Promise(resolve => setTimeout(resolve, 1000))
+  await new Promise(resolve => setTimeout(resolve, 2000))
   assert.equal(stays.terminal.buffer.active.type, 'alternate')
   stays.child.write('\r')
   assert.equal(await stays.exit, 0)
-  assert.equal(saidAfter(stays), '{"code":0,"isOpened":true,"end":"keep"}')
+  assert.equal(saidAfter(stays), '{"code":0,"isOpened":true,"end":"keep","ahead":""}')
+
+  // On its way before the picker could be seen: that was for something else, Enter as much as any other.
+  for (const key of ['\r', 'f']) {
+    const late = start(folder(`once, on its way ${key === 'f'}`), process.execPath, [script])
+    await until(() => late.raw().includes('\x1b[?1049h'), 'it opens')
+    late.child.write(key)
+    assert.equal(await late.exit, 0)
+    assert.equal(saidAfter(late), JSON.stringify({ code: 0, isOpened: false, ahead: key }))
+    assert.deepEqual(leftOn(late.raw()), [])
+  }
 })
