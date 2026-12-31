@@ -26,6 +26,8 @@ export type RigOptions = {
   depth?: Depth
   /** Whether the terminal was seen to have a second screen; it was, where nothing is said. */
   hasOther?: boolean
+  /** The terminal has one screen, and takes no notice of a program that goes to the other. */
+  isOnly?: boolean
   isFar?: boolean
 }
 
@@ -183,6 +185,11 @@ export class Rig {
     const { columns = 40, rows = 10, before = [] } = options
     this.real = terminalOf(columns, rows)
     this.bare = terminalOf(columns, rows)
+    for (const terminal of options.isOnly ? [this.real, this.bare] : []) {
+      for (const final of ['h', 'l']) {
+        terminal.parser.registerCsiHandler({ prefix: '?', final }, ([mode]) => mode === 47 || mode === 1047 || mode === 1049)
+      }
+    }
     for (const row of before) {
       type(this.real, `${row}\r\n`)
       type(this.bare, `${row}\r\n`)
@@ -194,7 +201,8 @@ export class Rig {
       at: options.isBlind ? undefined : { row: cursorY, column: cursorX },
       isDark: true,
       depth: options.depth ?? 'true',
-      hasOther: options.hasOther ?? true,
+      hasOther: options.hasOther ?? !options.isOnly,
+      isOnly: options.isOnly,
       isFar: options.isFar ?? false,
       write: (bytes, isOurs) => {
         const text = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('latin1')

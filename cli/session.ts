@@ -39,8 +39,10 @@ export async function session(path: string, args: string[], ahead: Buffer = Buff
   // bytes must arrive as they are, so that goes too; leaving raw mode brings it back.
   spawnSync('stty', ['-opost'], { stdio: ['inherit', 'ignore', 'ignore'] })
   const probed = await probe(stdin, stdout, PROBE_MS)
-  // Asked only where the scene may take the whole screen, and only by a terminal that answers.
-  const other = readIdle() > 0 && probed.at ? await probeOther(stdin, stdout, PROBE_MS, probed.at) : undefined
+  // Asked only where the scene may take the whole screen or the terminal may be GNU screen, which comes with
+  // one screen, and only of a terminal that answers.
+  const mayBeOnly = Boolean(process.env.STY) || /^screen/.test(process.env.TERM ?? '')
+  const other = (readIdle() > 0 || mayBeOnly) && probed.at ? await probeOther(stdin, stdout, PROBE_MS, probed.at) : undefined
   // The color may have come during the second wait.
   const isDark = probed.isDark ?? other?.isDark
 
@@ -52,6 +54,7 @@ export async function session(path: string, args: string[], ahead: Buffer = Buff
     isDark: isDarkBy(process.env, isDark),
     depth: depthBy(process.env),
     hasOther: other?.hasOther,
+    isOnly: other?.isOnly,
     isFar: Boolean(process.env.SSH_CONNECTION),
     write: bytes => written.push(bytes),
   })

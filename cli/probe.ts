@@ -221,13 +221,17 @@ export async function probeOther(
   output: WriteStream,
   ms: number,
   at: { row: number; column: number },
-): Promise<Probed & { hasOther: boolean }> {
+): Promise<Probed & { hasOther: boolean; isOnly: boolean }> {
   const probed = await probe(input, output, ms, THERE_AND_BACK)
-  const isInCorner = at.row === output.rows - 1 && at.column === output.columns - 1
+  const isCorner = ({ row, column }: { row: number; column: number }) => row === output.rows - 1 && column === output.columns - 1
+  const isInCorner = isCorner(at)
   const hasOther = !isInCorner && probed.wasThere !== false && probed.at?.row === at.row && probed.at.column === at.column
   if (!hasOther) {
     output.write(`\x1b[${at.row + 1};${at.column + 1}H`)
   }
 
-  return { ...probed, hasOther }
+  // A terminal that did not even bring the cursor back took no notice of the two switches.
+  const isOnly = !isInCorner && probed.wasThere !== true && probed.at !== undefined && isCorner(probed.at)
+
+  return { ...probed, hasOther, isOnly }
 }

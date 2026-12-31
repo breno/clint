@@ -311,3 +311,25 @@ test('after any number of resizes it still has every row of the window, and each
     }
   }
 })
+
+test('of the rows a larger window brings back, only those sure to be here too are not counted as foreign', () => {
+  const lines = (count: number) => Array.from({ length: count }, (_, row) => `line ${row}\r\n`).join('')
+  const grown = (said: string, sizes: number[] = [20]) => {
+    const shadow = new Shadow(40, 12, { row: 0, column: 0 })
+    shadow.write(Buffer.from(said))
+    let foreign: number | undefined
+
+    return sizes.map(rows => (foreign = shadow.resize(40, rows, foreign)))
+  }
+  assert.deepEqual(grown(lines(30)), [0])
+  assert.deepEqual(grown(lines(14)), [5], 'three rows are here')
+  // tmux and GNU screen keep a row that leaves any region, and GNU screen the screen when it is erased from the top.
+  assert.deepEqual(grown(`${lines(30)}\x1b[2;12r\x1b[12;1H${'\n'.repeat(5)}\x1b[r\x1b[12;1H`), [8])
+  assert.deepEqual(grown(`${lines(30)}\x1b[1;5r\x1b[5;1H${'\n'.repeat(5)}\x1b[r\x1b[12;1H`), [8])
+  for (const clear of ['\x1b[H\x1b[J', '\x1b[H\x1b[2J', '\x1b[3J']) {
+    assert.deepEqual(grown(`${lines(30)}${clear}\x1b[12;1H`), [8], JSON.stringify(clear))
+  }
+  assert.deepEqual(grown(`${lines(30)}\x1b[3S\x1b[12;1H`), [8])
+  // With rows of its own scrollback on its screen, what goes up next in the terminal is not what goes up here.
+  assert.deepEqual(grown('hello\r\n', [20, 10, 16]), [8, 8, 14])
+})

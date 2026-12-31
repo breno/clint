@@ -23,6 +23,8 @@ export type StageOptions = {
   depth: Depth
   /** The terminal was seen to have a second screen, and to come back from it as it was. */
   hasOther?: boolean
+  /** The terminal was seen to have no second screen, and to take no notice of a program that goes there. */
+  isOnly?: boolean
   /** The terminal is at the far end of a network: it may have a new size for a while before this hears of it. */
   isFar?: boolean
   /** Writes to the terminal. `isOurs` is false for the program's own bytes, which go as they came. */
@@ -58,7 +60,7 @@ export const STILL_MS = 5 * 60_000
  * one of them could not be written just as it was, the screen is not taken.
  */
 export class Stage {
-  readonly stream = new Stream()
+  readonly stream: Stream
   readonly shadow: Shadow
   private readonly options: StageOptions
   private showing: Showing = NOTHING
@@ -93,9 +95,10 @@ export class Stage {
   /** When the window last changed size. */
   private sizedAt = -Infinity
   /**
-   * Paint was on the main screen as the window changed size, and is wherever the
-   * terminal moved it. Some of that is the scrollback, which a larger window
-   * brings back, so from then on every change of size counts, scene or no scene.
+   * Paint has been on the main screen. A change of size may have taken some of it
+   * to the scrollback, which a larger window brings back. And cells it was wiped
+   * from still count as text to tmux, which folds a row by them. So from then on
+   * the screen is written again after every change of size, scene or no scene.
    */
   private isLittered = false
   /** Something failed in here: from then on the program's output only passes through. */
@@ -105,7 +108,8 @@ export class Stage {
 
   constructor(options: StageOptions) {
     this.options = options
-    this.shadow = new Shadow(options.columns, options.rows, options.at)
+    this.stream = new Stream(options.isOnly)
+    this.shadow = new Shadow(options.columns, options.rows, options.at, options.isOnly)
   }
 
   /** When held output must be let go, if any is held. */
@@ -324,6 +328,7 @@ export class Stage {
       this.aim()
       this.draw(this.strokes(next))
       this.painted = next
+      this.isLittered ||= next.size > 0 && !this.shadow.isAlt
       this.isUnsure = false
     } catch (error) {
       this.fail(new Uint8Array(), error)
@@ -354,7 +359,7 @@ export class Stage {
     if (!this.isFree(now) || !stream.isCursorSure || stream.isLost || stream.isAlt !== shadow.isAlt) {
       return false
     }
-    const isOther = !shadow.isAlt
+    const isOther = !shadow.isAlt && !stream.isAway
     const back = isOther ? this.returning() : this.repainting()
     if (back === undefined) {
       return false
@@ -570,7 +575,6 @@ export class Stage {
    * first, at the size it has now.
    */
   resize(columns: number, rows: number, now: number): void {
-    this.isLittered ||= this.painted.size > 0 && !this.cover && !this.shadow.isAlt
     this.painted.clear()
     if (this.held.length > 0) {
       this.pass(now)
@@ -578,13 +582,10 @@ export class Stage {
     this.quietSince = undefined
     try {
       const { shadow } = this
-      if (this.mending !== undefined) {
-        // By a second change of width a terminal may have folded rows, joined them, and brought back others.
-        this.mending = columns === shadow.columns ? Math.min(rows, this.mending + Math.max(0, rows - shadow.rows)) : rows
-      } else if (this.showing.scene !== 'off' || this.isLittered) {
-        this.mending = shadow.foreignAt(columns, rows)
+      const foreign = shadow.resize(columns, rows, this.mending)
+      if (this.mending !== undefined || this.showing.scene !== 'off' || this.isLittered) {
+        this.mending = foreign
       }
-      shadow.resize(columns, rows)
       this.sizedAt = now
       if (this.cover) {
         const { isOther } = this.cover
@@ -624,12 +625,13 @@ export class Stage {
     // What the emulator cannot hold, or not surely in its place, goes up with the rest.
     // So does all of it where the terminal may have grown meanwhile, and brought rows back. Its last row is then further down.
     const isAll = stream.hasStrange || this.options.isFar
-    const up = `\x1b[0m\x1b[r\x1b[9999;1H${'\n'.repeat(isAll ? shadow.rows : mending)}`
+    const count = isAll ? shadow.rows : mending
+    const up = `\x1b[0m\x1b[r\x1b[9999;1H${'\n'.repeat(count)}`
     const own = `${shadow.repaint(false) ?? ''}${this.placing()}`
     this.painted.clear()
     this.mending = undefined
     this.options.write(`\x1b[?2026h${hide}${up}${this.emptying()}${own}${show}\x1b[?2026l`, true)
-    shadow.matched()
+    shadow.matched(count > 0)
     this.rest(now)
   }
 

@@ -581,12 +581,11 @@ test('a scene turned off after a resize leaves nothing of itself, and writes not
   littered.stage.show(NOTHING)
   assert.deepEqual(shown(littered), SHOWN)
 
-  // Behind the other screen there were none.
+  // On the main screen there never were any.
   const clean = new Rig({ columns: 60, rows: 20 })
-  clean.feed(SHELL)
+  clean.feed(`${SHELL}${ALT}menu`)
   clean.settle()
-  clean.feed(`${ALT}menu`)
-  clean.settle()
+  assert.ok(clean.stage.count > 0)
   clean.resize(50, 18)
   clean.stage.show(NOTHING)
   const from = clean.written.length
@@ -608,14 +607,158 @@ test('what a resize took of the scene into the scrollback does not come back onc
     }
     rig.stage.show(NOTHING)
     assert.match(held(rig), /[\u2502\u2575\u2577]/, 'some of it is in the scrollback')
-    for (const [columns, rows] of [[60, 10], [100, 40]] as const) {
+    for (const [columns, rows, lines] of [[60, 10, 10], [100, 40, SHOWN.length]] as const) {
       rig.feed(visit ? `${ALT}menu` : '')
       rig.resize(columns, rows)
       rig.settle()
       rig.feed(visit ? '\x1b[?1049l\x1b[0m' : '')
       rig.settle()
-      assert.deepEqual(shown(rig), SHOWN.slice(-10), `at ${columns} by ${rows}${visit ? ', behind the other screen' : ''}`)
+      assert.deepEqual(shown(rig), SHOWN.slice(-lines), `at ${columns} by ${rows}${visit ? ', behind the other screen' : ''}`)
     }
+  }
+})
+
+test('lines a shorter window has no room for come back as it grows, and none is lost', () => {
+  const lines = Array.from({ length: 60 }, (_, row) => `line ${row}.`)
+  for (const isShown of [true, false]) {
+    for (const between of ['', 'later 1.\r\nlater 2.\r\n$ ']) {
+      const rig = new Rig({ columns: 80, rows: 24, before: ['$ before'] })
+      rig.feed(`${lines.join('\r\n')}\r\n$ `)
+      rig.settle()
+      rig.stage.show(isShown ? { scene: 'chatsubo', fall: 'heavy' } : NOTHING)
+      rig.settle()
+      let isNarrowed = false
+      for (const [columns, rows] of [[80, 9], [80, 24], [80, 12], [80, 40], [80, 24], [60, 9], [60, 24], [80, 30]] as const) {
+        isNarrowed ||= columns < 80
+        rig.resize(columns, rows)
+        rig.settle()
+        rig.feed(between)
+        rig.settle()
+        rig.stage.clear()
+        assert.deepEqual(screen(rig.real), screen(rig.bare), `at ${columns} by ${rows}`)
+        for (const line of lines) {
+          // A terminal that gets narrower folds what falls at the edge into rows of its own, and a line may then be there twice.
+          const count = held(rig).split('\n').filter(row => row.startsWith(line)).length
+          assert.ok(isNarrowed ? count >= 1 : count === 1, `${line} is there ${count} times at ${columns} by ${rows}`)
+        }
+      }
+    }
+  }
+})
+
+test('a program that empties the scrollback takes what a larger window would bring back, and the scene goes on right', () => {
+  const rig = new Rig({ columns: 60, rows: 12 })
+  rig.feed(`${Array.from({ length: 30 }, (_, row) => `line ${row}\r\n`).join('')}\x1b[3J\x1b[H\x1b[2Jtop\r\n$ `)
+  rig.settle()
+  assert.ok(rig.stage.count > 5)
+  // The first row to leave the screen after that takes nothing of the scene along.
+  rig.feed(`\x1b[12;1H${'\n'.repeat(3)}$ `)
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+  rig.settle()
+  rig.resize(60, 20)
+  rig.settle()
+  rig.stage.clear()
+  assert.deepEqual(screen(rig.real), screen(rig.bare))
+})
+
+test('a window dragged smaller and back, step by step, keeps what was there before the program', () => {
+  const before = Array.from({ length: 40 }, (_, row) => `before ${row}.`)
+  for (const pause of [30, SIZED_MS * 2]) {
+    for (const erased of ['', '\x1b[H\x1b[Jsix\r\nnew\r\nrows\r\n']) {
+      const rig = new Rig({ columns: 40, rows: 20, before })
+      rig.feed('hello\r\n')
+      rig.settle()
+      const drag = (from: number, to: number) => {
+        for (let rows = from; rows !== to; ) {
+          rows += Math.sign(to - rows)
+          rig.resize(40, rows)
+          rig.tick(pause)
+        }
+      }
+      drag(20, 21)
+      drag(21, 10)
+      const kept = held(rig)
+      rig.feed(erased)
+      // What the program erases off the screen is its own doing.
+      const own = erased ? before.filter(row => screen(rig.real).join('\n').includes(row) || held(rig).includes(row)) : before.filter(row => kept.includes(row))
+      drag(10, 19)
+      rig.settle()
+      rig.stage.clear()
+      assert.deepEqual(own.filter(row => !held(rig).includes(row)), [], `${pause} ms a step, ${JSON.stringify(erased)}`)
+    }
+  }
+})
+
+test('whatever is said between resizes, no line of it is lost, nor any from before the program', () => {
+  for (let seed = FIRST; seed <= LAST; seed++) {
+    const roll = dice(seed)
+    const before = Array.from({ length: 40 }, (_, row) => `before ${row}. ${'.'.repeat(row)}`)
+    const rig = new Rig({ columns: 50, rows: 12, before })
+    const said = [...before]
+    let next = 0xe000
+    for (let step = 0; step < 25; step++) {
+      for (let count = Math.floor(roll() * 8); count > 0; count--) {
+        // One that runs on, where no two characters are the same.
+        const long = Array.from({ length: roll() < 0.1 ? 100 : 0 }, () => String.fromCodePoint(next++)).join('')
+        said.push(`said ${said.length}.${long}`)
+        rig.feed(`${said.at(-1)}\r\n`)
+      }
+      rig.feed('$ \r')
+      rig.tick(roll() < 0.6 ? 2500 : 50)
+      if (roll() < 0.1) {
+        rig.stage.show(roll() < 0.5 ? NOTHING : { scene: 'chatsubo', fall: 'heavy' })
+      }
+      if (roll() < 0.5) {
+        const isSameWidth = roll() < 0.5
+        rig.resize(isSameWidth ? rig.real.cols : 30 + Math.floor(roll() * 40), 4 + Math.floor(roll() * 30))
+        rig.tick(roll() < 0.6 ? 2500 : 50)
+      }
+    }
+    rig.settle()
+    rig.stage.clear()
+    const all = held(rig).replaceAll('\n', '')
+    // A row may be there twice, also in the middle of a line that runs on.
+    const isThere = (line: string): boolean =>
+      line.split(/(?<=^said \d+\.)|(?=[\ue000-\uf8ff])/).every(piece => all.includes(piece))
+    assert.deepEqual(said.filter(line => !isThere(line)), [], `seed ${seed}`)
+    assert.equal(rig.stage.hasFailed, false, `seed ${seed}: ${rig.stage.failure}`)
+  }
+})
+
+test('on a terminal with one screen, what a full-screen program leaves there stays whole', () => {
+  // As vim in GNU screen: it goes to the other screen and back, and the terminal does neither.
+  const rig = new Rig({ columns: 60, rows: 16, isOnly: true, before: ['$ before'] })
+  rig.feed('one\r\ntwo\r\n$ vi')
+  rig.settle()
+  const text = Array.from({ length: 8 }, (_, row) => `line ${row}\r\n`).join('')
+  rig.feed(`\x1b[?1049h\x1b[2J\x1b[H${text}\x1b[16;1H:q`)
+  rig.settle()
+  assert.ok(rig.stage.count > 5, 'it falls around the program')
+  rig.feed('\x1b[16;1H\x1b[K\x1b[16;1H\x1b[?1049l\x1b[?25h$ ')
+  for (const more of ['', 'ls\r\nfile\r\n$ ']) {
+    rig.feed(more)
+    rig.settle()
+    assert.ok(rig.stage.count > 5, 'and goes on after it')
+    const words = screen(rig.bare)
+    for (const place of rig.drops()) {
+      const [x, y] = place.split(',').map(Number) as [number, number]
+      assert.equal(words[y]?.[x] ?? ' ', ' ', `a drop at ${place}`)
+    }
+  }
+  rig.stage.clear()
+  assert.deepEqual(apart(rig.real, rig.bare), [])
+
+  // Other modes set in the same breath are set all the same.
+  rig.feed('\x1b[?1049;25l')
+  assert.equal(rig.stage.stream.isAlt || rig.stage.shadow.isAlt, false)
+
+  // A program can still have the scene over all of it, and a shell cannot.
+  for (const [said, isTaken] of [['\x1b[?1049h\x1b[2J\x1b[Hhello', true], ['\x1b[2J\x1b[Hhello', false]] as const) {
+    const quiet = idling(said, { isOnly: true })
+    assert.equal(quiet.stage.isCovered, isTaken)
+    quiet.stage.stir()
+    quiet.stage.clear()
+    assert.deepEqual(apart(quiet.real, quiet.bare), [])
   }
 })
 

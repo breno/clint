@@ -25,6 +25,10 @@ export class Stream {
   isSynced = false
   /** On the alternate screen. */
   isAlt = false
+  /** The program went to the alternate screen, on a terminal that has none. */
+  isAway = false
+  /** The terminal has no alternate screen, and takes no notice of a program that goes there. */
+  private readonly isOnly: boolean
   /** A hyperlink is open: whatever is printed joins it. */
   isLinked = false
   /** The program drew a picture on a screen; what it covers cannot be read from the cells. */
@@ -76,6 +80,10 @@ export class Stream {
    * owed. After an erase, say, terminals differ on both.
    */
   isJustPrinted = false
+
+  constructor(isOnly = false) {
+    this.isOnly = isOnly
+  }
 
   /** The terminal is between sequences, outside any block the program holds open. */
   get isOpen(): boolean {
@@ -501,6 +509,10 @@ export class Stream {
       case 47:
       case 1047:
       case 1049:
+        if (this.isOnly) {
+          this.isAway = isOn
+          break
+        }
         this.moves = true
         this.isLost ||= mode === 1049 && isOn && this.isAlt
         this.isAlt = isOn
@@ -732,6 +744,7 @@ export class Stream {
     this.moves = true
     this.isSynced = false
     this.isAlt = false
+    this.isAway = false
     this.isLinked = false
     this.images.normal = false
     this.images.alt = false

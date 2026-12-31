@@ -211,9 +211,11 @@ drawn faint, in the terminal's own color.
 - **A window that changes size.** The terminal moves what is on it before the
   wrapper hears, drops included. Codex, `vim` and `less` draw themselves again.
   Around a shell the wrapper writes the screen again itself, a third of a
-  second after the window has stopped changing, and the scene carries on. The
-  scrollback may keep a copy of the screen with bits of the scene in it, and
-  links on the screen are lost.
+  second after the window has stopped changing, and the scene carries on. It
+  does so for as long as the program runs once a scene has been on, also with
+  the scene off. Lines that a smaller window had no room for come back in a
+  larger one, up to 500 of them. The scrollback may keep a copy of the screen
+  with bits of the scene in it, and links on the screen are lost.
 - **Ctrl-Z.** Codex cannot be suspended under the wrapper. It redraws and
   carries on.
 - **`kill -9`.** If the wrapper itself is killed that way, it cannot put the
@@ -237,9 +239,10 @@ drawn faint, in the terminal's own color.
   each question is the wrapper's, and any after it goes to the program, which
   may have asked the same. Until then, keys that look like the start of an
   answer (Alt with a bracket, and a digit right after) wait a seventh of a
-  second. With `clint idle` set there is one more: the wrapper goes to the
-  terminal's second screen and back, and asks whether it was there and where the
-  cursor is.
+  second. With `clint idle` set, and in GNU screen, there is one more: the
+  wrapper goes to the terminal's second screen and back, and asks whether it was
+  there and where the cursor is. GNU screen has none unless it is told to
+  (`altscreen on`), and what `vim` leaves on its only one then stays as it is.
 - **A slow line.** A scene is 3 to 24 kilobytes a second of drawing in a
   window of 120 by 40, by the scene and how thick it falls. Over a slow
   connection, pick `light`.

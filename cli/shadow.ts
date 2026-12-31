@@ -31,13 +31,25 @@ type Area = {
 /** The parts of the emulator this reads that it does not publish. */
 type Core = {
   writeSync(data: Uint8Array | string): void
-  buffer: { x: number; y: number; scrollTop: number; scrollBottom: number }
+  buffer: {
+    x: number
+    y: number
+    ybase: number
+    scrollTop: number
+    scrollBottom: number
+    lines: { get(at: number): { isWrapped: boolean } | undefined }
+  }
   /** What does each sequence. The second is for the kind that spares protected cells. */
-  _inputHandler: Record<'eraseInLine' | 'eraseInDisplay', (which: { params: number[] }, isSelective: boolean) => void>
+  _inputHandler: Record<'eraseInLine' | 'eraseInDisplay', (which: { params: number[] }, isSelective: boolean) => void> &
+    Record<'setModePrivate' | 'resetModePrivate', (which: { params: number[]; length: number }) => void>
 }
 
 const WRITTEN = 1
 const SPACE = 32
+/** How many of the rows that left the main screen are kept: a larger window shows them again. */
+const HISTORY = 500
+/** The private modes that go to the other screen and back. */
+const SWITCHES: unknown[] = [47, 1047, 1049]
 /** F3 with one or more of Shift, Alt, Ctrl and the like held. */
 const F3 = /^\x1b\[1;(?:[2-9]|1[0-6])R$/
 
@@ -72,6 +84,8 @@ export class Shadow {
    * never saved is nowhere known.
    */
   private gone = 0
+  /** How many of the rows last kept are sure to be the last ones in the terminal's scrollback as well. */
+  private above = 0
   private savedAt: { normal?: number; alt?: number } = {}
   private sheetNow: Sheet | undefined
   private tailsNow: number[] | undefined
@@ -89,11 +103,12 @@ export class Shadow {
    */
   asked: (number | undefined)[] = []
 
-  constructor(columns: number, rows: number, at?: { row: number; column: number }) {
+  /** `isOnly` where the terminal has no other screen, and takes no notice of a program that goes there. */
+  constructor(columns: number, rows: number, at?: { row: number; column: number }, isOnly = false) {
     this.terminal = new headless.Terminal({
       cols: columns,
       rows,
-      scrollback: 0,
+      scrollback: HISTORY,
       allowProposedApi: true,
       logLevel: 'off',
     })
@@ -118,6 +133,9 @@ export class Shadow {
       normal.strange.fill(0, at.column > 0 ? at.row + 1 : at.row)
     }
     this.listen()
+    if (isOnly) {
+      this.stay()
+    }
   }
 
   get columns(): number {
@@ -209,26 +227,12 @@ export class Shadow {
   }
 
   /**
-   * How many rows at the top of the terminal's main screen may hold something
-   * this does not, once the window has a new size: the rows it brought back
-   * from the scrollback as it grew, or all of them where some are not known or
-   * text runs on, which terminals fold and join in ways of their own. Nothing
-   * where it is not known how the two compare. To be asked before `resize`.
+   * The terminal's main screen was written again from this one, which it now
+   * matches. Where rows went up into its scrollback for that, what is there
+   * last is no longer known.
    */
-  foreignAt(columns: number, rows: number): number | undefined {
-    const { isCursorKnown, strange } = this.areas.normal
-    if (!isCursorKnown) {
-      return undefined
-    }
-    const isFolded = Array.from({ length: this.rows }, (_, y) => this.buffer.normal.getLine(y)).some(
-      line => line?.isWrapped || line?.translateToString(true, columns) !== '',
-    )
-
-    return strange.includes(1) || (columns !== this.columns && isFolded) ? rows : Math.max(0, rows - this.rows)
-  }
-
-  /** The terminal's main screen was written again from this one, which it now matches. Its rows may have moved up for it. */
-  matched(): void {
+  matched(hasPushed: boolean): void {
+    this.above = hasPushed ? 0 : this.above
     this.areas.normal = found(this.rows)
     this.savedAt.normal = undefined
     this.hasDoubt = false
@@ -317,20 +321,64 @@ export class Shadow {
     return this.hasMoved
   }
 
-  /** The window changed size: the terminal has moved its text in ways this cannot follow. */
-  resize(columns: number, rows: number): void {
+  /**
+   * The window changed size: the terminal has moved its text in ways this cannot
+   * follow. Returns how many rows at the top of its main screen may now hold
+   * something this one does not: the rows it brought back from the scrollback
+   * as it grew, but for those known to be here too, or all of them where some
+   * are not known or text runs on, which terminals fold and join in ways of
+   * their own. Nothing where it is not known how the two compare. `foreign` is
+   * what the last change of size returned, if the screen was not written again since.
+   */
+  resize(columns: number, rows: number, foreign?: number): number | undefined {
+    const { normal } = this.buffer
+    const { isCursorKnown, strange } = this.areas.normal
+    const isCompared = foreign !== undefined || isCursorKnown
+    const isOtherWidth = columns !== this.columns
+    // By a second change of width a terminal may have folded rows, joined them, and brought back others.
+    const isAll = foreign === undefined ? strange.includes(1) || (isOtherWidth && this.runsOn(columns)) : isOtherWidth
+    const grown = Math.max(0, rows - this.rows)
     // Text that runs on folds into more rows. With no room above for them this emulator loses count of its rows, and
     // of the one the cursor is in, and falls over later on.
     const { x } = this.core.buffer
-    this.terminal.options.scrollback = this.rows * Math.ceil(this.columns / columns)
+    this.terminal.options.scrollback = HISTORY + Math.max(rows, this.rows) * Math.ceil(this.columns / columns)
     // Given the room, it brings a cursor past the end of a full row back onto it.
     this.core.buffer.x = x
-    this.terminal.resize(columns, rows)
-    this.terminal.options.scrollback = 0
+    const { baseY } = normal
+    // The height by itself first: how many rows that moved up or down can be told only while none is folded.
+    this.terminal.resize(this.columns, rows)
+    const moved = normal.baseY - baseY
+    if (isOtherWidth) {
+      this.core.buffer.x = x
+      this.terminal.resize(columns, rows)
+    }
+    this.terminal.options.scrollback = HISTORY
+    const known = Math.min(Math.max(0, -moved), this.above)
+    if (isAll || !isCompared || foreign || (grown > 0 && -moved !== grown)) {
+      // Where the terminal brought back more rows than came back here, which ones it still has above is not known,
+      // nor is it as long as they are on its screen: the next ones to go up are among them.
+      this.above = 0
+    } else {
+      this.above = Math.min(HISTORY, Math.max(0, this.above + moved))
+    }
     this.areas = { normal: lost(rows), alt: lost(rows) }
     this.savedAt = {}
     this.sheetNow = undefined
     this.tailsNow = undefined
+    if (!isCompared) {
+      return undefined
+    }
+
+    return isAll ? rows : Math.min(rows, (foreign ?? 0) + grown - known)
+  }
+
+  /** Whether text runs on from row to row on the main screen or in what is known to be above it, or would at this width. */
+  private runsOn(columns: number): boolean {
+    const { normal } = this.buffer
+
+    return Array.from({ length: this.above + this.rows }, (_, y) => normal.getLine(normal.baseY - this.above + y)).some(
+      line => line?.isWrapped || line?.translateToString(true, columns) !== '',
+    )
   }
 
   /** The open cell at a place, or nothing where the cell is written, styled, or not known. */
@@ -462,10 +510,17 @@ export class Shadow {
         this.asked.push(this.isCursorKnown && !this.terminal.modes.originMode ? this.cursor.y : undefined)
       }
     })
-    csi('S', count => this.scrolled(count || 1))
+    csi('S', count => {
+      // Some terminals keep these rows, and some do not.
+      this.above = 0
+      this.scrolled(count || 1)
+    })
     csi('T', count => this.scrolled(-(count || 1)))
     csi('L', count => this.scrolled(-(count || 1), this.cursor.y))
-    csi('M', count => this.scrolled(count || 1, this.cursor.y))
+    csi('M', count => {
+      this.above = 0
+      this.scrolled(count || 1, this.cursor.y)
+    })
     parser.registerEscHandler({ final: 'M' }, () => {
       if (this.cursor.y === this.core.buffer.scrollTop) {
         this.scrolled(-1)
@@ -478,6 +533,7 @@ export class Shadow {
       this.skipsSwitch = this.isAlt
       this.areas = { normal: found(this.rows), alt: found(this.rows) }
       this.savedAt = {}
+      this.above = 0
       this.hasDoubt = false
 
       return false
@@ -536,9 +592,31 @@ export class Shadow {
       this.hasMoved = true
       if (!this.isAlt && this.core.buffer.scrollTop === 0) {
         this.gone++
+        const { isCursorKnown, strange } = this.area
+        // Out of a region that ends above the foot of the screen, not every terminal keeps the row.
+        const isKept = isCursorKnown && strange[0] === 0 && this.region === ''
+        this.above = isKept ? Math.min(HISTORY, this.above + 1) : 0
+      } else if (!this.isAlt) {
+        // tmux and GNU screen keep the rows of any region.
+        this.above = 0
       }
       this.scrolled(1)
     })
+  }
+
+  /** Keeps the emulator on its only screen, as the terminal stays on its own. Any other mode set along with it still is. */
+  private stay(): void {
+    for (const [final, name] of [['h', 'setModePrivate'], ['l', 'resetModePrivate']] as const) {
+      this.terminal.parser.registerCsiHandler({ prefix: '?', final }, params => {
+        if (!params.some(mode => SWITCHES.includes(mode))) {
+          return false
+        }
+        const others = params.filter(mode => typeof mode === 'number' && !SWITCHES.includes(mode)) as number[]
+        this.core._inputHandler[name]({ params: others, length: others.length })
+
+        return true
+      })
+    }
   }
 
   /** The cursor is saved on a screen. In a place not known now, it is no better known when it comes back. */
@@ -576,6 +654,11 @@ export class Shadow {
     if (mode >= 2 && !this.isAlt) {
       // Clearing may send the main screen to the scrollback, or empty the scrollback.
       this.gone++
+    }
+    if ((mode >= 2 || (mode === 0 && x === 0 && y === 0)) && !this.isAlt) {
+      // GNU screen keeps what is erased from the top down as well. What was there before is not to come back.
+      this.above = 0
+      this.core._inputHandler.eraseInDisplay({ params: [3] }, false)
     }
     if (mode === 2) {
       this.hasDoubt = false
@@ -648,10 +731,11 @@ export class Shadow {
 }
 
 /**
- * This emulator falls over on one erase: from the top of the screen down to a
- * cursor in the last column of the last row it holds. It is done here in two
- * that it can do: the cursor's row, all of it, then the rows above with the cursor off
- * that column.
+ * This emulator gets one erase wrong: from the top of the screen down to a
+ * cursor in the last column. The next row no longer runs on then, and it takes
+ * that from another row, or falls over where there is none. It is done here in
+ * two that it can do: the cursor's row, all of it, then the rows above with the
+ * cursor off that column.
  */
 export function guard(terminal: Terminal): void {
   const core = (terminal as unknown as { _core: Core })._core
@@ -659,14 +743,17 @@ export function guard(terminal: Terminal): void {
     terminal.parser.registerCsiHandler({ ...(prefix ? { prefix } : {}), final: 'J' }, params => {
       const { buffer, _inputHandler: hand } = core
       const { x } = buffer
-      const { length } = terminal.buffer.active
-      if (params[0] !== 1 || x < terminal.cols - 1 || buffer.y + 1 < length || terminal.cols === 1) {
+      if (params[0] !== 1 || x < terminal.cols - 1 || terminal.cols === 1) {
         return false
       }
       hand.eraseInLine({ params: [2] }, prefix === '?')
       buffer.x = 0
       hand.eraseInDisplay({ params: [1] }, prefix === '?')
       buffer.x = x
+      const next = buffer.y + 1 < terminal.rows ? buffer.lines.get(buffer.ybase + buffer.y + 1) : undefined
+      if (next) {
+        next.isWrapped = false
+      }
 
       return true
     })

@@ -4,6 +4,16 @@
 
 - `clint play` and `clint pick` no longer leave their last frame on a terminal
   that has no second screen, as GNU screen comes.
+- Under `clint wrap`, lines that a smaller window had no room for come back when
+  it is made larger again.
+- After a scene was on under `clint wrap`, turning it off and changing the
+  window's size no longer brings old drops back, nor moves text out of view in
+  tmux.
+- Under `clint wrap` in GNU screen, the scene no longer wipes letters of what
+  `vim` and the like leave on the screen when they quit.
+- Where the scenes show unasked, a key that was typed before they could be seen,
+  as over a slow connection, no longer answers for you. It goes to the program,
+  and you are asked again the next time.
 
 ## 1.1.0
 
